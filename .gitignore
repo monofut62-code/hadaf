@@ -1,0 +1,37 @@
+# Secrets and local settings
+.env
+*.env
+*.key
+*.pem
+secrets/
+.claude/settings.local.json
+
+# OS / editors
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+
+# Engine caches (spikes and game)
+.godot/
+**/Library/
+**/Temp/
+**/Logs/
+**/obj/
+**/Builds/
+**/UserSettings/
+*.csproj.user
+
+# Blender backups
+*.blend1
+*.blend2
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Local output
+builds/
+captures/tmp/
