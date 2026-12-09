@@ -20,11 +20,16 @@ $failed = $false; $lines = @()
 
 # 1. .NET simulation suite
 $sw = [Diagnostics.Stopwatch]::StartNew()
+# Delete the previous result first, so a build failure is never reported with stale counts.
+Remove-Item "$out\sim.trx" -ErrorAction SilentlyContinue
 & $dotnet test "$root\sim\Hadaf.Simulation.Tests" -c Release --logger "trx;LogFileName=$out\sim.trx" | Tee-Object -Variable dotOut | Out-Null
 $dotOk = $LASTEXITCODE -eq 0
-[xml]$trx = Get-Content "$out\sim.trx"
-$c = $trx.TestRun.ResultSummary.Counters
-$lines += "| Simulation (.NET $(& $dotnet --version)) | $($c.passed) passed, $($c.failed) failed, $([int]$c.total - [int]$c.executed) skipped (explicit diagnostics) | $([int]$sw.Elapsed.TotalSeconds) s | $(if ($dotOk) {'PASS'} else {'FAIL'}) |"
+if (Test-Path "$out\sim.trx") {
+    [xml]$trx = Get-Content "$out\sim.trx"
+    $c = $trx.TestRun.ResultSummary.Counters
+    $dotSummary = "$($c.passed) passed, $($c.failed) failed, $([int]$c.total - [int]$c.executed) skipped (explicit diagnostics)"
+} else { $dotSummary = "no results (build failed)"; $dotOk = $false }
+$lines += "| Simulation (.NET $(& $dotnet --version)) | $dotSummary | $([int]$sw.Elapsed.TotalSeconds) s | $(if ($dotOk) {'PASS'} else {'FAIL'}) |"
 if (-not $dotOk) { $failed = $true; $dotOut | Select-String "Failed|Error" | Select-Object -First 20 | ForEach-Object { Write-Host $_ } }
 
 # 2. Unity EditMode suite

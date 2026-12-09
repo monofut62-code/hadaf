@@ -1,0 +1,119 @@
+# Game Design Document: Hadaf (هدف)
+
+Version 0.1 · Last reviewed 2026-12-09
+
+Working title per [ADR-002](decisions/ADR-002-working-title.md). This document states **what** the game is and **how we know a feature is done**. The [TDD](tdd.md) states how it is built; the [Physics Specification](physics-spec.md) holds the ball model.
+
+## 1. Vision and pillars
+
+An original, realistic 3D football game for PC: convincing simulation, an aerodynamic ball, intelligent players and officials, broadcast presentation, deep tactics and a career with consequences. It takes inspiration in quality and depth from the genre's leaders and copies nothing (no assets, code, names, logos, UI layouts, music or likenesses).
+
+| Pillar | Meaning | How we test it |
+|---|---|---|
+| **The ball is honest** | Every flight, bounce and roll comes from the physics model, never from canned paths | Trajectory bands in the Physics Specification §5 |
+| **Football intelligence** | Teammates, opponents, goalkeepers and the referee behave like footballers and officials | AI-vs-AI statistics inside documented ranges (AI Architecture §6) |
+| **Control with assistance** | Simulation controls; every assisted action has a manual path | Assistance-level tests per action (§4) |
+| **Two languages, one quality** | Arabic and English are equal: full RTL, correct shaping, mixed text | Every screen verified in both, plus Eastern digits ([Localisation Guide](localisation-guide.md)) |
+| **Runs on this laptop** | The low-tier dev PC sets the quality we ship | [Performance Budget](performance-budget.md) |
+
+## 2. Decisions already made (Master Prompt §1)
+
+| Topic | Decision | Recorded in |
+|---|---|---|
+| Working title | Hadaf / هدف | ADR-002 |
+| Engine | Unity 6 (URP), C#; engine-free simulation core | [ADR-001](decisions/ADR-001-engine-selection.md) |
+| Art direction | Realistic, broadcast-style presentation is the target; shipped quality is set by this PC; the gap is tracked in the Performance Budget. Own visual identity | [Art Bible](art-bible.md) |
+| Controls | Simulation with assistance levels; default **medium**; separate settings for passing, shooting, crossing and player switching, each from fully manual to assisted | §4 |
+| Languages | Arabic and English from the first build; full RTL; numeral-style setting; no hard-coded strings; one open-licence font (IBM Plex Sans Arabic, OFL) | Localisation Guide |
+| Commentary | Designed for several languages; language decided later | [Audio Design](audio-design.md) |
+| Tools | Blender for models and VFX sources (headless scripts are the source of truth); CapCut desktop for video editing only, free features, no cloud upload | [Asset Pipeline](asset-pipeline.md) |
+| Platform | PC first; mobile only after written approval of the PC build | Roadmap M11 |
+| Online play | Out of scope unless approved; architecture stays friendly to it | [ADR-003](decisions/ADR-003-determinism-scope.md) |
+
+## 3. Rules
+
+- **Laws of the Game edition: `2026/27`** (IFAB). The edition string lives in `data/config/rules.json` (`ifabEdition`). A test checks that this document and the data agree.
+- Dimensions come from Laws 1–2, in metres, from the same file: pitch 105 × 68, goal 7.32 × 2.44, posts and bar 0.12 wide, ball circumference 0.69 m, mass 0.43 kg.
+- **Offside** is judged on a snapshot of positions at the moment a teammate plays the ball, plus later involvement in play.
+- **Advantage** opens a short window. If no real advantage follows, the foul is called back.
+- **The referee** has a position and a line of sight, and can miss things. Strictness is a setting.
+- Rule wording changes between editions are data, not code.
+
+## 4. Controls and assistance
+
+- Input is a stream of quantised commands (stick direction, held buttons, charge). Assistance is applied **inside the simulation** from settings carried in the match setup, so replays reproduce it.
+- There are four assistance channels: passing, shooting, crossing and player switching. Each has the levels Manual, Semi, Medium (default) and Assisted.
+- Assistance may change aim snapping, power curves and switch targeting. It never changes physics or player attributes.
+
+## 5. Features and acceptance criteria
+
+Criteria are written before a feature is built (Master Prompt §7). Features for later milestones get their full criteria when their milestone opens; until then the line below records the minimum.
+
+### 5.1 M2 graybox (criteria final)
+
+| Feature | Acceptance criteria |
+|---|---|
+| Player control | A human-controlled player reaches 95% of sprint speed within the attribute-defined time ±10%; the stick-to-motion response shows on the next gameplay tick |
+| Ground pass | 1,000 simulated assisted passes at 10–30 m to a stationary teammate: ≥ 90% arrive within 1.5 m (medium assistance, average attributes) |
+| Shooting | A placed shot from the penalty spot with zero error lands inside the aimed 0.5 m square; with attribute error, the spread matches the documented error cone in 95% of 1,000 trials |
+| Tackling | A standing tackle in range wins the ball when timing and angle are inside the documented window; a mistimed tackle from behind produces FoulCommitted |
+| Ball physics | All Physics Specification §5 tests pass |
+| Goals | GoalScored fires if and only if the whole ball crosses the goal line between the posts and under the bar (Law 10); 0 misses in 10,000 randomised shots |
+| Kick-off and out of play | Ball out over touch line → throw-in to the other team; over the goal line → goal kick or corner per Law 16/17; kick-off after a goal per Law 8 |
+| Replay | A recorded input stream replays to the same state hash at every tick (same build) |
+
+### 5.2 Later features (minimum criteria; expanded at milestone start)
+
+| Feature group | Milestone | Minimum criterion |
+|---|---|---|
+| Passing types, crossing, first touch, dribbling, skill moves | M2–M3 | Each type has a documented error cone; 1,000-trial tests stay inside it 95% of the time |
+| Offside | M3 | At least 30 authored scenarios, all pass |
+| Fouls, cards, advantage | M3 | Advantage call-back is correct in authored scenarios; card rates in AI-vs-AI inside documented ranges |
+| Goalkeeping | M3 | Save rate against a fixed shot set inside the documented range per difficulty |
+| Set pieces | M3 | Each restart type starts at the Law-correct place with the correct team |
+| AI, difficulty | M3 | 50 headless matches per build inside AI Architecture §6 ranges; no player idle > 3 s in open play |
+| Animation and contact | M4 | Median contact error < 5 cm, P95 < 12 cm |
+| Presentation, audio | M4 | Event-driven; performance budget met |
+| Modes and UI | M5 | Every screen in Arabic and English, controller and keyboard/mouse, 1280×720 to 4K |
+| Career | M6 | A 10-season automated simulation completes inside documented ranges |
+
+## 6. Players and attributes
+
+Attributes are 0–99 (the full list is in Master Prompt §7C). **Attributes never decide outcomes directly**: they set parameters such as error cones, reaction delays, speed curves and stamina drain. Every mapping gets a row in the table below when it is implemented, with its formula and its test.
+
+| Attribute | Parameter it sets | Formula | Test |
+|---|---|---|---|
+| (none implemented yet; first rows in M2: sprint speed, acceleration, short passing, finishing) | | | |
+
+## 7. Game modes
+
+Kick-Off/Exhibition, Tournament, League, Player Career, Manager Career, Training, Practice Arena, Penalty Shootout, Custom Competitions, Team and Player Editor (Master Prompt §7G). Online multiplayer is out of scope.
+
+## 8. Career (summary)
+
+Career is a simulation with consequences (Master Prompt §7H): fictional world generator, board objectives, finances, AI transfers and negotiations, scouting with uncertainty, youth, training, morale, press, dynamic events, a statistical match engine calibrated against the full simulation, versioned saves. All names are fictional and exist in both scripts.
+
+## 9. Scope levels for expensive systems (Master Prompt §13)
+
+| System | Foundation (first playable) | Production (release quality) | Stretch (later) |
+|---|---|---|---|
+| Ball physics | Point-mass ball, drag crisis, Magnus, surfaces, swept goal frame (done in M1) | Calibrated against published trajectories; seam and knuckle tuning; deforming net | Wind; ball wear by match |
+| Locomotion and animation | Blend-space locomotion, contact-frame alignment | Custom pose search (motion matching) with root warping and IK | Larger database or learned compression |
+| Outfield AI | Formation slots + steering + simple utility actions | Pitch-control evaluator, pressing triggers, marking schemes | Learned components evaluated in headless matches |
+| Goalkeeper AI | Rule-based angle and depth | Tuned utility AI for saves, sweeping, distribution | Learned positioning model behind the same interface |
+| Referee | Rules-correct decisions, fixed position | Positioning, line of sight, strictness, advantage window | Assistant referees and VAR-style review (fictional presentation) |
+| Crowds | Instanced cards | Animated impostors with event reactions | Near-field 3D fans |
+| Pitch | Textured plane with mowing pattern | GPU grass near camera, wear and wetness | Dynamic divots and footprints |
+| Stadiums | One modular venue | Three venues of different sizes and styles | Stadium editor |
+| Commentary | Event captions | Original line-based audio with no-repeat window | Richer context awareness |
+| Career | Season loop with transfers and development | Full manager and player career (Master Prompt §7H) | Deeper story arcs, staff simulation |
+| Replays | Re-simulation from inputs, one camera | Several angles, highlights reel | Shareable replay files |
+
+## 10. Documents and their state
+
+| Document | State |
+|---|---|
+| [TDD](tdd.md), [Physics Specification](physics-spec.md), [AI Architecture](ai-architecture.md), [Testing Strategy](testing-strategy.md), [Localisation Guide](localisation-guide.md), [Asset Pipeline](asset-pipeline.md), [Release Checklist](release-checklist.md) | Drafted in M1 |
+| [Art Bible](art-bible.md), [UI/UX Design System](ui-design-system.md), [Audio Design](audio-design.md) | Draft level in M1; expanded in M4 (art, audio) and M5 (UI) |
+| Animation Bible (`animation-bible.md`) | **Due M2** (Phase 5: skeleton, clip metadata, contact rules) |
+| [Performance Budget](performance-budget.md), [Roadmap](roadmap.md), [Risk Register](risk-register.md), [Decision Log](decisions/decision-log.md), [Asset Licence Log](asset-licence-log.md), [Backlog](backlog.md) | Living since M0/M1 |

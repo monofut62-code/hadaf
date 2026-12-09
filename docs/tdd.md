@@ -1,0 +1,111 @@
+# Technical Design Document
+
+Version 0.1 · Last reviewed 2026-12-09
+
+How Hadaf is built. Design intent is in the [GDD](gdd.md); the ball model is in the [Physics Specification](physics-spec.md). Automated tests (`ArchitectureTests`, `DocsTests`) check that this document's module list and event list match the code.
+
+## 1. Engine and toolchain
+
+| Item | Choice | Evidence |
+|---|---|---|
+| Engine | Unity 6000.6.12f1 (6.6 Supported); move to 6.7 LTS when it ships | [ADR-001](decisions/ADR-001-engine-selection.md) |
+| Render pipeline | URP 17.6.0 | ADR-001 spike: 223 fps graybox at 1080p |
+| Language | C# (simulation: netstandard2.1, LangVersion 9) | Compiles under Unity and `dotnet` |
+| UI | UI Toolkit (+ uGUI 2.6.0 only where needed) | Arabic shaping measured correct in the spike |
+| Tests | NUnit 3 via `dotnet test` (net10.0) and Unity Test Framework 1.8.0 | `tools/ci/run-tests.ps1` |
+| Version control | Git + LFS with file locking; remote on GitHub (private) | Roadmap M0 |
+| Scripting backend | Mono for now. Golden hashes are per runtime ([ADR-003](decisions/ADR-003-determinism-scope.md)); switching to IL2CPP needs its own golden hash | ADR-003 |
+
+## 2. Layers and dependency rule
+
+```
+Presentation layer (UnityEngine)            Simulation layer (no UnityEngine)
+  Platform  InputBridge  Animation            Hadaf.Simulation (core: ball, rules, match, events, input, data)
+  CameraRig Presentation Audio  UI    ───►     Locomotion  AI  Career  Persistence
+  Modes     DebugTools
+```
+
+- The simulation layer reads **commands** and produces **state + events**. It never references the presentation layer or `UnityEngine` (`noEngineReferences: true`).
+- The presentation layer only reads simulation state and subscribes to events. Pose evaluation, camera, audio, UI, commentary and statistics never write back into the match.
+- Enforced by `ArchitectureTests.SimulationLayerHasNoEngineAndNoPresentationReferences`.
+
+## 3. Module map
+
+Master Prompt §6 lists the minimum modules. Each one maps to an assembly.
+
+| Master Prompt module | Assembly | Layer | References |
+|---|---|---|---|
+| Core, MatchSimulation (Rules, Ball, Players, Referee), Input (commands) | `Hadaf.Simulation` (UPM package `packages/com.hadaf.simulation`) | Simulation | none |
+| Locomotion | `Hadaf.Locomotion` | Simulation | Simulation |
+| AI (Team, Role, Action, Goalkeeper, Referee) | `Hadaf.AI` | Simulation | Simulation, Locomotion |
+| Career | `Hadaf.Career` | Simulation | Simulation |
+| Persistence (versioned saves) | `Hadaf.Persistence` | Simulation | Simulation, Career |
+| Platform (Core, engine side) | `Hadaf.Platform` | Presentation | Simulation |
+| Input (device → commands) | `Hadaf.InputBridge` | Presentation | Simulation |
+| Animation (pose evaluation) | `Hadaf.Animation` | Presentation | Simulation, Locomotion |
+| Camera | `Hadaf.CameraRig` | Presentation | Simulation |
+| Presentation/Replay | `Hadaf.Presentation` | Presentation | Simulation, Animation, CameraRig |
+| Audio | `Hadaf.Audio` | Presentation | Simulation |
+| UI | `Hadaf.UI` | Presentation | Simulation, Platform |
+| Modes | `Hadaf.Modes` | Presentation | Simulation, Career, Persistence, Platform, UI |
+| Tools/Debug | `Hadaf.DebugTools` | Presentation | Simulation, Platform, Presentation |
+| Tests | `Hadaf.Tests.EditMode` (Unity) and `sim/Hadaf.Simulation.Tests` (.NET) | Test | all |
+
+The simulation sources compile twice: in Unity through the package, and as `sim/Hadaf.Simulation/Hadaf.Simulation.csproj` for the fast `dotnet test` loop.
+
+## 4. Simulation loop and clocks
+
+- Gameplay tick 60 Hz (`clocks.gameplayHz`); ball 2 sub-steps per tick, so 120 Hz (`clocks.ballSubsteps`).
+- The engine side runs an accumulator. For each whole tick it collects one `InputFrame`, calls `MatchSimulation.Tick(frame)`, then interpolates rendering between the last two states.
+- All randomness comes from `DetRng` (PCG32), seeded per match, with forked streams per subsystem (`Fork`). Nothing reads wall-clock time, `System.Random` or `UnityEngine.Random` in the simulation.
+- State is hashed with FNV-1a over the float bits (`StateHasher`). Golden hashes live in `data/tests/golden-hash-*.txt`.
+
+## 5. Input format
+
+`InputFrame { Tick, PlayerCommand[] }`, where `PlayerCommand` is:
+- `Controller`: 0–7 for human slots, 255 for AI;
+- `MoveX`, `MoveZ`: stick direction quantised to sbyte;
+- `Held`: `ActionButtons` flags;
+- `Power`: byte.
+
+Quantising at the boundary makes the stream exact. A replay is the match setup plus this stream.
+
+## 6. Event bus
+
+`EventBus.Publish<T>(in T)` with typed subscribers and a journal (`Journal`, `Count<T>`). Events are readonly structs (`IMatchEvent`) carrying the tick. Current events:
+
+| Event | Fields (summary) | Published by |
+|---|---|---|
+| `BallTouched` | player, team, body part | Match (kicks) |
+| `PassAttempted` | passer, target, team | AI/match (M2) |
+| `ShotTaken` | shooter, team, speed | Match |
+| `TackleAttempted` | tackler, target, sliding | Match (M2) |
+| `FoulCommitted` | offender, victim, card, restart | Referee (M3) |
+| `AdvantagePlayed` | team, window | Referee (M3) |
+| `OffsideCalled` | player, team, position | Referee (M3) |
+| `BallOutOfPlay` | restart, team to restart, position | Match rules |
+| `GoalScored` | scorer, team, own goal | Match rules (Law 10) |
+| `SubstitutionMade` | team, off, on | Modes (M5) |
+| `InjuryOccurred` | player, severity | Match (M3) |
+| `WoodworkHit` | part, speed, position | Ball model |
+
+## 7. Data
+
+| File | Content | Loader |
+|---|---|---|
+| `data/config/rules.json` | IFAB edition, pitch, goal, ball, half length | `RulesConfig` |
+| `data/config/ball.json` | Aerodynamic constants | `BallConfig` |
+| `data/config/surfaces.json` | Surface presets | `SurfacePreset` |
+| `data/config/clocks.json` | Tick rates | `ClockConfig` |
+| `data/loc/*.json` | String tables (see the [Localisation Guide](localisation-guide.md)) | `Hadaf.UI` |
+| `data/tests/golden-hash-*.txt` | Golden state hash per runtime | Tests |
+
+JSON is parsed by the in-house `MiniJson` (no engine dependency, no reflection).
+
+## 8. Save format (planned, M5)
+
+Versioned JSON document with a `formatVersion` integer, a body and a SHA-256 checksum. The file is written to a temporary name, then atomically replaced. The previous save is kept as `.bak`. Migrations run in order from old versions. Loading a corrupt file falls back to `.bak` and reports the error.
+
+## 9. Build targets
+
+Windows x64 standalone (development and release configurations). Mobile is gated (Roadmap M11). Build steps are in the [Release Checklist](release-checklist.md); the benchmark build is in [Testing Strategy](testing-strategy.md) §4.

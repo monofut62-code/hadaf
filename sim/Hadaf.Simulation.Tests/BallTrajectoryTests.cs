@@ -117,6 +117,25 @@ namespace Hadaf.Sim.Tests
             Assert.Less(snow, worn, "snow is slowest");
         }
 
+        [Test] public void VerticalReboundMatchesFifaBand()
+        {
+            // FIFA vertical ball rebound: ball dropped from 2 m (bottom of ball), rebound height
+            // 0.60–1.00 m (FIFA natural pitch rating system 2022, top band). Air drag included.
+            var b = new BallModel(_cfg, "dry");
+            b.Place(new Vec3(-40f, 2f + b.Radius, 0f));
+            float dt = _cfg.Clock.BallDt; int n = 0; bool bounced = false; float peak = 0f;
+            while (n++ < 4000)
+            {
+                b.Step(dt);
+                if (!bounced) { bounced = b.LastContact == BallContact.Ground; continue; }
+                peak = Math.Max(peak, b.Pos.Y - b.Radius);
+                if (b.Vel.Y < 0f) break;
+            }
+            TestContext.WriteLine($"rebound from 2 m (dry): {peak:F3} m");
+            Assert.IsTrue(bounced);
+            Assert.That(peak, Is.InRange(0.60f, 1.00f));
+        }
+
         [Test] public void SameSeedSameFlightBitExact()
         {
             var a = Fly(TestUtil.Launch(30f, 12f), new Vec3(0.1f, 0.2f, 0f), null, 42);

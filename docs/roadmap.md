@@ -7,7 +7,7 @@ Each milestone lists its exit criteria **before** work starts (Master Prompt §1
 | Milestone | Phases | State |
 |---|---|---|
 | M0 Setup | 1–2 | **Closed 2026-12-09.** Approved by the user; remote `github.com/monofut62-code/hadaf` (private) with LFS; locking verified (lock/unlock as monofut62-code); tag `m0` pushed |
-| M1 Foundations | 3 | **In progress**: criteria 2, 3, 4, 5 met (evidence: `docs/metrics/tests-latest.md`); 1, 6, 7, 8, 9 open |
+| M1 Foundations | 3 | **In progress**: criteria 1, 2, 3, 4, 5 met (evidence: `docs/metrics/tests-latest.md`; document checks in `DocsTests`); 6, 7, 8, 9 open |
 | M2 Playable graybox | 4–5 | Planned |
 | M3 Football brain | 6 | Planned |
 | M4 Looks and feels like football | 7–8 | Planned |
