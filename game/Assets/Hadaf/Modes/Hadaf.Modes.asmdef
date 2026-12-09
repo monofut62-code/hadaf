@@ -1,0 +1,17 @@
+{
+    "name": "Hadaf.Modes",
+    "rootNamespace": "Hadaf.Modes",
+    "references": [
+        "Hadaf.Simulation",
+        "Hadaf.Career",
+        "Hadaf.Persistence",
+        "Hadaf.Platform",
+        "Hadaf.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

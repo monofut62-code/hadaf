@@ -2,32 +2,45 @@
 
 Last updated 2026-12-09
 
-**Current milestone:** M0 Setup. The report has been sent; **work is stopped until the user signs off** (user instruction).
+**Current milestone:** M1 Foundations. M0 was approved by the user on 2026-12-09.
 
 ## Done this session
-- Phase 1: `docs/environment.md`, with tier **low** and the install log filled in.
-- Phase 2: Godot 4.7.2 and Unity 6.6 spikes built, tested and benchmarked. ADR-001 is final: **Unity 6 URP, C#** (4.36 vs 3.81 vs 2.94).
-- ADR-002: five working-title options checked. Proposed: **Hadaf / هدف**.
-- Metrics (`docs/metrics/2026-12-09-spike.md`), Performance Budget v0.2, Risk Register (R11–R13 added), Decision Log, Asset Licence Log, CHANGELOG.
-- Nightly backup task registered (02:00); local backups verified.
+- **M0 approved.** ADR-001 (Unity 6 URP, C#) and ADR-002 (working title Hadaf / هدف) accepted.
+- `docs/roadmap.md` with M1 exit criteria, written before work started.
+- .NET SDK 10.0.405 installed (user-level) and logged.
+- **Simulation core** `packages/com.hadaf.simulation` (no engine references):
+  - Vec3;
+  - PCG32 RNG;
+  - state hasher;
+  - quantised commands;
+  - typed event bus with the §6 events;
+  - JSON config (`data/config/`);
+  - ball model v1 with surfaces and swept post/bar collision;
+  - match skeleton;
+  - scripted bot.
+- **Unity project `game/`** with 13 module assemblies plus EditMode tests. Simulation-layer modules have no engine references; this is enforced by a test.
+- **Local CI:** `tools/ci/run-tests.ps1` runs .NET 17/17 and Unity 3/3 (2 diagnostics skipped on purpose); results in `docs/metrics/tests-latest.md`.
+- **Findings fixed:**
+  - the net pulled the ball through the post;
+  - three tests did not match their sources;
+  - rolling resistance recalibrated to the FIFA band.
+- **ADR-003:** determinism is per runtime. Mono and CoreCLR differ by 1 ULP from tick 1.
 
-## M0 exit criteria
-| Criterion | State |
-|---|---|
-| Environment report | Done |
-| ADR-001 with spike evidence | Done (awaiting the user's sign-off) |
-| Repo with LFS and locking | **Partly done**: local repo and LFS rules are ready. Locking needs the remote (private GitHub repo from the user) |
-| Backup in place | Local nightly backup done; off-machine copy waits for the same repo |
+## In progress
+M1 criteria 1, 6, 7, 8, 9 (see roadmap).
 
-## Next three tasks (after sign-off)
-1. Add the GitHub remote, push with LFS, verify `git lfs lock`; tag `m0`.
-2. M1: core docs (GDD, TDD, Roadmap with exit criteria), engine-free C# simulation assembly + `dotnet test` (install the .NET SDK and log it).
-3. M1: Unity project skeleton (URP presets, UI Toolkit + RTL mirroring helper, localisation tables), benchmark scene as a local script.
+## Next three tasks
+1. Core documents: GDD, TDD, Physics Specification (with sources for every band), Testing Strategy, Localisation Guide; then AI Architecture, Asset Pipeline, Art Bible, UI/UX, Audio and Build Checklist drafts.
+2. Benchmark runner `tools/ci/run-benchmark.ps1`: a Unity player that drives `MatchSimulation` with the scripted bot, plus JSON metrics.
+3. Localisation base (string tables, RTL helper, isolates, digit setting) and the first debug overlays.
 
 ## Blockers (need the user)
-- Private GitHub repository: the user creates it and signs in.
-- Confirm or change the working title (ADR-002).
-- M0 sign-off.
+- Private GitHub repository for the remote (LFS locking, off-machine backup, tags `m0`/`m1`).
 
 ## Latest metrics
-Unity URP graybox at 1080p: 223 fps average, 1% low 149 fps, GPU 2.0 ms, simulation 0.11 ms per tick. Ball tests 7/7 (Unity), 9/9 (Godot).
+- Tests: .NET 17 passed (3 s), Unity EditMode 3 passed (9 s).
+- Ball: range 32.73 m and apex 3.28 m at 25 m/s, 20°.
+- Free-kick curve: 2.68 m at 18.3 m.
+- FIFA ramp roll: dry 6.4 m, worn 4.8 m.
+- 10,000 fast shots: 0 penetrations (2,540 frame contacts).
+- Unity spike graybox: 223 fps at 1080p.

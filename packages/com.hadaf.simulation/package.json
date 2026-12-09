@@ -1,0 +1,7 @@
+{
+  "name": "com.hadaf.simulation",
+  "version": "0.1.0",
+  "displayName": "Hadaf Match Simulation",
+  "description": "Deterministic, engine-free match simulation core (fixed clocks, seeded RNG, commands, typed events, ball model). No UnityEngine references.",
+  "unity": "6000.6"
+}

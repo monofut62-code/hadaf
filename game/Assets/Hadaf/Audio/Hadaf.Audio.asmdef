@@ -1,0 +1,13 @@
+{
+    "name": "Hadaf.Audio",
+    "rootNamespace": "Hadaf.Audio",
+    "references": [
+        "Hadaf.Simulation"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

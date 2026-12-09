@@ -1,6 +1,6 @@
 # ADR-002: Working title
 
-Version 1.0 · Last reviewed 2026-12-09 · **Status: Proposed (the user chooses at M0)**
+Version 1.0 · Last reviewed 2026-12-09 · **Status: Accepted** (working title; the user may still rename)
 
 ## Context
 
@@ -18,7 +18,7 @@ Master Prompt §1 ("Decisions already made"): propose 3–5 original names, chec
 
 ## Decision (proposed)
 
-Working title: **Hadaf (هدف)**. Used only inside the project (repo, docs, window title) until the user confirms or picks another.
+Working title: **Hadaf (هدف)**. Adopted at M0 (the master prompt leaves the choice to the agent); the user may rename it at any time.
 
 ## Limits of this check
 

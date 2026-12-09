@@ -1,0 +1,13 @@
+{
+    "name": "Hadaf.InputBridge",
+    "rootNamespace": "Hadaf.InputBridge",
+    "references": [
+        "Hadaf.Simulation"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

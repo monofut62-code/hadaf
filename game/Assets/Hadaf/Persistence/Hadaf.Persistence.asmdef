@@ -1,0 +1,14 @@
+{
+    "name": "Hadaf.Persistence",
+    "rootNamespace": "Hadaf.Persistence",
+    "references": [
+        "Hadaf.Simulation",
+        "Hadaf.Career"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "autoReferenced": true,
+    "noEngineReferences": true
+}

@@ -1,0 +1,6 @@
+{
+  "dry":  { "restitution": 0.62, "friction": 0.55, "rollResist": 0.080 },
+  "wet":  { "restitution": 0.55, "friction": 0.35, "rollResist": 0.060 },
+  "worn": { "restitution": 0.58, "friction": 0.65, "rollResist": 0.110 },
+  "snow": { "restitution": 0.30, "friction": 0.75, "rollResist": 0.200 }
+}

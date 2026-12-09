@@ -1,0 +1,14 @@
+{
+    "name": "Hadaf.UI",
+    "rootNamespace": "Hadaf.UI",
+    "references": [
+        "Hadaf.Simulation",
+        "Hadaf.Platform"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

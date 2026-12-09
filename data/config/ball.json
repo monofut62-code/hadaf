@@ -1,0 +1,8 @@
+{
+  "airDensity": 1.225,
+  "cdLow": 0.45, "cdHigh": 0.17, "crisisStart": 12.0, "crisisEnd": 15.0,
+  "liftSlope": 1.2, "liftMax": 0.35,
+  "spinDecayTau": 8.0,
+  "knuckleAmp": 1.2, "knuckleMinSpeed": 15.0, "knuckleMaxSpin": 0.5,
+  "woodRestitution": 0.55
+}

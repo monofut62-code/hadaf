@@ -1,0 +1,14 @@
+{
+    "name": "Hadaf.Animation",
+    "rootNamespace": "Hadaf.Animation",
+    "references": [
+        "Hadaf.Simulation",
+        "Hadaf.Locomotion"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

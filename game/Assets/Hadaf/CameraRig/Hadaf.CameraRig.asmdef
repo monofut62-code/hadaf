@@ -1,0 +1,13 @@
+{
+    "name": "Hadaf.CameraRig",
+    "rootNamespace": "Hadaf.CameraRig",
+    "references": [
+        "Hadaf.Simulation"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

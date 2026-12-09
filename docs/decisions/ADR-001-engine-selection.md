@@ -1,6 +1,6 @@
 # ADR-001: Game engine and core technology
 
-Version 1.0 · Last reviewed 2026-12-09 · **Status: Accepted, pending the user's M0 sign-off**
+Version 1.0 · Last reviewed 2026-12-09 · **Status: Accepted** (user sign-off at M0, 2026-12-09)
 
 ## Decision
 

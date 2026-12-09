@@ -39,6 +39,13 @@ captures/tmp/
 # Unity spike tooling output
 spikes/unity-*.log
 spikes/unity-tests.xml
-*.slnx
-*.sln
-*.csproj
+# Unity-generated IDE files (not our hand-written sim/ projects)
+game/*.slnx
+game/*.sln
+game/*.csproj
+spikes/**/*.slnx
+spikes/**/*.csproj
+
+# .NET build output
+**/bin/
+captures/tests/

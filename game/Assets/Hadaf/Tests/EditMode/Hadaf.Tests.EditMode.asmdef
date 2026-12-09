@@ -1,0 +1,34 @@
+{
+    "name": "Hadaf.Tests.EditMode",
+    "references": [
+        "Hadaf.Simulation",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Hadaf.Locomotion",
+        "Hadaf.AI",
+        "Hadaf.Career",
+        "Hadaf.Persistence",
+        "Hadaf.Platform",
+        "Hadaf.InputBridge",
+        "Hadaf.Animation",
+        "Hadaf.CameraRig",
+        "Hadaf.Presentation",
+        "Hadaf.Audio",
+        "Hadaf.UI",
+        "Hadaf.Modes",
+        "Hadaf.DebugTools"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

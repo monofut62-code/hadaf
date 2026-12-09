@@ -111,3 +111,5 @@ Sources: [Epic hardware specs](https://dev.epicgames.com/documentation/unreal-en
 | 2026-12-09 | Unity packages (project-local) | URP 17.6.0, Test Framework 1.8.0, uGUI 2.6.0 | Unity Package Manager | Spike project |
 | 2026-12-09 | IBM Plex Sans Arabic font (Regular, Bold) | v1.101 | github.com/google/fonts (OFL 1.1) | Arabic+Latin UI font; logged in `asset-licence-log.md` |
 | 2026-12-09 | Scheduled task "ProjectFootball-NightlyBackup" | — | Windows Task Scheduler (user approved) | Nightly local backup at 02:00 |
+| 2026-12-09 | .NET SDK | 10.0.405 (LTS channel) | Microsoft `dotnet-install.ps1` from dot.net (user-level, no admin) into `C:\Users\ayoub\Tools\dotnet` | Fast engine-free tests of the simulation core (`dotnet test`). Note: the machine-wide `C:\Program Files\dotnet` on PATH has no SDK; scripts use the user-level one |
+| 2026-12-09 | NuGet test packages (project-local) | Microsoft.NET.Test.Sdk 17.x, NUnit 3.14.x, NUnit3TestAdapter 5.x | nuget.org | Test runner for `sim/Hadaf.Simulation.Tests` |
