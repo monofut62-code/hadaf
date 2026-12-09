@@ -35,7 +35,7 @@ M1 criteria 1, 6, 7, 8, 9 (see roadmap).
 3. Localisation base (string tables, RTL helper, isolates, digit setting) and the first debug overlays.
 
 ## Blockers (need the user)
-- Private GitHub repository for the remote (LFS locking, off-machine backup, tags `m0`/`m1`).
+None. Remote: github.com/monofut62-code/hadaf (private), LFS locking verified, tag `m0` pushed.
 
 ## Latest metrics
 - Tests: .NET 17 passed (3 s), Unity EditMode 3 passed (9 s).
