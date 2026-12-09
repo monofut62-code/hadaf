@@ -2,26 +2,32 @@
 
 Last updated 2026-12-09
 
-**Current milestone:** M0 Setup (Phases 1–2)
+**Current milestone:** M0 Setup. The report has been sent; **work is stopped until the user signs off** (user instruction).
 
 ## Done this session
-- Phase 1: `docs/environment.md` written with command evidence. Hardware tier: **low** (Intel Iris Xe integrated GPU, i5-1334U, 16 GB). Version-sensitive facts re-verified (UE stable is 5.8, not 5.9; Godot 4.7.2; Unity Personal $200K; IFAB 2026/27 details).
-- Phase 2 (partial): desk scores in `docs/decisions/ADR-001-engine-selection.md` (Proposed). Top two for the spike: Godot 4.7 (3.75) and Unity 6 (3.51); Unreal 2.94.
-- Risk Register and Performance Budget started.
-- Git repo on `main` with LFS rules (binary types lockable), first commit, backup script `tools/backup/backup.ps1` run once (bundle verified).
+- Phase 1: `docs/environment.md`, with tier **low** and the install log filled in.
+- Phase 2: Godot 4.7.2 and Unity 6.6 spikes built, tested and benchmarked. ADR-001 is final: **Unity 6 URP, C#** (4.36 vs 3.81 vs 2.94).
+- ADR-002: five working-title options checked. Proposed: **Hadaf / هدف**.
+- Metrics (`docs/metrics/2026-12-09-spike.md`), Performance Budget v0.2, Risk Register (R11–R13 added), Decision Log, Asset Licence Log, CHANGELOG.
+- Nightly backup task registered (02:00); local backups verified.
 
-## In progress
-- Waiting on user decisions before the spike (see blockers).
+## M0 exit criteria
+| Criterion | State |
+|---|---|
+| Environment report | Done |
+| ADR-001 with spike evidence | Done (awaiting the user's sign-off) |
+| Repo with LFS and locking | **Partly done**: local repo and LFS rules are ready. Locking needs the remote (private GitHub repo from the user) |
+| Backup in place | Local nightly backup done; off-machine copy waits for the same repo |
 
-## Next three tasks
-1. Install Godot 4.7.2 and build the Godot spike (pitch, custom ball integrator, rigged character run/turn/kick, Arabic/English RTL menu, profiler capture).
-2. Unity 6 spike (needs user sign-in to Unity Hub).
-3. Finalise ADR-001 with measured scores; propose working titles; M0 report.
+## Next three tasks (after sign-off)
+1. Add the GitHub remote, push with LFS, verify `git lfs lock`; tag `m0`.
+2. M1: core docs (GDD, TDD, Roadmap with exit criteria), engine-free C# simulation assembly + `dotnet test` (install the .NET SDK and log it).
+3. M1: Unity project skeleton (URP presets, UI Toolkit + RTL mirroring helper, localisation tables), benchmark scene as a local script.
 
-## Blockers
-- Which PC is the development PC (this laptop is low tier).
-- Unity Hub sign-in for the second spike.
-- Permission to register a nightly backup task; an off-machine backup target.
+## Blockers (need the user)
+- Private GitHub repository: the user creates it and signs in.
+- Confirm or change the working title (ADR-002).
+- M0 sign-off.
 
 ## Latest metrics
-None yet.
+Unity URP graybox at 1080p: 223 fps average, 1% low 149 fps, GPU 2.0 ms, simulation 0.11 ms per tick. Ball tests 7/7 (Unity), 9/9 (Godot).

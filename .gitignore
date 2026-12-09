@@ -35,3 +35,10 @@ __pycache__/
 # Local output
 builds/
 captures/tmp/
+
+# Unity spike tooling output
+spikes/unity-*.log
+spikes/unity-tests.xml
+*.slnx
+*.sln
+*.csproj

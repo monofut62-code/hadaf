@@ -1,0 +1,15 @@
+keys,en,ar
+TITLE,Project Football,مشروع كرة القدم
+SUBTITLE,Phase 2 spike - localisation test,اختبار المرحلة 2 - التعريب
+KICKOFF,Kick-Off,ابدأ المباراة
+CAREER,Career,المسيرة
+SETTINGS,Settings,الإعدادات
+LANG_TOGGLE,العربية,English
+DIGITS_TOGGLE,Digits: Western / Eastern Arabic,الأرقام: غربية / مشرقية
+NEXT_MATCH,Next match: {home} vs {away},المباراة القادمة: {home} ضد {away}
+CLUB_HOME,Atlas Athletic,أطلس الرياضي
+CLUB_AWAY,Wadi Rovers,وادي روفرز
+MIXED,League: Crescent League {season} (round {round}),الدوري: Crescent League {season} (الجولة {round})
+BUDGET,Budget: {amount} M,الميزانية: {amount} مليون
+PROFILE,Manager: Sami Haddad,المدرب: سامي حداد
+SCORE,Score {a} - {b},النتيجة {a} - {b}

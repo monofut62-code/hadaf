@@ -175,6 +175,22 @@ rig.animation_data.action = None
 
 # ---------------------------------------------------------------- export
 bpy.ops.object.select_all(action="SELECT")
+if OUT.lower().endswith(".fbx"):
+    # Unity path: FBX, 1 unit = 1 m, Y up / -Z forward conversion done by the exporter.
+    bpy.ops.export_scene.fbx(
+        filepath=OUT,
+        use_selection=True,
+        apply_scale_options="FBX_SCALE_ALL",
+        axis_forward="-Z",
+        axis_up="Y",
+        add_leaf_bones=False,
+        bake_anim=True,
+        bake_anim_use_all_actions=True,
+        bake_anim_use_nla_strips=False,
+        bake_anim_force_startend_keying=True,
+    )
+    print(f"EXPORTED {OUT}")
+    raise SystemExit(0)
 bpy.ops.export_scene.gltf(
     filepath=OUT,
     export_format="GLB",

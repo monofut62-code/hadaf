@@ -105,4 +105,9 @@ Sources: [Epic hardware specs](https://dev.epicgames.com/documentation/unreal-en
 
 | Date | Name | Version | Source | Reason |
 |---|---|---|---|---|
-| — | (nothing installed yet) | | | |
+| 2026-12-09 | Godot Engine (win64 + console) | 4.7.2-stable | github.com/godotengine/godot/releases (SHA512 verified) | Phase 2 spike. Portable, in `C:\Users\ayoub\Tools\Godot` |
+| 2026-12-09 | Unity Hub | 4.0.2 (MSIX, via winget) | Unity Technologies (official package) | Needed to sign in and install the Unity editor |
+| 2026-12-09 | Unity Editor (Windows, no extra modules, no Visual Studio) | 6000.6.12f1 (Unity 6.6, Supported release) | Unity Hub GUI, installed by the user after sign-in | Phase 2 spike. Not 6.3 LTS: the user picked the newest release; production moves to 6.7 LTS (ADR-001) |
+| 2026-12-09 | Unity packages (project-local) | URP 17.6.0, Test Framework 1.8.0, uGUI 2.6.0 | Unity Package Manager | Spike project |
+| 2026-12-09 | IBM Plex Sans Arabic font (Regular, Bold) | v1.101 | github.com/google/fonts (OFL 1.1) | Arabic+Latin UI font; logged in `asset-licence-log.md` |
+| 2026-12-09 | Scheduled task "ProjectFootball-NightlyBackup" | — | Windows Task Scheduler (user approved) | Nightly local backup at 02:00 |
