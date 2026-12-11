@@ -8,7 +8,7 @@ Each milestone lists its exit criteria **before** work starts (Master Prompt §1
 |---|---|---|
 | M0 Setup | 1–2 | **Closed 2026-12-09.** Approved by the user; remote `github.com/monofut62-code/hadaf` (private) with LFS; locking verified (lock/unlock as monofut62-code); tag `m0` pushed |
 | M1 Foundations | 3 | **Closed 2026-12-11**: signed off by the user; tag `m1` ([M1 report](reports/m1-report.md)) |
-| M2 Playable graybox | 4–5 | **Plan and exit criteria drafted 2026-12-11; awaiting the user's approval** |
+| M2 Playable graybox | 4–5 | **In progress** (plan approved by the user 2026-12-11) |
 | M3 Football brain | 6 | Planned |
 | M4 Looks and feels like football | 7–8 | Planned |
 | M5 Game shell | 9 | Planned |
@@ -82,7 +82,7 @@ Each milestone lists its exit criteria **before** work starts (Master Prompt §1
    - an event log overlay.
 9. **Repository:** remote connected with LFS, locking verified, tag `m1`. If the remote is still missing, the tag is set locally and the gap is reported.
 
-## M2 Playable graybox: plan and exit criteria (draft 2026-12-11, awaiting the user's approval)
+## M2 Playable graybox: plan and exit criteria (approved by the user 2026-12-11)
 
 **Goal.** A real, playable 11v11 football match in a Windows build, built on the simulation core. Graybox look only: no cosmetic work until the gameplay systems below pass their tests.
 
@@ -127,10 +127,10 @@ Each milestone lists its exit criteria **before** work starts (Master Prompt §1
     - no open S1 or S2 bugs;
     - a full-match graybox benchmark is measured on mains power with three runs. It is reported only as a graybox figure.
 
-### Decisions needed from the user before P1
+### Decisions (approved 2026-12-11)
 
-- **Input System package** (`com.unity.inputsystem`, free, from Unity's registry). It is needed for gamepad support; the project currently uses the old Input Manager.
-- **Default match length** for the graybox. Proposed: 2 × 5 minutes of game time, configurable in the data.
+- **Input System package** (`com.unity.inputsystem`, free, from Unity's registry) is added for gamepad support. It is installed when P8 needs it and logged in `docs/environment.md`.
+- **Graybox match length:** 2 × 5 minutes of game time, configurable in the data. Law 7's 45 minutes stays as the rules value.
 
 ## M3 to M11
 

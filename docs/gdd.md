@@ -115,5 +115,5 @@ Career is a simulation with consequences (Master Prompt §7H): fictional world g
 |---|---|
 | [TDD](tdd.md), [Physics Specification](physics-spec.md), [AI Architecture](ai-architecture.md), [Testing Strategy](testing-strategy.md), [Localisation Guide](localisation-guide.md), [Asset Pipeline](asset-pipeline.md), [Release Checklist](release-checklist.md) | Drafted in M1 |
 | [Art Bible](art-bible.md), [UI/UX Design System](ui-design-system.md), [Audio Design](audio-design.md) | Draft level in M1; expanded in M4 (art, audio) and M5 (UI) |
-| Animation Bible (`animation-bible.md`) | **Due M2** (Phase 5: skeleton, clip metadata, contact rules) |
+| Animation Bible (`animation-bible.md`) | Skeleton drafted 2026-12-11 (M2 P0); first clips and validation in M4 |
 | [Performance Budget](performance-budget.md), [Roadmap](roadmap.md), [Risk Register](risk-register.md), [Decision Log](decisions/decision-log.md), [Asset Licence Log](asset-licence-log.md), [Backlog](backlog.md) | Living since M0/M1 |

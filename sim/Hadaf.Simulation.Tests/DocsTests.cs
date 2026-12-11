@@ -18,7 +18,7 @@ namespace Hadaf.Sim.Tests
 
         static readonly string[] CoreDocs =
         {
-            "gdd.md", "tdd.md", "physics-spec.md", "ai-architecture.md", "testing-strategy.md",
+            "gdd.md", "animation-bible.md", "tdd.md", "physics-spec.md", "ai-architecture.md", "testing-strategy.md",
             "localisation-guide.md", "asset-pipeline.md", "art-bible.md", "ui-design-system.md",
             "audio-design.md", "release-checklist.md", "performance-budget.md", "roadmap.md",
             "risk-register.md", "asset-licence-log.md", "backlog.md",

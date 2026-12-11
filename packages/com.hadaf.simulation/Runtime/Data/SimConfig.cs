@@ -9,6 +9,7 @@ namespace Hadaf.Sim.Data
         public float PitchLength = 105f, PitchWidth = 68f;
         public float GoalWidth = 7.32f, GoalHeight = 2.44f, PostWidth = 0.12f; // goal posts and crossbar: max 12 cm
         public float GoalDepth = 2.0f;
+        public float GoalAreaDepth = 5.5f;                                       // Law 1: 5.5 m from the goal line
         public float BallCircumference = 0.69f, BallMass = 0.43f;               // Law 2: 68–70 cm, 410–450 g
         public int HalfMinutes = 45;
 
@@ -59,6 +60,7 @@ namespace Hadaf.Sim.Data
             c.Rules.PostWidth = JsonRead.F(goal, "postWidth"); c.Rules.GoalDepth = JsonRead.F(goal, "depth");
             var bl = JsonRead.Obj(r, "ball");
             c.Rules.BallCircumference = JsonRead.F(bl, "circumference"); c.Rules.BallMass = JsonRead.F(bl, "mass");
+            c.Rules.GoalAreaDepth = JsonRead.F(JsonRead.Obj(r, "goalArea"), "depth");
             c.Rules.HalfMinutes = JsonRead.I(r, "halfMinutes");
 
             var b = MiniJson.Parse(ball);

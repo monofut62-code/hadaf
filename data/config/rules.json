@@ -3,5 +3,6 @@
   "pitch": { "length": 105.0, "width": 68.0 },
   "goal": { "width": 7.32, "height": 2.44, "postWidth": 0.12, "depth": 2.0 },
   "ball": { "circumference": 0.69, "mass": 0.43 },
+  "goalArea": { "depth": 5.5 },
   "halfMinutes": 45
 }

@@ -15,19 +15,23 @@ Last updated 2026-12-11
 - `run-tests.ps1` proven to exit non-zero on a failing test.
 
 ## In progress
-The M2 plan has been presented to the user.
+M2 P0 is done:
+- B-014: one kick per press;
+- B-007: Law-correct restarts;
+- B-008: Animation Bible skeleton.
 
-## Next three tasks (once the M2 plan is approved)
-1. P0: B-014 (one kick per touch) and B-007 (restarts awarded to the correct team), with tests.
-2. P0: B-008 Animation Bible skeleton.
-3. P1: player attributes, locomotion from attributes, human control and switching.
+The golden hashes were updated as an intended change.
+
+## Next three tasks
+1. P1: player attribute subset and its documented mappings; locomotion driven by attributes.
+2. P1: human control of one player and player switching (automatic and manual).
+3. P1 tests: GDD §5.1 player-control criterion; response on the next tick.
 
 ## Blockers (need the user)
-- Approval of the M2 plan, the Input System package, and the default match length.
 - B-011: reference A3 is temporarily missing; the user will check.
 
 ## Latest metrics
-- Tests: .NET 41 passed; Unity EditMode 12 passed.
+- Tests: .NET 50 passed; Unity EditMode 12 passed.
 - Benchmark (graybox, 1080p Ultra, **mains power**, median of 3 × 30 s):
   - 292.7 fps, 1% low 223;
   - frame p99 4.48 ms;

@@ -12,12 +12,12 @@ Prioritised; P1 first. Each task has its acceptance criterion. Bugs carry a seve
 | B-004 | P2 | Recheck the FIFA ramp and rebound bands against the current FIFA test method | Physics Specification §6.2 closed with a citation | M2 |
 | B-005 | P2 | Source the AI statistic ranges from a public dataset | AI Architecture §6 cites the data | M3 |
 | B-006 | P2 | Calibrate lift and spin decay against published trajectories | Physics Specification §6.1 closed | M4 |
-| B-007 | P1 | Match restarts award the correct team (the placeholder gives every restart to Home) | Restart tests per Laws 15–17 | M2 |
-| B-008 | P3 | Animation Bible skeleton | Document exists with clip metadata schema | M2 |
+| B-007 | Done 2026-12-11 | Match restarts award the correct team (the placeholder gives every restart to Home) | Restart tests per Laws 15–17 | M2 |
+| B-008 | Done 2026-12-11 | Animation Bible skeleton | Document exists with clip metadata schema | M2 |
 | B-009 | Done 2026-12-11 | Repeat the M1 benchmark on mains power | `bench-latest.md` shows AC power | M1 |
 | B-011 | Waiting on user | Reference A3 (stadium blueprint vs 3D) is temporarily missing from `ressorses/images/`; the user will check. Keep the index entry, invent no substitute, do not restore it into `ressorses/` | User reports the outcome | — |
 | B-010 | Done 2026-12-11 | Update the reference index after the user's reorganisation of `ressorses/images/` (Ball/, References/, Stadium/, Ui/) | Every image in the index matches a file on disk | M1 |
 | B-012 | P1 | Match HUD shows home and away scores as separate elements beside each team (one string flips order between Western and Eastern digits; Localisation Guide §7.1) | HUD screenshots in all three modes show the home score beside the home team | M2 |
 | B-013 | P3 | Use the Arabic decimal separator ٫ (U+066B) with Eastern digits | `Digits.Apply` test and a capture | M5 |
-| B-014 | P1 | Placeholder kick fires on two consecutive ticks (event log, 2026-12-11: `Shot #0` at 00:03.82 and 00:03.83); replaced by possession and kick rules | A shot produces one ShotTaken event; test | M2 |
+| B-014 | Done 2026-12-11 | Placeholder kick fires on two consecutive ticks (event log, 2026-12-11: `Shot #0` at 00:03.82 and 00:03.83); replaced by possession and kick rules | A shot produces one ShotTaken event; test | M2 |
 | B-015 | P3 | Debug overlay costs about 0.7–0.8 ms of main-thread CPU with all three on (prediction of up to 3 s plus UI); fine for debug, but reduce it (predict every few frames) before using it in long play sessions | Overlay cost under 0.3 ms in its report | M2 |
