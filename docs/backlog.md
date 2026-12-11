@@ -14,7 +14,7 @@ Prioritised; P1 first. Each task has its acceptance criterion. Bugs carry a seve
 | B-006 | P2 | Calibrate lift and spin decay against published trajectories | Physics Specification §6.1 closed | M4 |
 | B-007 | P3 | Match restarts award the correct team (the placeholder gives every restart to Home) | Restart tests per Laws 15–17 | M2 |
 | B-008 | P3 | Animation Bible skeleton | Document exists with clip metadata schema | M2 |
-| B-009 | P2 | Repeat the M1 benchmark on mains power | `bench-latest.md` shows AC power | M1 |
+| B-009 | Done 2026-12-11 | Repeat the M1 benchmark on mains power | `bench-latest.md` shows AC power | M1 |
 | B-011 | P3 | Ask the user whether reference A3 (stadium blueprint vs 3D) was removed on purpose | Index entry kept or retired per the user's answer | M1 report |
 | B-010 | Done 2026-12-11 | Update the reference index after the user's reorganisation of `ressorses/images/` (Ball/, References/, Stadium/, Ui/) | Every image in the index matches a file on disk | M1 |
 | B-012 | P2 | Match HUD shows home and away scores as separate elements beside each team (one string flips order between Western and Eastern digits; Localisation Guide §7.1) | HUD screenshots in all three modes show the home score beside the home team | M2 |
