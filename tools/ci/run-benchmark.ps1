@@ -43,7 +43,8 @@ $power = if (-not $battery) { "AC (no battery)" } elseif ($battery.BatteryStatus
 $planLine = (powercfg /getactivescheme) -join " "
 $plan = if ($planLine -match '\(([^)]+)\)') { $Matches[1] } else { $planLine }
 $commit = (git -C $root rev-parse --short HEAD) 2>$null
-$dirty = if ((git -C $root status --porcelain) 2>$null) { "+uncommitted" } else { "" }
+# Result folders (docs/metrics, captures) do not count: earlier runs' outputs must not mark the build as modified.
+$dirty = if ((git -C $root status --porcelain -- . ":!docs/metrics" ":!captures") 2>$null) { "+uncommitted" } else { "" }
 $stamp = Get-Date -Format "yyyy-MM-dd-HHmm"
 Write-Host "Power: $power | Plan: $plan | Commit: $commit$dirty"
 if ($power -like "BATTERY*") { Write-Host "WARNING: running on battery; results are not comparable (risk R7)" }
@@ -62,7 +63,7 @@ for ($i = 1; $i -le $Runs; $i++) {
   $r = Get-Content $out -Raw | ConvertFrom-Json
   if ($r.render_pipeline -eq "none") { Write-Host "Run ${i}: no render pipeline active (URP shaders would render magenta); result rejected"; $failed = $true; continue }
   if ($r.frame_timing_invalid_samples -gt [math]::Max(3, $r.frames * 0.01)) { Write-Host "Run ${i}: $($r.frame_timing_invalid_samples) invalid frame-timing samples (over 1%); result rejected"; $failed = $true; continue }
-  if ($r.frame_timing_invalid_samples -gt 0) { Write-Host "Run ${i}: $($r.frame_timing_invalid_samples) implausible frame-timing sample(s) dropped (counted in JSON)" }
+  Write-Host "  frame-timing samples dropped: invalid gpu/main/render $($r.frame_timing_invalid_gpu_main_render), zero $($r.frame_timing_zero_gpu_main_render)"
   if (-not $r.headless_replay_matches) { Write-Host "Run ${i}: headless replay hash MISMATCH"; $failed = $true }
   $results += $r
   Write-Host ("  avg {0} fps, 1% low {1} fps, gpu {2} ms, sim {3} us/tick, hash {4}" -f $r.avg_fps, $r.one_percent_low_fps, $r.gpu_ms_avg, $r.sim_us_per_tick_avg, $r.state_hash)

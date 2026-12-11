@@ -96,9 +96,9 @@ namespace Hadaf.DebugTools
                 {
                     // 2026-12-11: one GPU sample of ~1.2e12 ms appeared in a 30 s run (driver timer glitch).
                     // Implausible samples are dropped per series and counted in the JSON, never averaged.
-                    AddTiming(_gpuMs, _ft[0].gpuFrameTime);
-                    AddTiming(_cpuMainMs, _ft[0].cpuMainThreadFrameTime);
-                    AddTiming(_cpuRenderMs, _ft[0].cpuRenderThreadFrameTime);
+                    AddTiming(_gpuMs, _ft[0].gpuFrameTime, 0);
+                    AddTiming(_cpuMainMs, _ft[0].cpuMainThreadFrameTime, 1);
+                    AddTiming(_cpuRenderMs, _ft[0].cpuRenderThreadFrameTime, 2);
                 }
             }
             if (_cl.Has("shot") && !_shotDone && _t > _warm + 1f) { _shotDone = true; _skipFrames = 3; ScreenCapture.CaptureScreenshot(_cl.Get("shot", "shot.png")); }   // the capture's own cost is not the game's
@@ -182,7 +182,9 @@ namespace Hadaf.DebugTools
                 ("gpu_ms_avg", F(Avg(_gpuMs))),
                 ("gpu_ms_p99", F(Pct(_gpuMs, 0.99f))),
                 ("frame_timing_samples", _gpuMs.Count.ToString(inv)),
-                ("frame_timing_invalid_samples", _invalidTimings.ToString(inv)),
+                ("frame_timing_invalid_samples", (_invalidTimings[0] + _invalidTimings[1] + _invalidTimings[2]).ToString(inv)),
+                ("frame_timing_invalid_gpu_main_render", S($"{_invalidTimings[0]}/{_invalidTimings[1]}/{_invalidTimings[2]}")),
+                ("frame_timing_zero_gpu_main_render", S($"{_zeroTimings[0]}/{_zeroTimings[1]}/{_zeroTimings[2]}")),
                 ("process_cpu_percent", F(cpuPct)),
                 ("sim_ticks", _measuredTicks.ToString(inv)),
                 ("sim_us_per_tick_avg", F(Avg(_simUs))),
@@ -209,11 +211,14 @@ namespace Hadaf.DebugTools
 
         static string GraphicsSettings_Current() => UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline ? UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline.name : "none";
 
-        int _invalidTimings;
-        void AddTiming(List<float> series, double ms)
+        // Per series (gpu, cpu main, cpu render): zero = no reading yet for that frame; invalid = NaN,
+        // negative or over 1 s (a corrupt timer value). Both are excluded from the statistics and counted.
+        readonly int[] _zeroTimings = new int[3], _invalidTimings = new int[3];
+        void AddTiming(List<float> series, double ms, int k)
         {
-            if (ms > 0.0 && ms <= 1000.0 && !double.IsNaN(ms)) series.Add((float)ms);
-            else _invalidTimings++;
+            if (ms == 0.0) _zeroTimings[k]++;
+            else if (double.IsNaN(ms) || ms < 0.0 || ms > 1000.0) _invalidTimings[k]++;
+            else series.Add((float)ms);
         }
 
         static float Avg(List<float> v) => v.Count == 0 ? 0f : v.Average();
