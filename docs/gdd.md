@@ -94,6 +94,15 @@ Attributes are 0–99 (the full list is in Master Prompt §7C). **Attributes nev
 | Ball control | Fastest ball a player can control (trap limit) | 10 + 15·n m/s, relative to the player | `FirstTouchControlsASlowBallButNotABlisteringOne` |
 | Ball control | Loose-ball contest | the lowest of (distance − 0.15·n) m wins | `LooseBallGoesToTheCloserPlayer`, `BallControlWinsAContestAtEqualDistance` |
 
+| Short passing | Ground-pass error cone (half-angle) | (5° − 4°·n) × assistance (Low 1.0, Medium 0.6, High 0.35) | `PassShotTests.ThousandGroundPassesArriveWithinOneAndAHalfMetres` (999/1000 within 1.5 m at attribute 50, Medium) |
+| Short passing | Through-ball cone | (6° − 4.5°·n) × assistance | `ThroughBallsRunInsideTheDocumentedCone` (1000/1000) |
+| Long passing | Lofted-pass cone: direction and distance | (6° − 4.5°·n) and ±(10% − 7%·n) of the distance, × assistance | `LoftedPassesLandInsideTheDocumentedCone` (1000/1000) |
+| Finishing | Shot cone: a disc around the aim point on the goal plane | radius D·tan((6° − 5°·n) × 1.6 for power shots) | `ShotSpreadMatchesTheDocumentedCone` (placed 973/1000, power 961/1000) |
+| Shot power | Shot speed | placed 17 + 5·n m/s; power (22 + 10·n)·(0.8 + 0.2·charge) m/s | `ZeroErrorShotFromThePenaltySpotLandsInTheAimedSquare` |
+| Standing tackle | Reach of a standing tackle | 0.9 + 0.5·n m | `TackleFlowTests.StandingTackleInsideTheWindowWinsTheBall`, `StandingTackleOutOfReachMissesWithoutAFoul` |
+| Sliding tackle | Reach of the sliding foot | 0.5 + 0.3·n m | `SlidingTackleThatPlaysTheBallFirstIsFair` |
+| Agility (goalkeeper, until goalkeeper attributes in M3) | Dive reach across the keeper's line | 1.2 + 1.0·n m; caught below 20 m/s or within 0.6 m, parried otherwise | `KeeperSavesAShotAtItAndCannotReachTheCorner` |
+
 These are first estimates for elite football (top speed about 9–10 m/s). They are recalibrated against data in M3 (B-005).
 
 Implementation: `packages/com.hadaf.simulation/Runtime/Players/LocomotionModel.cs`. Line-ups: `data/teams/graybox.json`, two fictional teams of 11 with the goalkeeper first, values 0–99 and validated on load.
@@ -113,6 +122,38 @@ Implementation: `packages/com.hadaf.simulation/Runtime/Players/LocomotionModel.c
 - Possession is lost when the ball is more than 4 m away, after a kick, or at a restart.
 - Every change publishes `PossessionChanged`.
 - Implementation: `Runtime/Players/BallControl.cs`. Tests: `PossessionTests`.
+
+**Passing and shooting (M2 P3–P4).**
+- Every strike first draws the error inside the documented cone around the intended point. It then solves the launch velocity against the same ball physics, on a private copy of the ball (`Runtime/Players/Strike.cs`). The spread of results is therefore the documented cone, and the flight always comes from the physics.
+- Ground passes arrive at 4–8 m/s, depending on the distance.
+- The receiver is chosen by assistance: a teammate inside 60° of the stick, 4–50 m away. The score uses the angle, a preferred distance of 18 m, forward progress for through balls, and opponents near the passing lane.
+- Control follows the pass to the receiver.
+- Shoot fires on release. The input bridge sends the charge with the press: a charge of 75% or more makes a power shot.
+- The stick aims across the goal. A neutral stick aims at the far side from the goalkeeper.
+
+**Placeholder goalkeeper (M2 P4, Foundation level).**
+- **Positioning:** on the line from the goal centre to the ball, at a depth of 0.1 × the ball's distance (0.5–4 m).
+- **Saves:** inside its own penalty area, when the ball crosses the keeper's line within dive reach and under 2.6 m.
+- **Claiming:** claims loose balls in its area.
+- **Back-pass:** never handles a deliberate pass from a teammate (Law 12).
+- **Holding:** holds the ball for 1 s, then distributes.
+
+**Tackling and fouls (M2 P5).**
+- **Standing tackle:** wins the ball when the ball is within reach (timing) and the challenge is not from behind. "From behind" means more than 120° from the opponent's facing.
+- **Fouls:** a standing challenge from behind with body contact (≤ 1.0 m) is a foul. So is a slide that reaches an opponent before the ball, or from behind.
+- **Free kicks:** a foul gives `FoulCommitted` and a direct free kick at the place of the offence (Law 13). Inside the offender's own penalty area it is a penalty (Law 14).
+- Cards and advantage come in M3.
+
+**Match flow (M2 P6).**
+- **Restarts:**
+  - A restart waits for the awarded team. The ball is in play once it is kicked and clearly moves (more than 0.3 m, or above 0.5 m/s).
+  - Opponents cannot touch it before then.
+  - Throw-ins are taken as a kick in the graybox; the throw action comes in M3.
+- **Clock and halves:**
+  - The match length is two graybox halves of `clocks.matchHalfSeconds` (300 s).
+  - Home kicks off the first half and Away the second. The teams change ends.
+  - Nothing moves after full time.
+- **Rule checks:** Laws 9 and 10 and the goalkeeper are applied at every ball step (120 Hz). Checking once per gameplay tick missed 3 posts-edge cases in 10,000 shots. `TackleFlowTests.GoalDetectionHasNoMissesInTenThousandRandomisedShots` now finds 0.
 
 ## 7. Game modes
 

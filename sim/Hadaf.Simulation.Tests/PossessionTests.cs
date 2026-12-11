@@ -12,7 +12,7 @@ namespace Hadaf.Sim.Tests
     {
         const int Me = 5;
 
-        static MatchSimulation NewSim() => new MatchSimulation(TestUtil.LoadConfig(), 9) { AutoSwitch = false };
+        static MatchSimulation NewSim() => new MatchSimulation(TestUtil.LoadConfig(), 9) { AutoSwitch = false, AiEnabled = false };
 
         static InputFrame Stick(float x, float z, ActionButtons held = ActionButtons.None) =>
             new InputFrame { Commands = new[] { PlayerCommand.FromStick(0, x, z, held) } };
@@ -110,7 +110,7 @@ namespace Hadaf.Sim.Tests
                 float worst = 0f;
                 for (int k = 0; k < 20; k++)
                 {
-                    var sim = new MatchSimulation(TestUtil.LoadConfig(), (ulong)(100 + k)) { AutoSwitch = false };
+                    var sim = new MatchSimulation(TestUtil.LoadConfig(), (ulong)(100 + k)) { AutoSwitch = false, AiEnabled = false };
                     for (int i = 0; i < 22; i++) { sim.Players[i].Pos = new Vec3(40f, 0f, -30f + i * 0.5f); sim.Players[i].Target = sim.Players[i].Pos; }
                     var a = PlayerAttributes.Uniform(70); a.BallControl = bc; sim.Teams.Players[Me].Attr = a;
                     sim.Players[Me].Pos = new Vec3(-35f, 0f, 25f); sim.Players[Me].Vel = Vec3.Zero; sim.Players[Me].Heading = 0f;

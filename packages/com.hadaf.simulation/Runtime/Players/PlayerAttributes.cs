@@ -35,6 +35,25 @@ namespace Hadaf.Sim.Players
         public readonly PlayerInfo[] Players = new PlayerInfo[22];
         public string HomeClubKey = "", AwayClubKey = "";
 
+        /// Formation slots (both teams), attack-normalised: X from -1 (own goal line) to 0 (halfway line)
+        /// as a fraction of half the pitch length, Z from -1 to 1 as a fraction of half the width. Index = shirt order.
+        public Vec3[] Formation = (Vec3[])Default442.Clone();
+
+        public static readonly Vec3[] Default442 =
+        {
+            new Vec3(-0.95f, 0f, 0f),
+            new Vec3(-0.70f, 0f, -0.65f), new Vec3(-0.75f, 0f, -0.22f), new Vec3(-0.75f, 0f, 0.22f), new Vec3(-0.70f, 0f, 0.65f),
+            new Vec3(-0.45f, 0f, -0.70f), new Vec3(-0.48f, 0f, -0.22f), new Vec3(-0.48f, 0f, 0.22f), new Vec3(-0.45f, 0f, 0.70f),
+            new Vec3(-0.22f, 0f, -0.20f), new Vec3(-0.22f, 0f, 0.20f),
+        };
+
+        /// Kick-off position (Law 8): the slot, inside the team's own half and outside the centre circle.
+        public Vec3 KickOffSlot(int k)
+        {
+            var f = Formation[k];
+            return new Vec3(Math.Min(f.X, -0.2f), 0f, f.Z);
+        }
+
         public static MatchTeams Uniform(byte v)
         {
             var t = new MatchTeams();
@@ -74,6 +93,18 @@ namespace Hadaf.Sim.Players
                 }
             }
             if (t.Players[0].Role != Role.GK || t.Players[11].Role != Role.GK) throw new FormatException("first player of each team must be the GK");
+            if (root is Dictionary<string, object> rd && rd.ContainsKey("formation"))
+            {
+                var slots = (List<object>)rd["formation"];
+                if (slots.Count != 11) throw new FormatException($"formation must list 11 slots, found {slots.Count}");
+                for (int k = 0; k < 11; k++)
+                {
+                    var xz = (List<object>)slots[k];
+                    float x = (float)(double)xz[0], z = (float)(double)xz[1];
+                    if (x < -1f || x > 0f || z < -1f || z > 1f) throw new FormatException($"formation slot {k} outside the own half");
+                    t.Formation[k] = new Vec3(x, 0f, z);
+                }
+            }
             return t;
         }
 

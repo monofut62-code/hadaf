@@ -4,6 +4,29 @@ Version 0.1 · Last reviewed 2026-12-09
 
 Design of the football AI (Master Prompt §7E). Nothing in this document is implemented yet: work starts in M2 with steering and simple actions, and the full layered AI is due in M3. The AI lives in `Hadaf.AI`, which is part of the simulation layer. It is deterministic and has no engine references.
 
+## 0. M2 placeholder (not the AI in this document)
+
+`Runtime/Match/PlaceholderAI.cs` is only enough to make a graybox match playable (M2 P7). It writes the same `PlayerCommand`s a human would, so AI players use the same actions, cones and physics.
+
+- **Shape:** formation slots from `data/teams/graybox.json` (4-4-2), shifted with the ball and pushed up in possession.
+- **Chaser:** one per team, the outfield player nearest the predicted ball.
+- **Ball carrier:**
+  - shoots inside 24 m;
+  - passes when pressed within 3.5 m (60% per decision) or now and then;
+  - otherwise dribbles at goal, away from the nearest opponent.
+- **Pass receiver:** runs to the pass target.
+- **Restarts:** the nearest player of the awarded team goes to the ball and plays it after 0.5 s. Opponents keep 9.15 m (2 m at a throw-in).
+- **Goalkeeper:** see GDD §6.
+
+Evidence (`AiMatchTests`), 20 full headless AI-vs-AI graybox matches:
+- all reached full time;
+- 20 goals in total, with 12 matches scoring at least once;
+- 254–325 passes per match;
+- the longest time without a touch was 7.2 s;
+- about 4 µs per tick.
+
+The layers below replace this placeholder from M3.
+
 ## 1. Layers
 
 ```

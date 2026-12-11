@@ -37,3 +37,13 @@ Short entries for decisions and deviations. Larger decisions get an ADR.
 | 2026-12-11 | M2 P0: kicks fire on the button press with a 15-tick cooldown (B-014); restarts per Laws 8, 15, 16, 17 with `RestartInfo` in the state hash (B-007); goal-area depth added to rules data. Golden hashes updated as an intended behaviour change: CoreCLR `093c5e4d5b3899ae`, Mono `2f9bd72dd4d9ff25` | ADR-003: golden hashes change in the same commit as the behaviour, with tests as evidence | M2 |
 | 2026-12-11 | M2 P1: attribute-driven locomotion (Furusawa sprint model, mappings in GDD §6), line-ups in `data/teams/graybox.json`, controllers bound to a team with manual, direction-based and automatic switching. Golden hashes updated as an intended change: CoreCLR `4dfdedb1ccb402fc`, Mono `c0c6706f24586e9c` | GDD §5.1 player-control criterion; ADR-003 | M2 |
 | 2026-12-11 | M2 P2: possession and touch-based dribbling (`BallControl`). The touch speed is solved against rolling resistance and air drag, so the measured lead matches the documented lead; `BallModel.DragDecel` added as a read-only helper. Golden hashes updated as an intended change: CoreCLR `aabc20e9463613e3`, Mono `21d02cbc6b708a27` | GDD §6 mappings; ADR-003 | M2 |
+| 2026-12-11 | M2 P3–P7, built as one restructure of `MatchSimulation`:
+- passing and shooting via `Strike` (error inside the documented cone, launch solved against the ball physics);
+- placeholder goalkeeper;
+- standing and sliding tackles, fouls, free kicks and penalties;
+- restarts that wait for the awarded team;
+- clock, halves and change of ends;
+- Laws 9 and 10 checked per ball step, after the goal oracle found 3 misses in 10,000 shots at per-tick checks;
+- `PlaceholderAI`.
+
+Golden hashes updated as an intended change: CoreCLR `97a3333aed8b4b31`, Mono `078b6bbea85c5fb0` | GDD §5.1 criteria (passing, shooting, tackling, goals) with tests; ADR-003 | M2 |

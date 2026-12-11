@@ -10,6 +10,9 @@ namespace Hadaf.Sim.Data
         public float GoalWidth = 7.32f, GoalHeight = 2.44f, PostWidth = 0.12f; // goal posts and crossbar: max 12 cm
         public float GoalDepth = 2.0f;
         public float GoalAreaDepth = 5.5f;                                       // Law 1: 5.5 m from the goal line
+        public float PenaltyAreaDepth = 16.5f, PenaltyAreaWidth = 40.32f;        // Law 1: 16.5 m from the goal line, 16.5 m beyond each post
+        public float PenaltyMarkDistance = 11f;                                  // Law 1: 11 m from the goal line
+        public float RestartDistance = 9.15f;                                    // Laws 8, 13, 16, 17: opponents at least 9.15 m away
         public float BallCircumference = 0.69f, BallMass = 0.43f;               // Law 2: 68–70 cm, 410–450 g
         public int HalfMinutes = 45;
 
@@ -36,6 +39,7 @@ namespace Hadaf.Sim.Data
     public sealed class ClockConfig
     {
         public int GameplayHz = 60, BallSubsteps = 2;
+        public int MatchHalfSeconds = 300;                 // graybox match length (Law 7's 45 minutes stays in RulesConfig.HalfMinutes)
         public float GameplayDt => 1f / GameplayHz;
         public float BallDt => GameplayDt / BallSubsteps;
     }
@@ -61,6 +65,9 @@ namespace Hadaf.Sim.Data
             var bl = JsonRead.Obj(r, "ball");
             c.Rules.BallCircumference = JsonRead.F(bl, "circumference"); c.Rules.BallMass = JsonRead.F(bl, "mass");
             c.Rules.GoalAreaDepth = JsonRead.F(JsonRead.Obj(r, "goalArea"), "depth");
+            var pa = JsonRead.Obj(r, "penaltyArea");
+            c.Rules.PenaltyAreaDepth = JsonRead.F(pa, "depth"); c.Rules.PenaltyAreaWidth = JsonRead.F(pa, "width");
+            c.Rules.PenaltyMarkDistance = JsonRead.F(r, "penaltyMark"); c.Rules.RestartDistance = JsonRead.F(r, "restartDistance");
             c.Rules.HalfMinutes = JsonRead.I(r, "halfMinutes");
 
             var b = MiniJson.Parse(ball);
@@ -80,6 +87,7 @@ namespace Hadaf.Sim.Data
 
             var k = MiniJson.Parse(clocks);
             c.Clock.GameplayHz = JsonRead.I(k, "gameplayHz"); c.Clock.BallSubsteps = JsonRead.I(k, "ballSubsteps");
+            c.Clock.MatchHalfSeconds = JsonRead.I(k, "matchHalfSeconds");
             return c;
         }
     }

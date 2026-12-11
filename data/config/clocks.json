@@ -1,1 +1,1 @@
-{ "gameplayHz": 60, "ballSubsteps": 2 }
+{ "gameplayHz": 60, "ballSubsteps": 2, "matchHalfSeconds": 300 }

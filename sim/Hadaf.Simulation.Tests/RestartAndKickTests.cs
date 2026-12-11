@@ -16,7 +16,8 @@ namespace Hadaf.Sim.Tests
 
         [SetUp] public void SetUp()
         {
-            _sim = new MatchSimulation(TestUtil.LoadConfig(), 42) { AutoSwitch = false };
+            _sim = new MatchSimulation(TestUtil.LoadConfig(), 42) { AutoSwitch = false, AiEnabled = false };
+            for (int i = 0; i < 22; i++) { _sim.Players[i].Pos = new Vec3(-40f + i * 3.5f, 0f, -30f); _sim.Players[i].Vel = Vec3.Zero; }   // bystanders out of the way
             _hl = _sim.Config.Rules.PitchLength / 2f; _hw = _sim.Config.Rules.PitchWidth / 2f; _br = _sim.Ball.Radius;
         }
 
@@ -31,6 +32,11 @@ namespace Hadaf.Sim.Tests
         /// Puts the player beside the ball and presses Shoot once: that player is the last to touch.
         void KickBy(int player)
         {
+            if (_sim.RestartPending && _sim.LastRestart.Team != _sim.Players[player].Side)
+            {
+                _sim.Ball.Place(_sim.Ball.Pos + new Vec3(0f, 0f, _sim.Ball.Pos.Z > 0f ? -0.5f : 0.5f));   // restart taken: ball in play
+                Idle();
+            }
             _sim.Players[player].Pos = _sim.Ball.Pos.Flat - new Vec3(0.3f, 0f, 0f);
             _sim.Players[player].Vel = Vec3.Zero;
             _sim.SetControl(Ctl(player), player);

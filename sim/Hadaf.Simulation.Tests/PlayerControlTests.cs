@@ -13,7 +13,7 @@ namespace Hadaf.Sim.Tests
     {
         static MatchTeams Graybox() => MatchTeams.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(TestUtil.RepoRoot, "data", "teams", "graybox.json")));
 
-        static MatchSimulation NewSim(MatchTeams teams = null) => new MatchSimulation(TestUtil.LoadConfig(), 3, "dry", teams) { AutoSwitch = false };
+        static MatchSimulation NewSim(MatchTeams teams = null) => new MatchSimulation(TestUtil.LoadConfig(), 3, "dry", teams) { AutoSwitch = false, AiEnabled = false };
 
         static InputFrame Stick(float x, float z, ActionButtons held = ActionButtons.None, int controller = 0) =>
             new InputFrame { Commands = new[] { PlayerCommand.FromStick((byte)controller, x, z, held) } };
@@ -113,11 +113,11 @@ namespace Hadaf.Sim.Tests
             var sim = NewSim(); int id = Ready(sim);                    // player 5 at (-30, 20)
             for (int i = 1; i < 11; i++) if (i != id) sim.Players[i].Pos = new Vec3(30f, 0f, -30f + i);
             sim.Players[7].Pos = new Vec3(-30f, 0f, 30f);               // 10 m along +Z (stick)
-            sim.Players[8].Pos = new Vec3(-20f, 0f, 20f);               // 10 m along +X
+            sim.Players[8].Pos = new Vec3(-20f, 0f, 22f);               // 10 m along +X, 2 m toward +Z
             sim.Step(Stick(0f, 1f, ActionButtons.Switch));
             Assert.AreEqual(7, sim.ControlledBy(0));
             for (int i = 0; i < MatchSimulation.SwitchHoldTicks; i++) sim.Step(new InputFrame());
-            sim.Step(Stick(1f, 0f, ActionButtons.Switch));             // from 7 at (-30,30): 8 is at -45° (in a 45° cone)
+            sim.Step(Stick(1f, 0f, ActionButtons.Switch));             // from 7 at (-30,30): 8 is at -38.7° (inside the 45° cone)
             Assert.AreEqual(8, sim.ControlledBy(0));
         }
 

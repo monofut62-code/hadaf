@@ -80,10 +80,12 @@ Quantising at the boundary makes the stream exact. A replay is the match setup p
 |---|---|---|
 | `BallTouched` | player, body part, position, outgoing velocity | Match (kicks, dribble touches, first touches) |
 | `PossessionChanged` | new player (-1 = loose), previous player | Match (possession, M2 P2) |
-| `PassAttempted` | passer, intended receiver, target | AI/match (M2) |
+| `SaveMade` | keeper, caught (else parried) | Match (placeholder goalkeeper, M2 P4) |
+| `PeriodChanged` | new period (2 second half, 3 full time) | Match clock (Law 7, M2 P6) |
+| `PassAttempted` | passer, intended receiver, target | Match (passes, M2 P3) |
 | `ShotTaken` | shooter, origin, velocity, spin | Match |
-| `TackleAttempted` | tackler, target, sliding, won ball | Match (M2) |
-| `FoulCommitted` | offender, victim, position, card | Referee (M3) |
+| `TackleAttempted` | tackler, target, sliding, won ball | Match (tackles, M2 P5) |
+| `FoulCommitted` | offender, victim, position, card | Match (tackle fouls, M2 P5); referee and cards in M3 |
 | `AdvantagePlayed` | foul tick, beneficiary | Referee (M3) |
 | `OffsideCalled` | offender, pass tick, position | Referee (M3) |
 | `BallOutOfPlay` | restart, awarded to, position | Match rules |

@@ -68,6 +68,22 @@ namespace Hadaf.Sim.Events
         public PossessionChanged(int tick, int player, int previous) { Tick = tick; PlayerId = player; PreviousId = previous; }
     }
 
+    /// A goalkeeper caught (Caught) or parried the ball.
+    public readonly struct SaveMade : IMatchEvent
+    {
+        public int Tick { get; }
+        public readonly int KeeperId; public readonly bool Caught;
+        public SaveMade(int tick, int keeper, bool caught) { Tick = tick; KeeperId = keeper; Caught = caught; }
+    }
+
+    /// The match moved to a new period: 2 = second half, 3 = full time (Match.Period).
+    public readonly struct PeriodChanged : IMatchEvent
+    {
+        public int Tick { get; }
+        public readonly byte Period;
+        public PeriodChanged(int tick, byte period) { Tick = tick; Period = period; }
+    }
+
     public readonly struct BallOutOfPlay : IMatchEvent
     {
         public int Tick { get; }

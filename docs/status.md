@@ -15,22 +15,27 @@ Last updated 2026-12-11
 - `run-tests.ps1` proven to exit non-zero on a failing test.
 
 ## In progress
-M2 P0, P1 and P2 are done:
+M2 P0–P7 are done in the simulation core:
+- control;
 - possession;
-- touch-based dribbling with a lead matched to the documented value;
-- first touch;
-- loose-ball contests.
+- passing;
+- shooting with a placeholder goalkeeper;
+- tackling and fouls;
+- match flow;
+- placeholder team behaviour.
+
+The GDD §5.1 criteria are met in .NET tests.
 
 ## Next three tasks
-1. P3: assisted ground pass (receiver choice, pace, error cone from Short Passing) and its 1,000-trial test.
-2. P3: lofted and through passes; receiving a pass with a first touch.
-3. P4: shooting with finishing-driven error and power.
+1. P8: Input System; playable match scene (graybox pitch, 22 players, ball, broadcast camera, HUD, controlled-player marker, pause and restart).
+2. P8: record and replay from inputs in the player; scripted-input functional test.
+3. P9: full-match graybox benchmark, recorded session, M2 report; user play-test.
 
 ## Blockers (need the user)
 - B-011: reference A3 is temporarily missing; the user will check.
 
 ## Latest metrics
-- Tests: .NET 79 passed; Unity EditMode 12 passed.
+- Tests: .NET 99 passed; Unity EditMode 12 passed.
 - Benchmark (graybox, 1080p Ultra, **mains power**, median of 3 × 30 s):
   - 292.7 fps, 1% low 223;
   - frame p99 4.48 ms;

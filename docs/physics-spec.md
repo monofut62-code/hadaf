@@ -10,6 +10,7 @@ The ball model as implemented in `packages/com.hadaf.simulation/Runtime/Ball/`. 
 |---|---|---|
 | `clocks.gameplayHz` | 60 | Gameplay tick (players, rules, events) |
 | `clocks.ballSubsteps` | 2 | Ball sub-steps per gameplay tick, so the ball runs at 120 Hz |
+| `clocks.matchHalfSeconds` | 300 | Graybox length of each half in game seconds (M2); Law 7 keeps 45 minutes in `rules.halfMinutes` |
 
 Integration is **semi-implicit Euler** on the fixed ball tick: `v += a·dt`, then `x += v·dt`. In a vacuum it stays within 1% of the analytic range (test `VacuumMatchesAnalyticRange`). Rendering interpolates between ticks (Fiedler, *Fix Your Timestep!*).
 
