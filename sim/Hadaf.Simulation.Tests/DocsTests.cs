@@ -106,6 +106,22 @@ namespace Hadaf.Sim.Tests
             Assert.IsEmpty(missing, "not documented in tdd.md: " + string.Join(", ", missing));
         }
 
+        [Test] public void ReferenceIndexMatchesTheLibraryOnDisk()
+        {
+            // Read-only check of ressorses/images (never modified): every catalogued path exists,
+            // and every image on disk has an entry.
+            string images = Path.Combine(TestUtil.RepoRoot, "ressorses", "images");
+            string index = ReadDoc("reference-index.md");
+            var listed = Regex.Matches(index, @"^\| [A-G]\d \| `([^`]+)` \*\(was", RegexOptions.Multiline)
+                              .Cast<RxMatch>().Select(m => m.Groups[1].Value).ToList();
+            var missing = listed.Where(f => !File.Exists(Path.Combine(images, f))).ToList();
+            Assert.IsEmpty(missing, "index lists files not on disk: " + string.Join(", ", missing));
+            var onDisk = Directory.GetFiles(images, "*", SearchOption.AllDirectories)
+                                  .Select(f => Path.GetRelativePath(images, f).Replace(Path.DirectorySeparatorChar, '/')).ToList();
+            var unlisted = onDisk.Where(f => !listed.Contains(f)).ToList();
+            Assert.IsEmpty(unlisted, "images without an index entry: " + string.Join(", ", unlisted));
+        }
+
         [Test] public void GddIfabEditionMatchesRulesData()
         {
             string edition = JsonDocument.Parse(TestUtil.ReadConfig("rules.json")).RootElement.GetProperty("ifabEdition").GetString();
