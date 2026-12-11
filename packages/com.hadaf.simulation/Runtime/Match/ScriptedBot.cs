@@ -4,7 +4,7 @@ using Hadaf.Sim.Input;
 
 namespace Hadaf.Sim.Match
 {
-    /// Deterministic "human" bot for controller 0: chases the ball and shoots when close,
+    /// Deterministic "human" bot for controller 0 (whichever player it controls): chases the ball and shoots when close,
     /// with seeded stick noise. Used to record input streams for determinism tests,
     /// golden-hash checks across runtimes, and the fixed benchmark replay.
     public sealed class ScriptedBot
@@ -15,7 +15,9 @@ namespace Hadaf.Sim.Match
         /// The command for the next tick, decided from the current state (before Step).
         public InputFrame Next(MatchSimulation sim)
         {
-            var me = sim.Players[0];
+            int id = sim.ControlledBy(0);
+            if (id < 0) return new InputFrame { Tick = sim.Tick + 1 };
+            var me = sim.Players[id];
             Vec3 to = (sim.Ball.Pos - me.Pos).Flat;
             Vec3 stick = to.Normalized + new Vec3(_rng.Range(-0.3f, 0.3f), 0f, _rng.Range(-0.3f, 0.3f));
             var held = ActionButtons.Sprint | (to.Length < 0.8f ? ActionButtons.Shoot : ActionButtons.None);
@@ -59,7 +61,7 @@ namespace Hadaf.Sim.Match
             foreach (var f in input)
             {
                 sim.Step(f);
-                var p = sim.Players[0]; var b = sim.Ball;
+                var p = sim.Players[sim.ControlledBy(0)]; var b = sim.Ball;
                 sb.Append(sim.Tick).Append(' ').Append(sim.StateHash().ToString("x16"))
                   .Append(" b ").Append(Bits(b.Pos)).Append(Bits(b.Vel))
                   .Append(" p0 ").Append(Bits(p.Pos)).Append(System.BitConverter.SingleToInt32Bits(p.Heading).ToString("x8"))

@@ -83,7 +83,23 @@ Attributes are 0–99 (the full list is in Master Prompt §7C). **Attributes nev
 
 | Attribute | Parameter it sets | Formula | Test |
 |---|---|---|---|
-| (none implemented yet; first rows in M2: sprint speed, acceleration, short passing, finishing) | | | |
+| Sprint speed | Top speed v_max | 6.8 + 2.8·n m/s (n = attribute/99): 6.8 to 9.6 m/s | `PlayerControlTests.TopSpeedAndRunSpeedFollowTheMapping`, `FasterAttributesAreFaster` |
+| Acceleration | Sprint time constant τ in v(t) = v_max(1 − e^(−t/τ)) (Furusawa–Hill–Parkinson model) | τ = 1.4 − 0.4·n s; time to 95% = 3τ, from 4.2 s to 3.0 s; braking uses 0.5·τ | `ReachesNinetyFivePercentOfSprintSpeedInTheDefinedTime` (0, 50, 99: measured 4.200, 3.600 and 3.000 s) |
+| Agility | Turn rate at top speed | 120 + 180·n °/s, blended linearly with speed from 720 °/s when standing | `AgilityTurnsFasterAndBalanceKeepsSpeedAtTopSpeed` |
+| Balance | Speed lost while turning | (2.4 − 1.6·n) × (turn angle / 180°) per second | same test |
+| (no attribute) | Running without the sprint button | 0.65·v_max | `TopSpeedAndRunSpeedFollowTheMapping` |
+
+These are first estimates for elite football (top speed about 9–10 m/s). They are recalibrated against data in M3 (B-005).
+
+Implementation: `packages/com.hadaf.simulation/Runtime/Players/LocomotionModel.cs`. Line-ups: `data/teams/graybox.json`, two fictional teams of 11 with the goalkeeper first, values 0–99 and validated on load.
+
+**Control (M2 P1).**
+- Each human controller is bound to a team and controls one of its players.
+- Actions fire on the button press.
+- Manual switch: with the stick pushed, the nearest teammate inside a 45° cone; otherwise the outfield teammate nearest the ball. The goalkeeper is never chosen.
+- Automatic switch (a match setting, on by default): to a teammate at least 5 m closer to the ball, with no new switch within 0.5 s of the last one.
+- Two controllers never share a player.
+- Tests: `PlayerControlTests`.
 
 ## 7. Game modes
 

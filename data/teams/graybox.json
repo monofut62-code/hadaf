@@ -1,0 +1,409 @@
+{
+  "_note": "Fictional graybox line-ups for M2. Names are keys for later string tables; no real players.",
+  "home": {
+    "club": "club.atlas_athletic",
+    "players": [
+      {
+        "number": 1,
+        "role": "GK",
+        "name": "player.atlas.01",
+        "attr": {
+          "acceleration": 48,
+          "sprintSpeed": 46,
+          "agility": 53,
+          "balance": 53,
+          "ballControl": 38,
+          "shortPassing": 48,
+          "longPassing": 56,
+          "finishing": 13,
+          "shotPower": 58,
+          "standingTackle": 18,
+          "slidingTackle": 16
+        }
+      },
+      {
+        "number": 2,
+        "role": "DF",
+        "name": "player.atlas.02",
+        "attr": {
+          "acceleration": 64,
+          "sprintSpeed": 68,
+          "agility": 60,
+          "balance": 66,
+          "ballControl": 60,
+          "shortPassing": 66,
+          "longPassing": 62,
+          "finishing": 35,
+          "shotPower": 62,
+          "standingTackle": 76,
+          "slidingTackle": 74
+        }
+      },
+      {
+        "number": 3,
+        "role": "DF",
+        "name": "player.atlas.03",
+        "attr": {
+          "acceleration": 66,
+          "sprintSpeed": 70,
+          "agility": 62,
+          "balance": 68,
+          "ballControl": 62,
+          "shortPassing": 68,
+          "longPassing": 64,
+          "finishing": 37,
+          "shotPower": 64,
+          "standingTackle": 78,
+          "slidingTackle": 76
+        }
+      },
+      {
+        "number": 4,
+        "role": "DF",
+        "name": "player.atlas.04",
+        "attr": {
+          "acceleration": 63,
+          "sprintSpeed": 67,
+          "agility": 59,
+          "balance": 65,
+          "ballControl": 59,
+          "shortPassing": 65,
+          "longPassing": 61,
+          "finishing": 34,
+          "shotPower": 61,
+          "standingTackle": 75,
+          "slidingTackle": 73
+        }
+      },
+      {
+        "number": 5,
+        "role": "DF",
+        "name": "player.atlas.05",
+        "attr": {
+          "acceleration": 65,
+          "sprintSpeed": 69,
+          "agility": 61,
+          "balance": 67,
+          "ballControl": 61,
+          "shortPassing": 67,
+          "longPassing": 63,
+          "finishing": 36,
+          "shotPower": 63,
+          "standingTackle": 77,
+          "slidingTackle": 75
+        }
+      },
+      {
+        "number": 6,
+        "role": "MF",
+        "name": "player.atlas.06",
+        "attr": {
+          "acceleration": 68,
+          "sprintSpeed": 68,
+          "agility": 72,
+          "balance": 70,
+          "ballControl": 74,
+          "shortPassing": 76,
+          "longPassing": 72,
+          "finishing": 58,
+          "shotPower": 68,
+          "standingTackle": 58,
+          "slidingTackle": 53
+        }
+      },
+      {
+        "number": 7,
+        "role": "MF",
+        "name": "player.atlas.07",
+        "attr": {
+          "acceleration": 70,
+          "sprintSpeed": 70,
+          "agility": 74,
+          "balance": 72,
+          "ballControl": 76,
+          "shortPassing": 78,
+          "longPassing": 74,
+          "finishing": 60,
+          "shotPower": 70,
+          "standingTackle": 60,
+          "slidingTackle": 55
+        }
+      },
+      {
+        "number": 8,
+        "role": "MF",
+        "name": "player.atlas.08",
+        "attr": {
+          "acceleration": 72,
+          "sprintSpeed": 72,
+          "agility": 76,
+          "balance": 74,
+          "ballControl": 78,
+          "shortPassing": 80,
+          "longPassing": 76,
+          "finishing": 62,
+          "shotPower": 72,
+          "standingTackle": 62,
+          "slidingTackle": 57
+        }
+      },
+      {
+        "number": 9,
+        "role": "MF",
+        "name": "player.atlas.09",
+        "attr": {
+          "acceleration": 69,
+          "sprintSpeed": 69,
+          "agility": 73,
+          "balance": 71,
+          "ballControl": 75,
+          "shortPassing": 77,
+          "longPassing": 73,
+          "finishing": 59,
+          "shotPower": 69,
+          "standingTackle": 59,
+          "slidingTackle": 54
+        }
+      },
+      {
+        "number": 10,
+        "role": "FW",
+        "name": "player.atlas.10",
+        "attr": {
+          "acceleration": 81,
+          "sprintSpeed": 83,
+          "agility": 79,
+          "balance": 71,
+          "ballControl": 78,
+          "shortPassing": 69,
+          "longPassing": 59,
+          "finishing": 80,
+          "shotPower": 79,
+          "standingTackle": 36,
+          "slidingTackle": 31
+        }
+      },
+      {
+        "number": 11,
+        "role": "FW",
+        "name": "player.atlas.11",
+        "attr": {
+          "acceleration": 78,
+          "sprintSpeed": 80,
+          "agility": 76,
+          "balance": 68,
+          "ballControl": 75,
+          "shortPassing": 66,
+          "longPassing": 56,
+          "finishing": 77,
+          "shotPower": 76,
+          "standingTackle": 33,
+          "slidingTackle": 28
+        }
+      }
+    ]
+  },
+  "away": {
+    "club": "club.wadi_rovers",
+    "players": [
+      {
+        "number": 1,
+        "role": "GK",
+        "name": "player.wadi.01",
+        "attr": {
+          "acceleration": 46,
+          "sprintSpeed": 44,
+          "agility": 51,
+          "balance": 51,
+          "ballControl": 36,
+          "shortPassing": 46,
+          "longPassing": 54,
+          "finishing": 11,
+          "shotPower": 56,
+          "standingTackle": 16,
+          "slidingTackle": 14
+        }
+      },
+      {
+        "number": 2,
+        "role": "DF",
+        "name": "player.wadi.02",
+        "attr": {
+          "acceleration": 62,
+          "sprintSpeed": 66,
+          "agility": 58,
+          "balance": 64,
+          "ballControl": 58,
+          "shortPassing": 64,
+          "longPassing": 60,
+          "finishing": 33,
+          "shotPower": 60,
+          "standingTackle": 74,
+          "slidingTackle": 72
+        }
+      },
+      {
+        "number": 3,
+        "role": "DF",
+        "name": "player.wadi.03",
+        "attr": {
+          "acceleration": 64,
+          "sprintSpeed": 68,
+          "agility": 60,
+          "balance": 66,
+          "ballControl": 60,
+          "shortPassing": 66,
+          "longPassing": 62,
+          "finishing": 35,
+          "shotPower": 62,
+          "standingTackle": 76,
+          "slidingTackle": 74
+        }
+      },
+      {
+        "number": 4,
+        "role": "DF",
+        "name": "player.wadi.04",
+        "attr": {
+          "acceleration": 61,
+          "sprintSpeed": 65,
+          "agility": 57,
+          "balance": 63,
+          "ballControl": 57,
+          "shortPassing": 63,
+          "longPassing": 59,
+          "finishing": 32,
+          "shotPower": 59,
+          "standingTackle": 73,
+          "slidingTackle": 71
+        }
+      },
+      {
+        "number": 5,
+        "role": "DF",
+        "name": "player.wadi.05",
+        "attr": {
+          "acceleration": 63,
+          "sprintSpeed": 67,
+          "agility": 59,
+          "balance": 65,
+          "ballControl": 59,
+          "shortPassing": 65,
+          "longPassing": 61,
+          "finishing": 34,
+          "shotPower": 61,
+          "standingTackle": 75,
+          "slidingTackle": 73
+        }
+      },
+      {
+        "number": 6,
+        "role": "MF",
+        "name": "player.wadi.06",
+        "attr": {
+          "acceleration": 66,
+          "sprintSpeed": 66,
+          "agility": 70,
+          "balance": 68,
+          "ballControl": 72,
+          "shortPassing": 74,
+          "longPassing": 70,
+          "finishing": 56,
+          "shotPower": 66,
+          "standingTackle": 56,
+          "slidingTackle": 51
+        }
+      },
+      {
+        "number": 7,
+        "role": "MF",
+        "name": "player.wadi.07",
+        "attr": {
+          "acceleration": 68,
+          "sprintSpeed": 68,
+          "agility": 72,
+          "balance": 70,
+          "ballControl": 74,
+          "shortPassing": 76,
+          "longPassing": 72,
+          "finishing": 58,
+          "shotPower": 68,
+          "standingTackle": 58,
+          "slidingTackle": 53
+        }
+      },
+      {
+        "number": 8,
+        "role": "MF",
+        "name": "player.wadi.08",
+        "attr": {
+          "acceleration": 70,
+          "sprintSpeed": 70,
+          "agility": 74,
+          "balance": 72,
+          "ballControl": 76,
+          "shortPassing": 78,
+          "longPassing": 74,
+          "finishing": 60,
+          "shotPower": 70,
+          "standingTackle": 60,
+          "slidingTackle": 55
+        }
+      },
+      {
+        "number": 9,
+        "role": "MF",
+        "name": "player.wadi.09",
+        "attr": {
+          "acceleration": 67,
+          "sprintSpeed": 67,
+          "agility": 71,
+          "balance": 69,
+          "ballControl": 73,
+          "shortPassing": 75,
+          "longPassing": 71,
+          "finishing": 57,
+          "shotPower": 67,
+          "standingTackle": 57,
+          "slidingTackle": 52
+        }
+      },
+      {
+        "number": 10,
+        "role": "FW",
+        "name": "player.wadi.10",
+        "attr": {
+          "acceleration": 79,
+          "sprintSpeed": 81,
+          "agility": 77,
+          "balance": 69,
+          "ballControl": 76,
+          "shortPassing": 67,
+          "longPassing": 57,
+          "finishing": 78,
+          "shotPower": 77,
+          "standingTackle": 34,
+          "slidingTackle": 29
+        }
+      },
+      {
+        "number": 11,
+        "role": "FW",
+        "name": "player.wadi.11",
+        "attr": {
+          "acceleration": 76,
+          "sprintSpeed": 78,
+          "agility": 74,
+          "balance": 66,
+          "ballControl": 73,
+          "shortPassing": 64,
+          "longPassing": 54,
+          "finishing": 75,
+          "shotPower": 74,
+          "standingTackle": 31,
+          "slidingTackle": 26
+        }
+      }
+    ]
+  }
+}

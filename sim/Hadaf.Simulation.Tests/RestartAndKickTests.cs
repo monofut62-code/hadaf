@@ -16,9 +16,12 @@ namespace Hadaf.Sim.Tests
 
         [SetUp] public void SetUp()
         {
-            _sim = new MatchSimulation(TestUtil.LoadConfig(), 42);
+            _sim = new MatchSimulation(TestUtil.LoadConfig(), 42) { AutoSwitch = false };
             _hl = _sim.Config.Rules.PitchLength / 2f; _hw = _sim.Config.Rules.PitchWidth / 2f; _br = _sim.Ball.Radius;
         }
+
+        /// Controller 0 plays Home, controller 1 plays Away.
+        static int Ctl(int player) => player < 11 ? 0 : 1;
 
         static InputFrame Frame(int controller, ActionButtons held) =>
             new InputFrame { Commands = new[] { PlayerCommand.FromStick((byte)controller, 0f, 0f, held, 0.5f) } };
@@ -30,8 +33,9 @@ namespace Hadaf.Sim.Tests
         {
             _sim.Players[player].Pos = _sim.Ball.Pos.Flat - new Vec3(0.3f, 0f, 0f);
             _sim.Players[player].Vel = Vec3.Zero;
+            _sim.SetControl(Ctl(player), player);
             int shots = _sim.Events.Count<ShotTaken>();
-            _sim.Step(Frame(player, ActionButtons.Shoot));
+            _sim.Step(Frame(Ctl(player), ActionButtons.Shoot));
             Assert.AreEqual(shots + 1, _sim.Events.Count<ShotTaken>(), "setup kick did not happen");
             Assert.AreEqual(player, _sim.LastTouchPlayer);
         }
@@ -62,7 +66,8 @@ namespace Hadaf.Sim.Tests
         [Test] public void HoldingShootKicksOnce()
         {
             _sim.Players[HomePlayer].Pos = new Vec3(-0.3f, 0f, 0f);
-            for (int t = 0; t < 60; t++) _sim.Step(Frame(HomePlayer, ActionButtons.Shoot));
+            _sim.SetControl(0, HomePlayer);
+            for (int t = 0; t < 60; t++) _sim.Step(Frame(0, ActionButtons.Shoot));
             Assert.AreEqual(1, _sim.Events.Count<ShotTaken>());
         }
 
@@ -71,11 +76,12 @@ namespace Hadaf.Sim.Tests
             KickBy(HomePlayer);
             _sim.Ball.Place(_sim.Players[HomePlayer].Pos + new Vec3(0.3f, _br, 0f));   // ball back at the foot
             _sim.Step(new InputFrame());                                                // release
-            _sim.Step(Frame(HomePlayer, ActionButtons.Shoot));                          // press again at tick +2
+            _sim.Step(Frame(0, ActionButtons.Shoot));                                   // press again at tick +2
             Assert.AreEqual(1, _sim.Events.Count<ShotTaken>(), "press inside the cooldown must not kick");
             Idle(MatchSimulation.KickCooldownTicks);
+            _sim.Step(new InputFrame());                                                // release
             _sim.Ball.Place(_sim.Players[HomePlayer].Pos + new Vec3(0.3f, _br, 0f));
-            _sim.Step(Frame(HomePlayer, ActionButtons.Shoot));
+            _sim.Step(Frame(0, ActionButtons.Shoot));
             Assert.AreEqual(2, _sim.Events.Count<ShotTaken>(), "press after the cooldown kicks");
         }
 
@@ -146,8 +152,9 @@ namespace Hadaf.Sim.Tests
             Assert.AreEqual(a.StateHash(), b.StateHash());
             b.Players[HomePlayer].Pos = b.Ball.Pos.Flat - new Vec3(0.3f, 0f, 0f);
             a.Players[HomePlayer].Pos = b.Players[HomePlayer].Pos;
-            b.Step(Frame(HomePlayer, ActionButtons.Shoot));
-            a.Step(Frame(HomePlayer, ActionButtons.None));
+            a.SetControl(0, HomePlayer); b.SetControl(0, HomePlayer);
+            b.Step(Frame(0, ActionButtons.Shoot));
+            a.Step(Frame(0, ActionButtons.None));
             Assert.AreNotEqual(a.StateHash(), b.StateHash());
         }
     }

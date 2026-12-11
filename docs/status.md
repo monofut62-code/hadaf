@@ -15,23 +15,21 @@ Last updated 2026-12-11
 - `run-tests.ps1` proven to exit non-zero on a failing test.
 
 ## In progress
-M2 P0 is done:
-- B-014: one kick per press;
-- B-007: Law-correct restarts;
-- B-008: Animation Bible skeleton.
-
-The golden hashes were updated as an intended change.
+M2 P0 and P1 are done:
+- attributes and line-ups;
+- locomotion driven by attributes;
+- control and switching.
 
 ## Next three tasks
-1. P1: player attribute subset and its documented mappings; locomotion driven by attributes.
-2. P1: human control of one player and player switching (automatic and manual).
-3. P1 tests: GDD §5.1 player-control criterion; response on the next tick.
+1. P2: possession (control radius), touch-based dribbling, a simple first touch, loose-ball contests.
+2. P2 tests: dribbling keeps the ball within the documented distance at each speed.
+3. P3: assisted ground pass, with its error cone and the 1,000-trial test.
 
 ## Blockers (need the user)
 - B-011: reference A3 is temporarily missing; the user will check.
 
 ## Latest metrics
-- Tests: .NET 50 passed; Unity EditMode 12 passed.
+- Tests: .NET 66 passed; Unity EditMode 12 passed.
 - Benchmark (graybox, 1080p Ultra, **mains power**, median of 3 × 30 s):
   - 292.7 fps, 1% low 223;
   - frame p99 4.48 ms;
