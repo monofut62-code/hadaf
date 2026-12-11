@@ -20,6 +20,18 @@
     "club.atlas_athletic": "أطلس الرياضي",
     "club.wadi_rovers": "وادي روفرز",
     "competition.crescent_league": "دوري الهلال",
-    "person.sami_haddad": "سامي حداد"
+    "person.sami_haddad": "سامي حداد",
+    "hud.first_half": "الشوط الأول",
+    "hud.second_half": "الشوط الثاني",
+    "hud.full_time": "نهاية المباراة",
+    "hud.goal": "هدف!",
+    "hud.restart.kick_off": "ضربة البداية",
+    "hud.restart.throw_in": "رمية تماس",
+    "hud.restart.goal_kick": "ضربة مرمى",
+    "hud.restart.corner": "ركلة ركنية",
+    "hud.restart.free_kick": "ركلة حرة",
+    "hud.restart.penalty": "ركلة جزاء",
+    "hud.paused": "متوقفة مؤقتاً — \u2066Esc\u2069: متابعة · \u2066R\u2069: مباراة جديدة · \u2066F9\u2069: اللغة",
+    "hud.controls": "\u2066WASD\u2069 حركة · \u2066Shift\u2069 عدو · \u2066J\u2069 تمرير · \u2066K\u2069 عالية · \u2066L\u2069 بينية · \u2066Space\u2069 تسديد (اضغط مطولاً) · \u2066H\u2069 افتكاك · \u2066N\u2069 انزلاق · \u2066Q\u2069 تبديل · \u2066Esc\u2069 إيقاف"
   }
 }

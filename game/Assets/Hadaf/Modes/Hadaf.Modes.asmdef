@@ -6,7 +6,12 @@
         "Hadaf.Career",
         "Hadaf.Persistence",
         "Hadaf.Platform",
-        "Hadaf.UI"
+        "Hadaf.UI",
+        "Hadaf.Presentation",
+        "Hadaf.CameraRig",
+        "Hadaf.InputBridge",
+        "Hadaf.Localisation",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -41,6 +41,79 @@ namespace Hadaf.EditorTools
             if (Application.isBatchMode) EditorApplication.Exit(code);
         }
 
+        public const string MatchScenePath = "Assets/Hadaf/Scenes/Match.unity";
+
+        /// The playable graybox match (M2 P8), Windows x64 Mono, to game/Builds/Match/Hadaf.exe:
+        ///   -executeMethod Hadaf.EditorTools.PlayerBuild.BuildMatch
+        public static void BuildMatch()
+        {
+            int code = 1;
+            try
+            {
+                EnsurePipeline();
+                EnsureMatchScene();
+                CopyData();
+                ApplyPlayerSettings();
+                string exe = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds", "Match", "Hadaf.exe"));
+                var s = BuildPipeline.BuildPlayer(new[] { MatchScenePath }, exe, BuildTarget.StandaloneWindows64, BuildOptions.None).summary;
+                Debug.Log($"HADAF_BUILD result={s.result} errors={s.totalErrors} size_mb={s.totalSize / 1048576.0:0.0} time_s={s.totalTime.TotalSeconds:0} path={exe}");
+                code = s.result == BuildResult.Succeeded ? 0 : 2;
+            }
+            catch (Exception e) { Debug.LogException(e); }
+            if (Application.isBatchMode) EditorApplication.Exit(code);
+        }
+
+        static readonly Color MarkerColour = new Color(0.30f, 0.72f, 1.0f);   // controlled-player ring: blue, distinct from both kits and the ball
+
+        public static void EnsureMatchScene()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(MatchScenePath));
+            EnsurePanelSettings();
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var pitch = Mat("Mat_Pitch", Color.white, 0.1f);
+            var ball = Mat("Mat_Ball", new Color(0.95f, 0.95f, 0.95f), 0.5f);
+            var home = Mat("Mat_Home", new Color(0.17f, 0.84f, 0.48f));
+            var away = Mat("Mat_Away", new Color(1.0f, 0.70f, 0.25f));
+            var frame = Mat("Mat_Frame", new Color(0.97f, 0.97f, 0.97f), 0.6f);
+            var marker = UnlitMat("Mat_Marker", MarkerColour);
+            marker.SetColor("_BaseColor", MarkerColour);   // kept in step with this code even when the asset exists
+            AssetDatabase.SaveAssets();
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional; sun.shadows = LightShadows.Soft; sun.intensity = 1.2f;
+            sun.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.6f, 0.7f);
+            RenderSettings.ambientEquatorColor = new Color(0.4f, 0.42f, 0.45f);
+            RenderSettings.ambientGroundColor = new Color(0.2f, 0.22f, 0.2f);
+
+            var camGo = new GameObject("BroadcastCamera");
+            camGo.AddComponent<Camera>().backgroundColor = new Color(0.06f, 0.11f, 0.18f);
+            var bc = camGo.AddComponent<BroadcastCamera>();
+
+            var match = new GameObject("Match");
+            var view = match.AddComponent<MatchView>();
+            view.PitchMaterial = pitch; view.BallMaterial = ball; view.HomeMaterial = home; view.AwayMaterial = away; view.FrameMaterial = frame;
+            view.MarkerMaterial = marker;
+
+            var hudGo = new GameObject("MatchHud");
+            var doc = hudGo.AddComponent<UnityEngine.UIElements.UIDocument>();
+            var so = new SerializedObject(doc);
+            so.FindProperty("m_PanelSettings").objectReferenceValue = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.PanelSettings>(PanelSettingsPath);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var hud = hudGo.AddComponent<Hadaf.UI.MatchHud>();
+            hud.Font = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Regular.ttf");
+
+            var director = match.AddComponent<Hadaf.Modes.MatchDirector>();
+            director.View = view; director.BroadcastCamera = bc; director.Hud = hud;
+            match.AddComponent<Hadaf.Modes.FunctionalTest>().Director = director;
+            if (!hud.Font || !view.MarkerMaterial) throw new Exception("Match scene: HUD font or marker material missing");
+
+            EditorSceneManager.SaveScene(scene, MatchScenePath);
+            AssetDatabase.SaveAssets();
+            if (File.ReadAllText(MatchScenePath).Contains("m_PanelSettings: {fileID: 0}"))
+                throw new Exception("Match scene saved without PanelSettings");
+        }
+
         const string SettingsDir = "Assets/Hadaf/Settings";
 
         /// URP must be the active pipeline, or every URP material renders magenta (found in the
@@ -199,7 +272,7 @@ namespace Hadaf.EditorTools
             string src = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "data"));
             string dst = Path.Combine(Application.dataPath, "StreamingAssets", "data");
             if (Directory.Exists(dst)) Directory.Delete(dst, true);
-            foreach (var sub in new[] { "config", "loc" })
+            foreach (var sub in new[] { "config", "loc", "teams" })
             {
                 string s = Path.Combine(src, sub);
                 if (!Directory.Exists(s)) continue;

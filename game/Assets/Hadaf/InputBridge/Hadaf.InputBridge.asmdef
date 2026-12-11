@@ -2,7 +2,8 @@
     "name": "Hadaf.InputBridge",
     "rootNamespace": "Hadaf.InputBridge",
     "references": [
-        "Hadaf.Simulation"
+        "Hadaf.Simulation",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

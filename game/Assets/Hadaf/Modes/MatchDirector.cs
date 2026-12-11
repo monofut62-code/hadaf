@@ -1,0 +1,253 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using Hadaf.CameraRig;
+using Hadaf.InputBridge;
+using Hadaf.Platform;
+using Hadaf.Presentation;
+using Hadaf.Sim;
+using Hadaf.Sim.Data;
+using Hadaf.Sim.Events;
+using Hadaf.Sim.Input;
+using Hadaf.Sim.Match;
+using Hadaf.Sim.Players;
+using Hadaf.UI;
+using UnityEngine;
+
+namespace Hadaf.Modes
+{
+    /// The playable graybox match (M2 P8): one human (controller 0, Home) against the placeholder team.
+    /// Fixed 60 Hz simulation ticks with interpolated rendering; pause and new match; every match is
+    /// recorded (seed + one command per tick + the state hash after every tick) and can be replayed.
+    /// Command line:
+    ///   -seed n           match seed (default: from the clock; always written to the recording)
+    ///   -halfseconds n    graybox half length (default from data/config/clocks.json)
+    ///   -replay file      play a recording instead of live input
+    ///   -verify           with -replay: run as fast as possible, compare the hash at every tick, log, quit
+    ///   -record file      where to write the recording (default: persistent data path/replays)
+    ///   -lang ar          HUD language
+    public sealed class MatchDirector : MonoBehaviour
+    {
+        public MatchView View;
+        public BroadcastCamera BroadcastCamera;
+        public MatchHud Hud;
+
+        public MatchSimulation Sim { get; private set; }
+        public bool Paused { get; private set; }
+        /// Ticks to run per rendered frame at most (1 for play; the functional test and verification raise it).
+        public int MaxTicksPerFrame = 4;
+        /// Called before each simulation tick with the tick about to run (the functional test drives input here).
+        public Action<int> BeforeTick;
+        /// Set by tests to make the next frame ignore real time and run exactly this many ticks.
+        public int ForcedTicks = -1;
+
+        SimConfig _cfg;
+        MatchTeams _teams;
+        readonly HumanInput _input = new HumanInput();
+        CommandLine _cl;
+        ulong _seed;
+        float _acc;
+        Replay _record, _replay;
+        int _replayMismatches = -1;
+        bool _saved;
+        string _bannerKey; float _bannerUntil;
+
+        public Replay Recording => _record;
+        /// Where the last recording was written (null until saved).
+        public string RecordingPath { get; private set; }
+        public HumanInput Input => _input;
+
+        void Start()
+        {
+            _cl = CommandLine.Current;
+            _cfg = ConfigSource.LoadSim();
+            if (_cl.Has("halfseconds")) _cfg.Clock.MatchHalfSeconds = (int)_cl.Get("halfseconds", (float)_cfg.Clock.MatchHalfSeconds);
+            _teams = MatchTeams.FromJson(ConfigSource.Read("teams/graybox.json"));
+            QualitySettings.vSyncCount = 1;
+            Application.targetFrameRate = -1;
+            if (_cl.Has("replay"))
+            {
+                _replay = Replay.Load(_cl.Get("replay", ""));
+                _cfg.Clock.MatchHalfSeconds = _replay.HalfSeconds;
+                _replayMismatches = 0;
+                if (_cl.Has("verify")) { MaxTicksPerFrame = 100000; QualitySettings.vSyncCount = 0; }
+                NewMatch(_replay.Seed);
+            }
+            else NewMatch(_cl.Has("seed") ? _cl.Get("seed", 1UL) : (ulong)DateTime.UtcNow.Ticks);
+        }
+
+        public void NewMatch(ulong seed)
+        {
+            SaveRecording();
+            _seed = seed;
+            View.Clear();
+            Sim = new MatchSimulation(_cfg, seed, "dry", _teams);
+            Sim.Events.Subscribe<GoalScored>(e => Banner("hud.goal", 2.5f));
+            View.Bind(Sim);
+            if (BroadcastCamera) BroadcastCamera.Target = View.Ball;
+            if (Hud) Hud.SetTeams(_teams.HomeClubKey, _teams.AwayClubKey);
+            _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = "graybox" };
+            _saved = false; _acc = 0f; Paused = false;
+        }
+
+        void Banner(string key, float seconds) { _bannerKey = key; _bannerUntil = Time.unscaledTime + seconds; }
+
+        void Update()
+        {
+            if (Sim == null) return;
+            float now = Time.unscaledTime;
+            if (_replay == null)
+            {
+                if (HumanInput.PausePressed() && Sim.Period != Period.FullTime) Paused = !Paused;
+                if ((Paused || Sim.Period == Period.FullTime) && HumanInput.RestartPressed()) NewMatch((ulong)DateTime.UtcNow.Ticks);
+                if (HumanInput.LanguagePressed() && Hud) Hud.ToggleLanguage();
+                int c0 = Sim.ControlledBy(0);
+                _input.Attacking = c0 >= 0 && (Sim.Possessor >= 0 && Sim.Players[Sim.Possessor].Side == Sim.Players[c0].Side
+                                               || Sim.KeeperHolding >= 0 && Sim.Players[Sim.KeeperHolding].Side == Sim.Players[c0].Side);
+                _input.Poll(now);
+            }
+
+            int ticks;
+            if (ForcedTicks >= 0) { ticks = ForcedTicks; ForcedTicks = -1; _acc = 0f; }
+            else if (Paused) ticks = 0;
+            else
+            {
+                float dt = Sim.Config.Clock.GameplayDt;
+                _acc += Mathf.Min(Time.unscaledDeltaTime, 0.25f);
+                ticks = (int)(_acc / dt);
+                _acc -= ticks * dt;
+                ticks = Math.Min(ticks, MaxTicksPerFrame);
+                if (_replay != null && _cl.Has("verify")) ticks = MaxTicksPerFrame;
+            }
+            for (int k = 0; k < ticks && Sim.Period != Period.FullTime; k++) TickOnce();
+            if (Sim.Period == Period.FullTime) { SaveRecording(); if (_replay != null) FinishReplay(); }
+
+            View.Render(Paused ? 1f : _acc / Sim.Config.Clock.GameplayDt);
+            View.SetMarker(Sim.ControlledBy(0));
+            UpdateHud(now);
+        }
+
+        void TickOnce()
+        {
+            int next = Sim.Tick + 1;
+            PlayerCommand cmd;
+            if (_replay != null)
+            {
+                if (next > _replay.Ticks) { FinishReplay(); return; }
+                cmd = _replay.Commands[next - 1];
+            }
+            else
+            {
+                BeforeTick?.Invoke(next);
+                cmd = _input.Next(0);
+            }
+            Sim.Step(new InputFrame { Tick = next, Commands = new[] { cmd } });
+            ulong h = Sim.StateHash();
+            if (_replay != null) { if (h != _replay.Hashes[next - 1]) { if (_replayMismatches == 0) Debug.LogError($"HADAF_REPLAY first mismatch at tick {next}"); _replayMismatches++; } }
+            else _record.Add(cmd, h);
+            View.Capture();
+        }
+
+        bool _replayDone;
+        void FinishReplay()
+        {
+            if (_replayDone) return;
+            _replayDone = true;
+            bool ok = _replayMismatches == 0 && Sim.Tick == _replay.Ticks;
+            Debug.Log($"HADAF_REPLAY ticks={Sim.Tick} expected={_replay.Ticks} mismatches={_replayMismatches} final={Sim.StateHash():x16} result={(ok ? "MATCH" : "DIFFER")}");
+            if (_cl.Has("verify")) Application.Quit(ok ? 0 : 3);
+        }
+
+        void UpdateHud(float now)
+        {
+            if (!Hud) return;
+            Hud.SetScore(Sim.HomeGoals, Sim.AwayGoals);
+            int elapsed = Sim.Period == Period.FullTime ? 2 * Sim.HalfTicks : ((int)Sim.Period - 1) * Sim.HalfTicks + Sim.PeriodTick;
+            int seconds = elapsed / Sim.Config.Clock.GameplayHz;
+            Hud.SetClock((int)Sim.Period, seconds);
+            string banner = null;
+            if (Sim.Period == Period.FullTime) banner = "hud.full_time";
+            else if (_bannerKey != null && now < _bannerUntil) banner = _bannerKey;
+            else if (Sim.RestartPending) banner = RestartKey(Sim.LastRestart.Type);
+            Hud.SetBanner(banner);
+            Hud.SetPaused(Paused);
+            Hud.SetCharge(_input.Charge(now));
+        }
+
+        static string RestartKey(Restart r)
+        {
+            switch (r)
+            {
+                case Restart.KickOff: return "hud.restart.kick_off";
+                case Restart.ThrowIn: return "hud.restart.throw_in";
+                case Restart.GoalKick: return "hud.restart.goal_kick";
+                case Restart.CornerKick: return "hud.restart.corner";
+                case Restart.Penalty: return "hud.restart.penalty";
+                default: return "hud.restart.free_kick";
+            }
+        }
+
+        /// Writes the recording of the current match (once). Returns the path, or null when there is nothing to save.
+        public string SaveRecording()
+        {
+            if (_saved || _record == null || _record.Ticks == 0 || _replay != null) return null;
+            _saved = true;
+            string path = _cl != null && _cl.Has("record") ? _cl.Get("record", "")
+                : Path.Combine(Application.persistentDataPath, "replays", $"match-{DateTime.Now:yyyyMMdd-HHmmss}-{_seed}.hadafreplay");
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+            _record.Save(path);
+            RecordingPath = path;
+            Debug.Log($"HADAF_RECORD path={path} ticks={_record.Ticks} final={_record.Hashes[_record.Ticks - 1]:x16}");
+            return path;
+        }
+
+        void OnApplicationQuit() => SaveRecording();
+    }
+
+    /// A recorded match: seed, half length, one controller-0 command per tick and the state hash after it.
+    public sealed class Replay
+    {
+        public ulong Seed; public int HalfSeconds; public string Teams = "graybox";
+        public readonly List<PlayerCommand> Commands = new List<PlayerCommand>();
+        public readonly List<ulong> Hashes = new List<ulong>();
+        public int Ticks => Commands.Count;
+
+        public void Add(PlayerCommand c, ulong hash) { Commands.Add(c); Hashes.Add(hash); }
+
+        public void Save(string path)
+        {
+            var sb = new StringBuilder(Ticks * 32);
+            sb.Append("HADAFREPLAY 1 seed=").Append(Seed).Append(" half=").Append(HalfSeconds).Append(" teams=").Append(Teams).Append(" ticks=").Append(Ticks).Append('\n');
+            for (int i = 0; i < Ticks; i++)
+            {
+                var c = Commands[i];
+                sb.Append(c.MoveX).Append(' ').Append(c.MoveZ).Append(' ').Append((int)c.Held).Append(' ').Append(c.Power).Append(' ').Append(Hashes[i].ToString("x16")).Append('\n');
+            }
+            File.WriteAllText(path, sb.ToString());
+        }
+
+        public static Replay Load(string path)
+        {
+            var lines = File.ReadAllLines(path);
+            if (lines.Length == 0 || !lines[0].StartsWith("HADAFREPLAY 1 ")) throw new FormatException("not a Hadaf replay: " + path);
+            var r = new Replay();
+            foreach (var part in lines[0].Split(' '))
+            {
+                if (part.StartsWith("seed=")) r.Seed = ulong.Parse(part.Substring(5), CultureInfo.InvariantCulture);
+                else if (part.StartsWith("half=")) r.HalfSeconds = int.Parse(part.Substring(5), CultureInfo.InvariantCulture);
+                else if (part.StartsWith("teams=")) r.Teams = part.Substring(6);
+            }
+            for (int i = 1; i < lines.Length; i++)
+            {
+                if (lines[i].Length == 0) continue;
+                var f = lines[i].Split(' ');
+                var c = new PlayerCommand { Controller = 0, MoveX = sbyte.Parse(f[0], CultureInfo.InvariantCulture), MoveZ = sbyte.Parse(f[1], CultureInfo.InvariantCulture),
+                                            Held = (ActionButtons)int.Parse(f[2], CultureInfo.InvariantCulture), Power = byte.Parse(f[3], CultureInfo.InvariantCulture) };
+                r.Add(c, ulong.Parse(f[4], NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+            }
+            return r;
+        }
+    }
+}

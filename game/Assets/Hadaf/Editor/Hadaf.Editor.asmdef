@@ -9,7 +9,9 @@
         "Hadaf.DebugTools",
         "Hadaf.UI",
         "Unity.RenderPipelines.Universal.Runtime",
-        "Unity.RenderPipelines.Core.Runtime"
+        "Unity.RenderPipelines.Core.Runtime",
+        "Hadaf.Modes",
+        "Hadaf.InputBridge"
     ],
     "includePlatforms": [
         "Editor"

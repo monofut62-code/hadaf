@@ -20,6 +20,18 @@
     "club.atlas_athletic": "Atlas Athletic",
     "club.wadi_rovers": "Wadi Rovers",
     "competition.crescent_league": "Crescent League",
-    "person.sami_haddad": "Sami Haddad"
+    "person.sami_haddad": "Sami Haddad",
+    "hud.first_half": "1st half",
+    "hud.second_half": "2nd half",
+    "hud.full_time": "Full time",
+    "hud.goal": "Goal!",
+    "hud.restart.kick_off": "Kick-off",
+    "hud.restart.throw_in": "Throw-in",
+    "hud.restart.goal_kick": "Goal kick",
+    "hud.restart.corner": "Corner kick",
+    "hud.restart.free_kick": "Free kick",
+    "hud.restart.penalty": "Penalty",
+    "hud.paused": "Paused — Esc: resume · R: new match · F9: language",
+    "hud.controls": "WASD move · Shift sprint · J pass · K lofted · L through · Space shoot (hold) · H tackle · N slide · Q switch · Esc pause"
   }
 }

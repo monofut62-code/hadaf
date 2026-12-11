@@ -11,6 +11,10 @@ namespace Hadaf.Presentation
     public sealed class MatchView : MonoBehaviour
     {
         public Material PitchMaterial, BallMaterial, HomeMaterial, AwayMaterial, FrameMaterial;
+        /// Ring under the human-controlled player (M2 P8); optional.
+        public Material MarkerMaterial;
+        Transform _marker;
+        int _markerTarget = -1;
 
         MatchSimulation _sim;
         Transform _ball;
@@ -47,6 +51,18 @@ namespace Hadaf.Presentation
             b.GetComponent<Renderer>().sharedMaterial = BallMaterial;
             _ball = b.transform;
 
+            if (MarkerMaterial)
+            {
+                var m = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Destroy(m.GetComponent<Collider>());
+                m.name = "ControlledMarker";
+                m.transform.SetParent(transform, false);
+                m.transform.localScale = new Vector3(1.3f, 0.01f, 1.3f);
+                m.GetComponent<Renderer>().sharedMaterial = MarkerMaterial;
+                m.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _marker = m.transform;
+            }
+
             int n = _players.Length + 1;
             _prev = new Vector3[n]; _cur = new Vector3[n]; _hPrev = new float[n]; _hCur = new float[n];
             Capture(); Capture();
@@ -76,6 +92,21 @@ namespace Hadaf.Presentation
             }
             int bi = _players.Length;
             _ball.localPosition = Vector3.LerpUnclamped(_prev[bi], _cur[bi], alpha);
+            if (_marker)
+            {
+                _marker.gameObject.SetActive(_markerTarget >= 0);
+                if (_markerTarget >= 0) { var p = _players[_markerTarget].localPosition; _marker.localPosition = new Vector3(p.x, 0.02f, p.z); }
+            }
+        }
+
+        /// The player to mark as human-controlled (-1: none).
+        public void SetMarker(int playerId) => _markerTarget = playerId;
+
+        /// Removes everything Bind created (used when a new match starts in the same scene).
+        public void Clear()
+        {
+            for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
+            _marker = null; _markerTarget = -1;
         }
 
         void BuildGoals(MatchSimulation sim)
