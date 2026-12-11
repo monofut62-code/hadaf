@@ -2,7 +2,7 @@
 
 Last updated 2026-12-11
 
-**Current milestone:** M1 Foundations. **All 9 exit criteria have evidence**; tag `m1` set; **awaiting the user's sign-off** before M2 starts. Report: [M1 report](reports/m1-report.md).
+**Current milestone:** M2 Playable graybox. **M1 closed** (user sign-off 2026-12-11, tag `m1`). The M2 plan and exit criteria are in the [roadmap](roadmap.md) and await the user's approval before P1.
 
 ## Done this session (2026-12-11, second part)
 - Reference index updated to the user's new library layout (B-010), with a test that keeps index and folder in sync.
@@ -15,16 +15,16 @@ Last updated 2026-12-11
 - `run-tests.ps1` proven to exit non-zero on a failing test.
 
 ## In progress
-Nothing. Waiting for sign-off.
+The M2 plan has been presented to the user.
 
-## Next three tasks (after sign-off; M2 must not start before)
-1. Write the M2 exit criteria in the roadmap before any M2 work.
-2. B-007 and B-014: restarts awarded to the correct team; one kick per touch.
-3. B-008: Animation Bible skeleton.
+## Next three tasks (once the M2 plan is approved)
+1. P0: B-014 (one kick per touch) and B-007 (restarts awarded to the correct team), with tests.
+2. P0: B-008 Animation Bible skeleton.
+3. P1: player attributes, locomotion from attributes, human control and switching.
 
 ## Blockers (need the user)
-- Sign-off on M1.
-- B-011: was reference A3 (stadium blueprint) removed from `ressorses/images/` on purpose?
+- Approval of the M2 plan, the Input System package, and the default match length.
+- B-011: reference A3 is temporarily missing; the user will check.
 
 ## Latest metrics
 - Tests: .NET 41 passed; Unity EditMode 12 passed.

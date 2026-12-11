@@ -1,6 +1,6 @@
 # Changelog
 
-## [M1] - 2026-12-11 (awaiting the user's sign-off)
+## [M1] - 2026-12-11 (signed off by the user 2026-12-11; tag m1)
 
 ### Added
 - Deterministic simulation core (`packages/com.hadaf.simulation`), with:

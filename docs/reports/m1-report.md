@@ -2,7 +2,7 @@
 
 Version 1.0 · Last reviewed 2026-12-11
 
-Status: **all nine exit criteria have evidence; awaiting the user's sign-off** (Roadmap: a milestone closes only with sign-off). Tag `m1` marks the reviewed state.
+Status: **closed. The user signed off on 2026-12-11** on the evidence and tests below. Tag `m1` (commit `2e87951`) marks the reviewed state and is not to be moved. Backup: `Football-Game-Backups/20261211-182449` (bundle contains `m1`; all 49 LFS objects present).
 
 ## 1. Criteria and evidence
 
