@@ -94,9 +94,11 @@ namespace Hadaf.DebugTools
                 _frameMs.Add(dt * 1000f);
                 if (FrameTimingManager.GetLatestTimings(1, _ft) > 0)
                 {
-                    _gpuMs.Add((float)_ft[0].gpuFrameTime);
-                    _cpuMainMs.Add((float)_ft[0].cpuMainThreadFrameTime);
-                    _cpuRenderMs.Add((float)_ft[0].cpuRenderThreadFrameTime);
+                    // 2026-12-11: one GPU sample of ~1.2e12 ms appeared in a 30 s run (driver timer glitch).
+                    // Implausible samples are dropped per series and counted in the JSON, never averaged.
+                    AddTiming(_gpuMs, _ft[0].gpuFrameTime);
+                    AddTiming(_cpuMainMs, _ft[0].cpuMainThreadFrameTime);
+                    AddTiming(_cpuRenderMs, _ft[0].cpuRenderThreadFrameTime);
                 }
             }
             if (_cl.Has("shot") && !_shotDone && _t > _warm + 1f) { _shotDone = true; _skipFrames = 3; ScreenCapture.CaptureScreenshot(_cl.Get("shot", "shot.png")); }   // the capture's own cost is not the game's
@@ -180,6 +182,7 @@ namespace Hadaf.DebugTools
                 ("gpu_ms_avg", F(Avg(_gpuMs))),
                 ("gpu_ms_p99", F(Pct(_gpuMs, 0.99f))),
                 ("frame_timing_samples", _gpuMs.Count.ToString(inv)),
+                ("frame_timing_invalid_samples", _invalidTimings.ToString(inv)),
                 ("process_cpu_percent", F(cpuPct)),
                 ("sim_ticks", _measuredTicks.ToString(inv)),
                 ("sim_us_per_tick_avg", F(Avg(_simUs))),
@@ -205,6 +208,13 @@ namespace Hadaf.DebugTools
         }
 
         static string GraphicsSettings_Current() => UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline ? UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline.name : "none";
+
+        int _invalidTimings;
+        void AddTiming(List<float> series, double ms)
+        {
+            if (ms > 0.0 && ms <= 1000.0 && !double.IsNaN(ms)) series.Add((float)ms);
+            else _invalidTimings++;
+        }
 
         static float Avg(List<float> v) => v.Count == 0 ? 0f : v.Average();
         static float Pct(List<float> v, float q)
