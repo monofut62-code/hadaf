@@ -40,6 +40,10 @@ namespace Hadaf.Sim.Match
         /// A player may not kick again within this many ticks of their own kick (0.25 s at 60 Hz).
         public const int KickCooldownTicks = 15;
         readonly int[] _lastKickTick = new int[22];
+        readonly int[] _lastTouchTick = new int[22];
+
+        /// The player in possession (M2 P2), or -1 when the ball is loose.
+        public int Possessor { get; private set; } = -1;
 
         public readonly MatchTeams Teams;
 
@@ -76,7 +80,7 @@ namespace Hadaf.Sim.Match
                 var p = new Vec3(sx * (6f + (k % 4) * 10f), 0f, -24f + k * 4.8f);
                 Players[i] = new PlayerState { Id = i, Side = side, Pos = p, Target = p, Heading = side == TeamSide.Home ? 0f : 3.14159265f };
             }
-            for (int i = 0; i < 22; i++) _lastKickTick[i] = -KickCooldownTicks;
+            for (int i = 0; i < 22; i++) { _lastKickTick[i] = -KickCooldownTicks; _lastTouchTick[i] = -BallControl.MinTouchInterval; }
             for (int c = 0; c < MaxControllers; c++) { _controlled[c] = -1; _controllerTeam[c] = -1; _lastSwitchTick[c] = -SwitchHoldTicks; }
             KickOff(TeamSide.Home);                     // first-half kick-off; the coin toss comes with the match flow (P6)
             SetControl(0, NearestToBall(TeamSide.Home, -1));   // default: controller 0 plays Home
@@ -176,6 +180,7 @@ namespace Hadaf.Sim.Match
         void Award(Restart type, TeamSide team, Vec3 spot)
         {
             LastRestart = new RestartInfo { Type = type, Team = team, Spot = spot };
+            SetPossessor(-1);
             Ball.Place(spot);
         }
 
@@ -205,7 +210,43 @@ namespace Hadaf.Sim.Match
                 if (contact == BallContact.Woodwork)
                     Events.Publish(new WoodworkHit(Tick, Ball.LastContactPoint, Ball.LastContactSpeed));
             }
+            Possession();
             Rules();
+        }
+
+        void SetPossessor(int id)
+        {
+            if (id == Possessor) return;
+            int prev = Possessor; Possessor = id;
+            Events.Publish(new PossessionChanged(Tick, id, prev));
+        }
+
+        /// Possession, dribble touches, first touches and loose-ball contests (BallControl; GDD §6).
+        void Possession()
+        {
+            if (Possessor >= 0 && (Ball.Pos.Flat - Players[Possessor].Pos.Flat).Length > BallControl.LoseDistance) SetPossessor(-1);
+            int best = -1; float bestScore = float.MaxValue;
+            for (int i = 0; i < 22; i++)
+            {
+                if (Tick - _lastTouchTick[i] < BallControl.MinTouchInterval || Tick - _lastKickTick[i] < KickCooldownTicks) continue;
+                if (!BallControl.InReach(Players[i].Pos, Ball)) continue;
+                float rel = (Ball.Vel - Players[i].Vel).Flat.Length;
+                if (i != Possessor && rel > BallControl.TrapMax(Teams.Players[i].Attr)) continue;   // too fast to control
+                float score = BallControl.ContestScore(Players[i].Pos, Ball, Teams.Players[i].Attr);
+                if (score < bestScore) { bestScore = score; best = i; }
+            }
+            if (best < 0) return;
+            ref var p = ref Players[best];
+            // The possessor touches again only once it has caught up with the ball (ball no longer running away).
+            Vec3 toBall = (Ball.Pos - p.Pos).Flat;
+            if (best == Possessor && p.Vel.Length < 0.5f && Ball.Vel.Flat.Length < 0.5f) return;   // standing on the ball
+            if (best == Possessor && (Ball.Vel - p.Vel).X * toBall.X + (Ball.Vel - p.Vel).Z * toBall.Z > 0f) return;
+            float incoming = best == Possessor ? 0f : (Ball.Vel - p.Vel).Flat.Length;
+            Vec3 u = BallControl.Touch(Ball, p.Pos, p.Vel, p.Heading, Teams.Players[best].Attr, incoming, _ballRng);
+            _lastTouchTick[best] = Tick;
+            LastTouchPlayer = best;
+            SetPossessor(best);
+            Events.Publish(new BallTouched(Tick, best, BodyPart.RightFoot, Ball.Pos, u));
         }
 
         Vec3 AiDesire(ref PlayerState p)
@@ -227,7 +268,8 @@ namespace Hadaf.Sim.Match
             Vec3 w = new Vec3(0f, _ballRng.Range(-8f, 8f), 0f);
             Ball.Kick(v, w, _ballRng);
             LastTouchPlayer = p.Id;
-            _lastKickTick[p.Id] = Tick;
+            _lastKickTick[p.Id] = Tick; _lastTouchTick[p.Id] = Tick;
+            SetPossessor(-1);
             Events.Publish(new ShotTaken(Tick, p.Id, Ball.Pos, v, w));
             Events.Publish(new BallTouched(Tick, p.Id, BodyPart.RightFoot, Ball.Pos, v));
         }
@@ -290,7 +332,8 @@ namespace Hadaf.Sim.Match
             var h = StateHasher.Create();
             h.Add(Tick); h.Add(HomeGoals); h.Add(AwayGoals); h.Add(LastTouchPlayer);
             h.Add((int)LastRestart.Type); h.Add((int)LastRestart.Team); h.Add(LastRestart.Spot);
-            for (int i = 0; i < 22; i++) h.Add(_lastKickTick[i]);
+            for (int i = 0; i < 22; i++) { h.Add(_lastKickTick[i]); h.Add(_lastTouchTick[i]); }
+            h.Add(Possessor);
             for (int c = 0; c < MaxControllers; c++) { h.Add(_controlled[c]); h.Add(_controllerTeam[c]); h.Add(_lastSwitchTick[c]); h.Add((int)_prevHeld[c]); }
             h.Add(AutoSwitch ? 1 : 0);
             h.Add(_rng.State); h.Add(_aiRng.State); h.Add(_ballRng.State);

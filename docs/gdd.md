@@ -89,6 +89,11 @@ Attributes are 0–99 (the full list is in Master Prompt §7C). **Attributes nev
 | Balance | Speed lost while turning | (2.4 − 1.6·n) × (turn angle / 180°) per second | same test |
 | (no attribute) | Running without the sprint button | 0.65·v_max | `TopSpeedAndRunSpeedFollowTheMapping` |
 
+| Ball control | Dribble lead (the ball's peak distance ahead of the dribbler) | 0.35 m + v × (0.30 − 0.15·n) s; the touch speed is solved against rolling resistance and air drag so the ball peaks at that lead | `PossessionTests.DribbleKeepsTheBallWithinTheDocumentedLead` (BC 30/90, run and sprint: measured within 0.13 m of the documented lead), `BetterBallControlKeepsTheBallCloser` |
+| Ball control | Touch direction error | ±(4° − 3.5°·n) on dribble touches; first touch adds ±(12° − 10°·n) × min(incoming/10 m/s, 1) | `BetterFirstTouchKeepsTheBallCloser` |
+| Ball control | Fastest ball a player can control (trap limit) | 10 + 15·n m/s, relative to the player | `FirstTouchControlsASlowBallButNotABlisteringOne` |
+| Ball control | Loose-ball contest | the lowest of (distance − 0.15·n) m wins | `LooseBallGoesToTheCloserPlayer`, `BallControlWinsAContestAtEqualDistance` |
+
 These are first estimates for elite football (top speed about 9–10 m/s). They are recalibrated against data in M3 (B-005).
 
 Implementation: `packages/com.hadaf.simulation/Runtime/Players/LocomotionModel.cs`. Line-ups: `data/teams/graybox.json`, two fictional teams of 11 with the goalkeeper first, values 0–99 and validated on load.
@@ -100,6 +105,14 @@ Implementation: `packages/com.hadaf.simulation/Runtime/Players/LocomotionModel.c
 - Automatic switch (a match setting, on by default): to a teammate at least 5 m closer to the ball, with no new switch within 0.5 s of the last one.
 - Two controllers never share a player.
 - Tests: `PlayerControlTests`.
+
+**Possession (M2 P2).**
+- A player is in reach of the ball when the ball is within 0.6 m horizontally and its centre is below 0.5 m.
+- Of the players in reach, the contest winner touches the ball.
+- The player in possession touches again only after catching up with the ball.
+- Possession is lost when the ball is more than 4 m away, after a kick, or at a restart.
+- Every change publishes `PossessionChanged`.
+- Implementation: `Runtime/Players/BallControl.cs`. Tests: `PossessionTests`.
 
 ## 7. Game modes
 

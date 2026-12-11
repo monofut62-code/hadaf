@@ -65,6 +65,9 @@ namespace Hadaf.Sim.Ball
             return _b.CdLow + (_b.CdHigh - _b.CdLow) * t;
         }
 
+        /// Deceleration from air drag alone at this speed (m/s²). Read-only helper for ball-control planning.
+        public float DragDecel(float speed) => 0.5f * _b.AirDensity * _area / _m * DragCoefficient(speed) * speed * speed;
+
         public float LiftCoefficient(float spinParameter) => Math.Max(0f, Math.Min(_b.LiftMax, _b.LiftSlope * spinParameter));
 
         public Vec3 Acceleration(Vec3 vel, Vec3 spin, bool airborne)

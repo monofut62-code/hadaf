@@ -15,21 +15,22 @@ Last updated 2026-12-11
 - `run-tests.ps1` proven to exit non-zero on a failing test.
 
 ## In progress
-M2 P0 and P1 are done:
-- attributes and line-ups;
-- locomotion driven by attributes;
-- control and switching.
+M2 P0, P1 and P2 are done:
+- possession;
+- touch-based dribbling with a lead matched to the documented value;
+- first touch;
+- loose-ball contests.
 
 ## Next three tasks
-1. P2: possession (control radius), touch-based dribbling, a simple first touch, loose-ball contests.
-2. P2 tests: dribbling keeps the ball within the documented distance at each speed.
-3. P3: assisted ground pass, with its error cone and the 1,000-trial test.
+1. P3: assisted ground pass (receiver choice, pace, error cone from Short Passing) and its 1,000-trial test.
+2. P3: lofted and through passes; receiving a pass with a first touch.
+3. P4: shooting with finishing-driven error and power.
 
 ## Blockers (need the user)
 - B-011: reference A3 is temporarily missing; the user will check.
 
 ## Latest metrics
-- Tests: .NET 66 passed; Unity EditMode 12 passed.
+- Tests: .NET 79 passed; Unity EditMode 12 passed.
 - Benchmark (graybox, 1080p Ultra, **mains power**, median of 3 × 30 s):
   - 292.7 fps, 1% low 223;
   - frame p99 4.48 ms;

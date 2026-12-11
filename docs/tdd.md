@@ -78,7 +78,8 @@ Quantising at the boundary makes the stream exact. A replay is the match setup p
 
 | Event | Fields (summary) | Published by |
 |---|---|---|
-| `BallTouched` | player, body part, position, outgoing velocity | Match (kicks) |
+| `BallTouched` | player, body part, position, outgoing velocity | Match (kicks, dribble touches, first touches) |
+| `PossessionChanged` | new player (-1 = loose), previous player | Match (possession, M2 P2) |
 | `PassAttempted` | passer, intended receiver, target | AI/match (M2) |
 | `ShotTaken` | shooter, origin, velocity, spin | Match |
 | `TackleAttempted` | tackler, target, sliding, won ball | Match (M2) |

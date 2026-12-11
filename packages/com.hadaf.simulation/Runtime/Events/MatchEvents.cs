@@ -60,6 +60,14 @@ namespace Hadaf.Sim.Events
         public OffsideCalled(int tick, int offender, int passTick, Vec3 pos) { Tick = tick; OffenderId = offender; PassTick = passTick; Position = pos; }
     }
 
+    /// Possession moved: to a player (Id >= 0) or to nobody (-1, a loose ball).
+    public readonly struct PossessionChanged : IMatchEvent
+    {
+        public int Tick { get; }
+        public readonly int PlayerId, PreviousId;
+        public PossessionChanged(int tick, int player, int previous) { Tick = tick; PlayerId = player; PreviousId = previous; }
+    }
+
     public readonly struct BallOutOfPlay : IMatchEvent
     {
         public int Tick { get; }
