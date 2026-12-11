@@ -1,0 +1,22 @@
+{
+    "name": "Hadaf.Editor",
+    "rootNamespace": "Hadaf.EditorTools",
+    "references": [
+        "Hadaf.Simulation",
+        "Hadaf.Platform",
+        "Hadaf.Presentation",
+        "Hadaf.CameraRig",
+        "Hadaf.DebugTools",
+        "Hadaf.UI",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "autoReferenced": true,
+    "noEngineReferences": false
+}

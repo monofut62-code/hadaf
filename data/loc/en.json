@@ -1,0 +1,25 @@
+{
+  "locale": "en",
+  "direction": "ltr",
+  "strings": {
+    "app.title": "Hadaf",
+    "menu.subtitle": "Foundations build",
+    "menu.kickoff": "Kick-Off",
+    "menu.career": "Career",
+    "menu.settings": "Settings",
+    "menu.next_match": "Next match: {home} vs {away}",
+    "menu.league_round": "League: {league} {season} (round {round})",
+    "menu.budget": "Budget: {amount} M",
+    "menu.manager": "Manager: {name}",
+    "hud.score": "Score {score}",
+    "settings.language": "Language",
+    "settings.language.toggle": "العربية",
+    "settings.numerals": "Digits",
+    "settings.numerals.western": "Western (0-9)",
+    "settings.numerals.eastern": "Eastern Arabic (٠-٩)",
+    "club.atlas_athletic": "Atlas Athletic",
+    "club.wadi_rovers": "Wadi Rovers",
+    "competition.crescent_league": "Crescent League",
+    "person.sami_haddad": "Sami Haddad"
+  }
+}

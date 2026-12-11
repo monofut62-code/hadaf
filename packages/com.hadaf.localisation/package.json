@@ -1,0 +1,8 @@
+{
+  "name": "com.hadaf.localisation",
+  "version": "0.1.0",
+  "displayName": "Hadaf Localisation",
+  "description": "Engine-free string tables, placeholder formatting with Unicode isolates, and the numeral-style setting (Localisation Guide). No UnityEngine references.",
+  "unity": "6000.6",
+  "dependencies": { "com.hadaf.simulation": "0.1.0" }
+}

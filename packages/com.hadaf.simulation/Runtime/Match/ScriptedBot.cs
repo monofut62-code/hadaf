@@ -7,20 +7,29 @@ namespace Hadaf.Sim.Match
     /// Deterministic "human" bot for controller 0: chases the ball and shoots when close,
     /// with seeded stick noise. Used to record input streams for determinism tests,
     /// golden-hash checks across runtimes, and the fixed benchmark replay.
-    public static class ScriptedBot
+    public sealed class ScriptedBot
     {
+        readonly DetRng _rng;
+        public ScriptedBot(ulong botSeed) { _rng = new DetRng(botSeed, 99); }
+
+        /// The command for the next tick, decided from the current state (before Step).
+        public InputFrame Next(MatchSimulation sim)
+        {
+            var me = sim.Players[0];
+            Vec3 to = (sim.Ball.Pos - me.Pos).Flat;
+            Vec3 stick = to.Normalized + new Vec3(_rng.Range(-0.3f, 0.3f), 0f, _rng.Range(-0.3f, 0.3f));
+            var held = ActionButtons.Sprint | (to.Length < 0.8f ? ActionButtons.Shoot : ActionButtons.None);
+            return new InputFrame { Tick = sim.Tick + 1, Commands = new[] { PlayerCommand.FromStick(0, stick.X, stick.Z, held, _rng.NextFloat()) } };
+        }
+
         public static List<InputFrame> Record(SimConfig cfg, ulong matchSeed, ulong botSeed, int ticks)
         {
             var sim = new MatchSimulation(cfg, matchSeed);
-            var rng = new DetRng(botSeed, 99);
+            var bot = new ScriptedBot(botSeed);
             var list = new List<InputFrame>(ticks);
             for (int t = 1; t <= ticks; t++)
             {
-                var me = sim.Players[0];
-                Vec3 to = (sim.Ball.Pos - me.Pos).Flat;
-                Vec3 stick = to.Normalized + new Vec3(rng.Range(-0.3f, 0.3f), 0f, rng.Range(-0.3f, 0.3f));
-                var held = ActionButtons.Sprint | (to.Length < 0.8f ? ActionButtons.Shoot : ActionButtons.None);
-                var f = new InputFrame { Tick = t, Commands = new[] { PlayerCommand.FromStick(0, stick.X, stick.Z, held, rng.NextFloat()) } };
+                var f = bot.Next(sim);
                 list.Add(f);
                 sim.Step(f);
             }

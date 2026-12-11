@@ -48,10 +48,12 @@ Master Prompt §6 lists the minimum modules. Each one maps to an assembly.
 | Audio | `Hadaf.Audio` | Presentation | Simulation |
 | UI | `Hadaf.UI` | Presentation | Simulation, Platform |
 | Modes | `Hadaf.Modes` | Presentation | Simulation, Career, Persistence, Platform, UI |
-| Tools/Debug | `Hadaf.DebugTools` | Presentation | Simulation, Platform, Presentation |
+| Tools/Debug | `Hadaf.DebugTools` | Presentation | Simulation, Platform, Presentation, CameraRig, URP |
+| Localisation (text, isolates, numerals) | `Hadaf.Localisation` (UPM package `packages/com.hadaf.localisation`) | Shared, engine-free | Simulation (JSON reader) |
+| Editor tooling (player builds) | `Hadaf.Editor` (editor only) | Editor | all runtime modules |
 | Tests | `Hadaf.Tests.EditMode` (Unity) and `sim/Hadaf.Simulation.Tests` (.NET) | Test | all |
 
-The simulation sources compile twice: in Unity through the package, and as `sim/Hadaf.Simulation/Hadaf.Simulation.csproj` for the fast `dotnet test` loop.
+Engine-free packages compile twice: in Unity through the package, and as `sim/*.csproj` for the fast `dotnet test` loop. For the simulation: in Unity through the package, and as `sim/Hadaf.Simulation/Hadaf.Simulation.csproj` for the fast `dotnet test` loop.
 
 ## 4. Simulation loop and clocks
 
@@ -76,18 +78,18 @@ Quantising at the boundary makes the stream exact. A replay is the match setup p
 
 | Event | Fields (summary) | Published by |
 |---|---|---|
-| `BallTouched` | player, team, body part | Match (kicks) |
-| `PassAttempted` | passer, target, team | AI/match (M2) |
-| `ShotTaken` | shooter, team, speed | Match |
-| `TackleAttempted` | tackler, target, sliding | Match (M2) |
-| `FoulCommitted` | offender, victim, card, restart | Referee (M3) |
-| `AdvantagePlayed` | team, window | Referee (M3) |
-| `OffsideCalled` | player, team, position | Referee (M3) |
-| `BallOutOfPlay` | restart, team to restart, position | Match rules |
-| `GoalScored` | scorer, team, own goal | Match rules (Law 10) |
-| `SubstitutionMade` | team, off, on | Modes (M5) |
+| `BallTouched` | player, body part, position, outgoing velocity | Match (kicks) |
+| `PassAttempted` | passer, intended receiver, target | AI/match (M2) |
+| `ShotTaken` | shooter, origin, velocity, spin | Match |
+| `TackleAttempted` | tackler, target, sliding, won ball | Match (M2) |
+| `FoulCommitted` | offender, victim, position, card | Referee (M3) |
+| `AdvantagePlayed` | foul tick, beneficiary | Referee (M3) |
+| `OffsideCalled` | offender, pass tick, position | Referee (M3) |
+| `BallOutOfPlay` | restart, awarded to, position | Match rules |
+| `GoalScored` | side, scorer, own goal | Match rules (Law 10) |
+| `SubstitutionMade` | off, on, side | Modes (M5) |
 | `InjuryOccurred` | player, severity | Match (M3) |
-| `WoodworkHit` | part, speed, position | Ball model |
+| `WoodworkHit` | position, speed | Ball model |
 
 ## 7. Data
 
@@ -97,10 +99,10 @@ Quantising at the boundary makes the stream exact. A replay is the match setup p
 | `data/config/ball.json` | Aerodynamic constants | `BallConfig` |
 | `data/config/surfaces.json` | Surface presets | `SurfacePreset` |
 | `data/config/clocks.json` | Tick rates | `ClockConfig` |
-| `data/loc/*.json` | String tables (see the [Localisation Guide](localisation-guide.md)) | `Hadaf.UI` |
+| `data/loc/*.json` | String tables (see the [Localisation Guide](localisation-guide.md)) | `StringTable` (`Hadaf.Localisation`) |
 | `data/tests/golden-hash-*.txt` | Golden state hash per runtime | Tests |
 
-JSON is parsed by the in-house `MiniJson` (no engine dependency, no reflection).
+JSON is parsed by the in-house `MiniJson` (no engine dependency, no reflection). In a player, `data/config` and `data/loc` are copied into `StreamingAssets/data` at build time by `Hadaf.EditorTools.PlayerBuild`; `Hadaf.Platform.ConfigSource` reads the repository copy in the editor and the copied one in a player.
 
 ## 8. Save format (planned, M5)
 

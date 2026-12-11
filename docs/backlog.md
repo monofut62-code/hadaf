@@ -6,7 +6,7 @@ Prioritised; P1 first. Each task has its acceptance criterion. Bugs carry a seve
 
 | ID | Pri | Task | Acceptance | Milestone |
 |---|---|---|---|---|
-| B-001 | P1 | Benchmark runner `tools/ci/run-benchmark.ps1` | Builds the player, runs a fixed seed, writes JSON with fps, percentiles, CPU, GPU, sim cost, memory, load time | M1 |
+| B-001 | Done 2026-12-11 | Benchmark runner `tools/ci/run-benchmark.ps1` | Builds the player, runs a fixed seed, writes JSON with fps, percentiles, CPU, GPU, sim cost, memory, load time | M1 |
 | B-002 | P1 | Localisation base | Tables with an equal key set, isolates, numerals, `RtlMirror` with tests; three screenshots | M1 |
 | B-003 | P1 | Debug overlays | Frame-time graph, ball prediction, event log, visible in a capture | M1 |
 | B-004 | P2 | Recheck the FIFA ramp and rebound bands against the current FIFA test method | Physics Specification §6.2 closed with a citation | M2 |
@@ -14,3 +14,5 @@ Prioritised; P1 first. Each task has its acceptance criterion. Bugs carry a seve
 | B-006 | P2 | Calibrate lift and spin decay against published trajectories | Physics Specification §6.1 closed | M4 |
 | B-007 | P3 | Match restarts award the correct team (the placeholder gives every restart to Home) | Restart tests per Laws 15–17 | M2 |
 | B-008 | P3 | Animation Bible skeleton | Document exists with clip metadata schema | M2 |
+| B-009 | P2 | Repeat the M1 benchmark on mains power | `bench-latest.md` shows AC power | M1 |
+| B-010 | P2 | Update the reference index after the user's reorganisation of `ressorses/images/` (files renamed, Stadium/ and Ui/ folders) | Every image in the index matches a file on disk | M1 |

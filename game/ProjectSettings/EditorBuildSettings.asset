@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Hadaf/Scenes/Benchmark.unity
+    guid: d0ad781ca59e9e34f8ef388b5c2f28ec
   m_configObjects: {}

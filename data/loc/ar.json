@@ -1,0 +1,25 @@
+{
+  "locale": "ar",
+  "direction": "rtl",
+  "strings": {
+    "app.title": "هدف",
+    "menu.subtitle": "نسخة الأساسات",
+    "menu.kickoff": "ابدأ المباراة",
+    "menu.career": "المسيرة",
+    "menu.settings": "الإعدادات",
+    "menu.next_match": "المباراة القادمة: {home} ضد {away}",
+    "menu.league_round": "الدوري: {league} {season} (الجولة {round})",
+    "menu.budget": "الميزانية: {amount} مليون",
+    "menu.manager": "المدرب: {name}",
+    "hud.score": "النتيجة {score}",
+    "settings.language": "اللغة",
+    "settings.language.toggle": "English",
+    "settings.numerals": "الأرقام",
+    "settings.numerals.western": "غربية (0-9)",
+    "settings.numerals.eastern": "مشرقية (٠-٩)",
+    "club.atlas_athletic": "أطلس الرياضي",
+    "club.wadi_rovers": "وادي روفرز",
+    "competition.crescent_league": "دوري الهلال",
+    "person.sami_haddad": "سامي حداد"
+  }
+}

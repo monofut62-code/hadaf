@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.hadaf.localisation": "file:../../packages/com.hadaf.localisation",
     "com.hadaf.simulation": "file:../../packages/com.hadaf.simulation",
     "com.unity.ide.rider": "3.1.0",
     "com.unity.ide.visualstudio": "2.0.26",

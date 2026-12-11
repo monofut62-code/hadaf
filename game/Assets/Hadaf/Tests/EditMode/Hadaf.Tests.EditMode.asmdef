@@ -16,7 +16,8 @@
         "Hadaf.Audio",
         "Hadaf.UI",
         "Hadaf.Modes",
-        "Hadaf.DebugTools"
+        "Hadaf.DebugTools",
+        "Hadaf.Localisation"
     ],
     "includePlatforms": [
         "Editor"

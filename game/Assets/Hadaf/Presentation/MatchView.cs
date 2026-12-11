@@ -1,0 +1,153 @@
+using Hadaf.Sim;
+using Hadaf.Sim.Data;
+using Hadaf.Sim.Match;
+using UnityEngine;
+
+namespace Hadaf.Presentation
+{
+    /// Graybox view of a MatchSimulation: pitch, goal frames, 22 players, ball.
+    /// Reads simulation state only. Capture() after each simulation tick; Render(alpha)
+    /// each frame interpolates between the last two ticks (Fix Your Timestep).
+    public sealed class MatchView : MonoBehaviour
+    {
+        public Material PitchMaterial, BallMaterial, HomeMaterial, AwayMaterial, FrameMaterial;
+
+        MatchSimulation _sim;
+        Transform _ball;
+        Transform[] _players;
+        Vector3[] _prev, _cur;          // index 0..21 players, 22 ball
+        float[] _hPrev, _hCur;
+
+        public Transform Ball => _ball;
+
+        public static Vector3 ToUnity(Vec3 v) => new Vector3(v.X, v.Y, v.Z);
+
+        public void Bind(MatchSimulation sim)
+        {
+            _sim = sim;
+            var rules = sim.Config.Rules;
+            BuildPitch(rules);
+            BuildGoals(sim);
+            _players = new Transform[sim.Players.Length];
+            for (int i = 0; i < _players.Length; i++)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                Destroy(go.GetComponent<Collider>());
+                go.name = "Player" + i;
+                go.transform.SetParent(transform, false);
+                go.transform.localScale = new Vector3(0.5f, 0.9f, 0.5f);             // 1.8 m tall
+                go.GetComponent<Renderer>().sharedMaterial = sim.Players[i].Side == Sim.Events.TeamSide.Home ? HomeMaterial : AwayMaterial;
+                _players[i] = go.transform;
+            }
+            var b = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(b.GetComponent<Collider>());
+            b.name = "Ball";
+            b.transform.SetParent(transform, false);
+            b.transform.localScale = Vector3.one * rules.BallRadius * 2f;
+            b.GetComponent<Renderer>().sharedMaterial = BallMaterial;
+            _ball = b.transform;
+
+            int n = _players.Length + 1;
+            _prev = new Vector3[n]; _cur = new Vector3[n]; _hPrev = new float[n]; _hCur = new float[n];
+            Capture(); Capture();
+            Render(1f);
+        }
+
+        public void Capture()
+        {
+            for (int i = 0; i < _players.Length; i++)
+            {
+                _prev[i] = _cur[i]; _hPrev[i] = _hCur[i];
+                _cur[i] = ToUnity(_sim.Players[i].Pos) + Vector3.up * 0.9f;
+                _hCur[i] = _sim.Players[i].Heading;
+            }
+            int bi = _players.Length;
+            _prev[bi] = _cur[bi];
+            _cur[bi] = ToUnity(_sim.Ball.Pos);
+        }
+
+        public void Render(float alpha)
+        {
+            for (int i = 0; i < _players.Length; i++)
+            {
+                _players[i].localPosition = Vector3.LerpUnclamped(_prev[i], _cur[i], alpha);
+                float h = Mathf.LerpAngle(_hPrev[i] * Mathf.Rad2Deg, _hCur[i] * Mathf.Rad2Deg, alpha);
+                _players[i].localRotation = Quaternion.Euler(0f, 90f - h, 0f);    // heading 0 = +X
+            }
+            int bi = _players.Length;
+            _ball.localPosition = Vector3.LerpUnclamped(_prev[bi], _cur[bi], alpha);
+        }
+
+        void BuildGoals(MatchSimulation sim)
+        {
+            foreach (var cap in sim.Ball.Frame.Parts)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Destroy(go.GetComponent<Collider>());
+                go.name = "GoalFrame";
+                go.transform.SetParent(transform, false);
+                Vector3 a = ToUnity(cap.A), c = ToUnity(cap.B);
+                go.transform.localPosition = (a + c) * 0.5f;
+                go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, (c - a).normalized);
+                go.transform.localScale = new Vector3(cap.Radius * 2f, (c - a).magnitude * 0.5f, cap.Radius * 2f);
+                go.GetComponent<Renderer>().sharedMaterial = FrameMaterial;
+            }
+        }
+
+        void BuildPitch(RulesConfig r)
+        {
+            float halfL = r.PitchLength * 0.5f, halfW = r.PitchWidth * 0.5f, margin = 5f;
+            float sizeX = r.PitchLength + 2 * margin, sizeZ = r.PitchWidth + 2 * margin;
+            const float ppm = 16f;                                  // texels per metre
+            int w = Mathf.NextPowerOfTwo((int)(sizeX * ppm)), h = (int)(w * sizeZ / sizeX);
+            float tpm = w / sizeX;
+            var px = new Color32[w * h];
+            Color32 a = new Color32(41, 102, 36, 255), b = new Color32(48, 117, 41, 255), line = new Color32(235, 235, 235, 255);
+            float lw = 0.12f * 0.5f;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float mx = x / tpm - sizeX * 0.5f, mz = y / tpm - sizeZ * 0.5f;
+                    bool stripe = ((int)Mathf.Floor((mx + halfL) / (r.PitchLength / 20f)) & 1) == 1;
+                    px[y * w + x] = OnLine(mx, mz, lw, halfL, halfW) ? line : (stripe ? b : a);
+                }
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { anisoLevel = 4, wrapMode = TextureWrapMode.Clamp };
+            tex.SetPixels32(px); tex.Apply(true, true);
+            var go = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            Destroy(go.GetComponent<Collider>());
+            go.name = "Pitch";
+            go.transform.SetParent(transform, false);
+            go.transform.localScale = new Vector3(sizeX / 10f, 1f, sizeZ / 10f);    // Plane is 10 x 10 m
+            go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);             // texture u along +X
+            var mat = new Material(PitchMaterial);
+            mat.SetTexture("_BaseMap", tex);
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+        }
+
+        static float RectSd(float x, float z, float cx, float cz, float hx, float hz)
+        {
+            float dx = Mathf.Abs(x - cx) - hx, dz = Mathf.Abs(z - cz) - hz;
+            return new Vector2(Mathf.Max(dx, 0), Mathf.Max(dz, 0)).magnitude + Mathf.Min(Mathf.Max(dx, dz), 0f);
+        }
+
+        /// Law 1 markings: boundary, halfway line, centre circle (9.15 m), penalty and goal areas, spots.
+        static bool OnLine(float x, float z, float h, float halfL, float halfW)
+        {
+            if (Mathf.Abs(RectSd(x, z, 0, 0, halfL, halfW)) < h) return true;
+            if (Mathf.Abs(x) < h && Mathf.Abs(z) <= halfW) return true;
+            float r = Mathf.Sqrt(x * x + z * z);
+            if (Mathf.Abs(r - 9.15f) < h || r < 0.16f) return true;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float gx = s * halfL;
+                if (Mathf.Abs(RectSd(x, z, gx - s * 8.25f, 0, 8.25f, 20.16f)) < h && Mathf.Abs(x) <= halfL) return true;
+                if (Mathf.Abs(RectSd(x, z, gx - s * 2.75f, 0, 2.75f, 9.16f)) < h && Mathf.Abs(x) <= halfL) return true;
+                float px = gx - s * 11f;
+                if (Mathf.Sqrt((x - px) * (x - px) + z * z) < 0.16f) return true;
+                float d = Mathf.Sqrt((x - px) * (x - px) + z * z);
+                if (Mathf.Abs(d - 9.15f) < h && s * (x - (gx - s * 16.5f)) < 0f) return true;   // penalty arc outside the area
+            }
+            return false;
+        }
+    }
+}

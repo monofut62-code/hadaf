@@ -1,5 +1,13 @@
 {
   "dependencies": {
+    "com.hadaf.localisation": {
+      "version": "file:../../packages/com.hadaf.localisation",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.hadaf.simulation": "0.1.0"
+      }
+    },
     "com.hadaf.simulation": {
       "version": "file:../../packages/com.hadaf.simulation",
       "depth": 0,

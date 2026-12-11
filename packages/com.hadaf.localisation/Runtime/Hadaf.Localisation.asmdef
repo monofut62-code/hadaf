@@ -1,0 +1,13 @@
+{
+    "name": "Hadaf.Localisation",
+    "rootNamespace": "Hadaf.Localisation",
+    "references": [
+        "Hadaf.Simulation"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "autoReferenced": true,
+    "noEngineReferences": true
+}

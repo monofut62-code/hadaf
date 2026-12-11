@@ -49,3 +49,7 @@ spikes/**/*.csproj
 # .NET build output
 **/bin/
 captures/tests/
+
+# Data copied into the player at build time (source of truth: data/)
+game/Assets/StreamingAssets/
+game/Assets/StreamingAssets.meta

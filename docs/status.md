@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-09
+Last updated 2026-12-11
 
 **Current milestone:** M1 Foundations. M0 was approved by the user on 2026-12-09.
 
@@ -27,18 +27,19 @@ Last updated 2026-12-09
 - **ADR-003:** determinism is per runtime. Mono and CoreCLR differ by 1 ULP from tick 1.
 
 ## In progress
-M1 criteria 6, 7, 8, 9 (see roadmap). Criterion 1 done: 11 core documents plus backlog, checked by `DocsTests`.
+M1 criterion 7 (screenshots of one screen in English, Arabic, Arabic with Eastern digits), then 8 (debug overlays) and 9 (tag m1).
 
 ## Next three tasks
-1. Benchmark runner `tools/ci/run-benchmark.ps1`: a Unity player that drives `MatchSimulation` with the scripted bot, plus JSON metrics.
-2. Localisation base (string tables, RTL helper, isolates, digit setting).
-3. Debug overlays (frame-time graph, ball prediction, event log).
+1. Localised test screen in the game project and its three screenshots (criterion 7).
+2. Debug overlays: frame-time graph, ball prediction, event log (criterion 8).
+3. Benchmark on mains power (B-009); reference index after the user's reorganisation (B-010); M1 report.
 
 ## Blockers (need the user)
-None. Remote: github.com/monofut62-code/hadaf (private), LFS locking verified, tag `m0` pushed.
+None. Unity's licence lapsed on 2026-12-11 and was restored after the user reopened Unity Hub.
 
 ## Latest metrics
-- Tests: .NET 24 passed (7 s), Unity EditMode 3 passed (25 s).
+- Tests: .NET 34 passed, Unity EditMode 8 passed.
+- Benchmark (graybox, 1080p, on battery, indicative): 223 fps median, 1% low 116 fps, GPU 1.9 ms, sim 102 µs/tick, private memory 420 MB.
 - Vertical rebound from 2 m (dry): 0.70 m (band 0.60–1.00 m).
 - Ball: range 32.73 m and apex 3.28 m at 25 m/s, 20°.
 - Free-kick curve: 2.68 m at 18.3 m.

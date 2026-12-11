@@ -3,7 +3,8 @@
     "rootNamespace": "Hadaf.UI",
     "references": [
         "Hadaf.Simulation",
-        "Hadaf.Platform"
+        "Hadaf.Platform",
+        "Hadaf.Localisation"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

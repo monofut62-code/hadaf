@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the same sources Unity compiles from packages/com.hadaf.localisation (single source of truth). -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>Hadaf.Localisation</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../packages/com.hadaf.localisation/Runtime/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Hadaf.Simulation/Hadaf.Simulation.csproj" />
+  </ItemGroup>
+</Project>
