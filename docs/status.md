@@ -2,9 +2,46 @@
 
 Last updated 2026-12-11
 
-**Current milestone:** M1 Foundations. M0 was approved by the user on 2026-12-09.
+**Current milestone:** M1 Foundations. **All 9 exit criteria have evidence**; tag `m1` set; **awaiting the user's sign-off** before M2 starts. Report: [M1 report](reports/m1-report.md).
 
-## Done this session
+## Done this session (2026-12-11, second part)
+- Reference index updated to the user's new library layout (B-010), with a test that keeps index and folder in sync.
+- Localisation test screen and three verified player screenshots (criterion 7). One bidi defect was found and fixed ("(0-9)" shown as "(9-0)").
+- Debug overlays (criterion 8), tested in .NET and captured in a player. The replay still matches with the overlays on.
+- Benchmark on mains power (B-009), with conditions, three runs, history and limits.
+- Benchmark robustness:
+  - corrupt and zero GPU timer samples are filtered and counted;
+  - generated scenes are untracked.
+- `run-tests.ps1` proven to exit non-zero on a failing test.
+
+## In progress
+Nothing. Waiting for sign-off.
+
+## Next three tasks (after sign-off; M2 must not start before)
+1. Write the M2 exit criteria in the roadmap before any M2 work.
+2. B-007 and B-014: restarts awarded to the correct team; one kick per touch.
+3. B-008: Animation Bible skeleton.
+
+## Blockers (need the user)
+- Sign-off on M1.
+- B-011: was reference A3 (stadium blueprint) removed from `ressorses/images/` on purpose?
+
+## Latest metrics
+- Tests: .NET 41 passed; Unity EditMode 12 passed.
+- Benchmark (graybox, 1080p Ultra, **mains power**, median of 3 × 30 s):
+  - 292.7 fps, 1% low 223;
+  - frame p99 4.48 ms;
+  - GPU 1.65 ms;
+  - sim 88 µs/tick;
+  - private memory 455 MB;
+  - replay matches.
+
+  This is not a full-match figure (Performance Budget §4.2).
+- Vertical rebound from 2 m (dry): 0.70 m (band 0.60–1.00 m).
+- 10,000 fast shots: 0 penetrations.
+
+## Earlier (M1, 2026-12-11 first part and before)
+
 - **M0 approved.** ADR-001 (Unity 6 URP, C#) and ADR-002 (working title Hadaf / هدف) accepted.
 - `docs/roadmap.md` with M1 exit criteria, written before work started.
 - .NET SDK 10.0.405 installed (user-level) and logged.
@@ -26,23 +63,3 @@ Last updated 2026-12-11
   - rolling resistance recalibrated to the FIFA band.
 - **ADR-003:** determinism is per runtime. Mono and CoreCLR differ by 1 ULP from tick 1.
 
-## In progress
-M1 criterion 7 (screenshots of one screen in English, Arabic, Arabic with Eastern digits), then 8 (debug overlays) and 9 (tag m1).
-
-## Next three tasks
-1. Localised test screen in the game project and its three screenshots (criterion 7).
-2. Debug overlays: frame-time graph, ball prediction, event log (criterion 8).
-3. Benchmark on mains power (B-009); reference index after the user's reorganisation (B-010); M1 report.
-
-## Blockers (need the user)
-None. Unity's licence lapsed on 2026-12-11 and was restored after the user reopened Unity Hub.
-
-## Latest metrics
-- Tests: .NET 34 passed, Unity EditMode 8 passed.
-- Benchmark (graybox, 1080p, on battery, indicative): 223 fps median, 1% low 116 fps, GPU 1.9 ms, sim 102 µs/tick, private memory 420 MB.
-- Vertical rebound from 2 m (dry): 0.70 m (band 0.60–1.00 m).
-- Ball: range 32.73 m and apex 3.28 m at 25 m/s, 20°.
-- Free-kick curve: 2.68 m at 18.3 m.
-- FIFA ramp roll: dry 6.4 m, worn 4.8 m.
-- 10,000 fast shots: 0 penetrations (2,540 frame contacts).
-- Unity spike graybox: 223 fps at 1080p.

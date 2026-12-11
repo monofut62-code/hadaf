@@ -1,5 +1,34 @@
 # Changelog
 
+## [M1] - 2026-12-11 (awaiting the user's sign-off)
+
+### Added
+- Deterministic simulation core (`packages/com.hadaf.simulation`), with:
+  - ball model v1;
+  - event bus;
+  - data-driven config;
+  - scripted bot.
+- Unity project `game/` with 15 module assemblies and EditMode tests.
+- Local CI scripts:
+  - `run-tests.ps1`;
+  - `run-benchmark.ps1`;
+  - `run-loc-shots.ps1`;
+  - `run-overlay-shot.ps1`.
+- Core documents with `DocsTests`, which tie them to code and data.
+- Localisation package with:
+  - string tables;
+  - isolates;
+  - numerals;
+  - `RtlMirror`;
+  - a localised test screen and three screenshots.
+- Debug overlays (frame-time graph, ball prediction, event log) and `Hadaf.Sim.Diagnostics`.
+- Benchmark on mains power with full conditions and limits (Performance Budget §4.1–4.2).
+- M1 report: `docs/reports/m1-report.md`.
+
+### Changed
+- Reference index re-keyed to the user's reorganised `ressorses/images/`. A3 is missing.
+- Generated scenes are no longer tracked.
+
 ## [M0] - 2026-12-09 (awaiting the user's sign-off)
 
 ### Added
