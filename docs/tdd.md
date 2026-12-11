@@ -1,6 +1,6 @@
 # Technical Design Document
 
-Version 0.1 · Last reviewed 2026-12-09
+Version 0.2 · Last reviewed 2026-12-11
 
 How Hadaf is built. Design intent is in the [GDD](gdd.md); the ball model is in the [Physics Specification](physics-spec.md). Automated tests (`ArchitectureTests`, `DocsTests`) check that this document's module list and event list match the code.
 
@@ -103,6 +103,22 @@ Quantising at the boundary makes the stream exact. A replay is the match setup p
 | `data/tests/golden-hash-*.txt` | Golden state hash per runtime | Tests |
 
 JSON is parsed by the in-house `MiniJson` (no engine dependency, no reflection). In a player, `data/config` and `data/loc` are copied into `StreamingAssets/data` at build time by `Hadaf.EditorTools.PlayerBuild`; `Hadaf.Platform.ConfigSource` reads the repository copy in the editor and the copied one in a player.
+
+## 7a. Debug tooling (M1 first pass)
+
+The engine-free parts live in `Hadaf.Sim.Diagnostics` inside the simulation assembly, so they are tested under `dotnet test` (`DiagnosticsTests`):
+- **`BallPredictor`** steps a private copy of `BallModel` with the ball tick. Its prediction equals the real free path bit for bit, and it never changes the match: the state hash is identical with and without it.
+- **`EventLog`** reads the bus journal and keeps the last N events as readable lines. A test requires a description for every event type.
+- **`FrameTimeHistory`** is a ring buffer with average, p99, max and hitches over 50 ms (the same definitions as the benchmark).
+
+`Hadaf.DebugTools.DebugOverlay` draws them:
+- F1: frame-time graph (UI Toolkit `Painter2D`).
+- F2: prediction line and contact markers (LineRenderer, URP Unlit).
+- F3: event log.
+
+All three are off by default and turned on with `-overlays`. The prediction is the path "if nobody touches it": player touches and restart placement are not modelled.
+
+Evidence: `tools/ci/run-overlay-shot.ps1` writes `captures/debug/overlays.png` and a report beside it. The run's headless replay must still match.
 
 ## 8. Save format (planned, M5)
 

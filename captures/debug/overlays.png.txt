@@ -1,0 +1,11 @@
+tick=558 ball_pos=(46.79, 1.00, 0.69) ball_speed=28.3 m/s
+graph: shown=True frames=300 avg_ms=7.33 p99_ms=10.02 max_ms=10.3 hitches=0
+prediction: shown=True points=226 horizon_s=1.88 contacts=8 first_contact=(54.39, 1.23, -1.23) end=(53.43, 0.11, -3.55)
+event_log: shown=True total_seen=6 lines=6
+  00:03.82  Shot     #0 21.2 m/s spin 1.6 rad/s
+  00:03.82  Touch    #0 RightFoot out 21.2 m/s
+  00:03.83  Shot     #0 17.1 m/s spin 7.6 rad/s
+  00:03.83  Touch    #0 RightFoot out 17.1 m/s
+  00:09.07  Shot     #0 30.6 m/s spin 0.8 rad/s
+  00:09.07  Touch    #0 RightFoot out 30.6 m/s
+overlay_cost_ms_avg=0.835 over 1540 frames (CPU, main thread, excluding UI Toolkit render)

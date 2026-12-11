@@ -87,20 +87,13 @@ namespace Hadaf.EditorTools
             if (Application.isBatchMode) EditorApplication.Exit(code);
         }
 
+        const string PanelSettingsPath = "Assets/Hadaf/UI/Hadaf_PanelSettings.asset";
+
         static void EnsureLocScene()
         {
-            const string psPath = "Assets/Hadaf/UI/Hadaf_PanelSettings.asset";
+            const string psPath = PanelSettingsPath;
+            EnsurePanelSettings();
             var ps = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.PanelSettings>(psPath);
-            if (!ps)
-            {
-                ps = ScriptableObject.CreateInstance<UnityEngine.UIElements.PanelSettings>();
-                ps.scaleMode = UnityEngine.UIElements.PanelScaleMode.ScaleWithScreenSize;
-                ps.referenceResolution = new Vector2Int(1920, 1080);
-                ps.screenMatchMode = UnityEngine.UIElements.PanelScreenMatchMode.MatchWidthOrHeight;
-                ps.match = 1f;                                            // scale with height (UI/UX §1)
-                ps.themeStyleSheet = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.ThemeStyleSheet>("Assets/Hadaf/UI/Theme/UnityDefaultRuntimeTheme.tss");
-                AssetDatabase.CreateAsset(ps, psPath);
-            }
             // Generated scene: rebuilt every time so it always matches this code.
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             // NewScene unloads unreferenced assets, which destroys the instance loaded above: reload it.
@@ -120,6 +113,30 @@ namespace Hadaf.EditorTools
                 throw new Exception("LocalisationTest scene saved without PanelSettings");
         }
 
+        static void EnsurePanelSettings()
+        {
+            if (AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.PanelSettings>(PanelSettingsPath)) return;
+            var ps = ScriptableObject.CreateInstance<UnityEngine.UIElements.PanelSettings>();
+            ps.scaleMode = UnityEngine.UIElements.PanelScaleMode.ScaleWithScreenSize;
+            ps.referenceResolution = new Vector2Int(1920, 1080);
+            ps.screenMatchMode = UnityEngine.UIElements.PanelScreenMatchMode.MatchWidthOrHeight;
+            ps.match = 1f;                                            // scale with height (UI/UX §1)
+            ps.themeStyleSheet = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.ThemeStyleSheet>("Assets/Hadaf/UI/Theme/UnityDefaultRuntimeTheme.tss");
+            AssetDatabase.CreateAsset(ps, PanelSettingsPath);
+        }
+
+        static Material UnlitMat(string name, Color c)
+        {
+            string path = $"{MatDir}/{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m) return m;
+            Directory.CreateDirectory(MatDir);
+            m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            m.SetColor("_BaseColor", c);
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
         static Material Mat(string name, Color c, float smooth = 0.2f)
         {
             string path = $"{MatDir}/{name}.mat";
@@ -135,16 +152,17 @@ namespace Hadaf.EditorTools
 
         public static void EnsureScene()
         {
+            // Generated scene: rebuilt every time so it always matches this code. Assets are loaded
+            // after NewScene, which unloads unreferenced assets (see EnsureLocScene).
+            Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var pitch = Mat("Mat_Pitch", Color.white, 0.1f);
             var ball = Mat("Mat_Ball", new Color(0.95f, 0.95f, 0.95f), 0.5f);
             var home = Mat("Mat_Home", new Color(0.17f, 0.84f, 0.48f));      // Hadaf green (Art Bible §3)
             var away = Mat("Mat_Away", new Color(1.0f, 0.70f, 0.25f));       // Signal amber
             var frame = Mat("Mat_Frame", new Color(0.97f, 0.97f, 0.97f), 0.6f);
+            var debugLine = UnlitMat("Mat_DebugLine", new Color(1.0f, 0.85f, 0.2f));
             AssetDatabase.SaveAssets();
-            if (File.Exists(ScenePath)) return;
-
-            Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional; sun.shadows = LightShadows.Soft; sun.intensity = 1.2f;
             sun.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
@@ -162,6 +180,14 @@ namespace Hadaf.EditorTools
             view.PitchMaterial = pitch; view.BallMaterial = ball; view.HomeMaterial = home; view.AwayMaterial = away; view.FrameMaterial = frame;
             var harness = match.AddComponent<BenchmarkHarness>();
             harness.View = view; harness.BroadcastCamera = bc;
+
+            EnsurePanelSettings();
+            var overlay = new GameObject("DebugOverlay").AddComponent<Hadaf.DebugTools.DebugOverlay>();
+            overlay.Harness = harness; overlay.View = view; overlay.LineMaterial = debugLine;
+            overlay.PanelSettings = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.PanelSettings>(PanelSettingsPath);
+            overlay.Font = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Regular.ttf");
+            if (!overlay.PanelSettings || !overlay.LineMaterial || !overlay.Font)
+                throw new Exception("Benchmark scene: debug overlay is missing PanelSettings, line material or font");
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };

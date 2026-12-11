@@ -44,6 +44,13 @@ namespace Hadaf.Sim.Ball
 
         public void Place(Vec3 p) { Pos = p; Vel = Vec3.Zero; Spin = Vec3.Zero; }
 
+        /// Copies the full dynamic state of another ball (for prediction on a separate instance).
+        public void CopyStateFrom(BallModel o)
+        {
+            Pos = o.Pos; Vel = o.Vel; Spin = o.Spin; _surface = o._surface;
+            _knucklePhase = o._knucklePhase; _time = o._time;
+        }
+
         public void Kick(Vec3 velocity, Vec3 spin, DetRng rng)
         {
             Vel = velocity; Spin = spin;
