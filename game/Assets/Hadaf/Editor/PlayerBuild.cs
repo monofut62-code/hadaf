@@ -65,6 +65,61 @@ namespace Hadaf.EditorTools
             AssetDatabase.SaveAssets();
         }
 
+        public const string LocScenePath = "Assets/Hadaf/Scenes/LocalisationTest.unity";
+
+        /// Player that writes the three localisation screenshots (Localisation Guide §7):
+        ///   -executeMethod Hadaf.EditorTools.PlayerBuild.BuildLocalisationShots
+        public static void BuildLocalisationShots()
+        {
+            int code = 1;
+            try
+            {
+                EnsurePipeline();
+                EnsureLocScene();
+                CopyData();
+                ApplyPlayerSettings();
+                string exe = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds", "LocShots", "Hadaf-Loc.exe"));
+                var s = BuildPipeline.BuildPlayer(new[] { LocScenePath }, exe, BuildTarget.StandaloneWindows64, BuildOptions.None).summary;
+                Debug.Log($"HADAF_BUILD result={s.result} errors={s.totalErrors} size_mb={s.totalSize / 1048576.0:0.0} time_s={s.totalTime.TotalSeconds:0} path={exe}");
+                code = s.result == BuildResult.Succeeded ? 0 : 2;
+            }
+            catch (Exception e) { Debug.LogException(e); }
+            if (Application.isBatchMode) EditorApplication.Exit(code);
+        }
+
+        static void EnsureLocScene()
+        {
+            const string psPath = "Assets/Hadaf/UI/Hadaf_PanelSettings.asset";
+            var ps = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.PanelSettings>(psPath);
+            if (!ps)
+            {
+                ps = ScriptableObject.CreateInstance<UnityEngine.UIElements.PanelSettings>();
+                ps.scaleMode = UnityEngine.UIElements.PanelScaleMode.ScaleWithScreenSize;
+                ps.referenceResolution = new Vector2Int(1920, 1080);
+                ps.screenMatchMode = UnityEngine.UIElements.PanelScreenMatchMode.MatchWidthOrHeight;
+                ps.match = 1f;                                            // scale with height (UI/UX §1)
+                ps.themeStyleSheet = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.ThemeStyleSheet>("Assets/Hadaf/UI/Theme/UnityDefaultRuntimeTheme.tss");
+                AssetDatabase.CreateAsset(ps, psPath);
+            }
+            // Generated scene: rebuilt every time so it always matches this code.
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            // NewScene unloads unreferenced assets, which destroys the instance loaded above: reload it.
+            ps = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.PanelSettings>(psPath);
+            var cam = new GameObject("Camera").AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black;
+            var go = new GameObject("LocalisationTestScreen");
+            var doc = go.AddComponent<UnityEngine.UIElements.UIDocument>();
+            // Found 2026-12-11: the scene stored fileID 0 and the player drew no UI; the guard below catches it.
+            var so = new SerializedObject(doc);
+            so.FindProperty("m_PanelSettings").objectReferenceValue = ps;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            go.AddComponent<Hadaf.UI.LocalisationTestScreen>().Font = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Regular.ttf");
+            EditorSceneManager.SaveScene(scene, LocScenePath);
+            AssetDatabase.SaveAssets();
+            if (File.ReadAllText(LocScenePath).Contains("m_PanelSettings: {fileID: 0}"))
+                throw new Exception("LocalisationTest scene saved without PanelSettings");
+        }
+
         static Material Mat(string name, Color c, float smooth = 0.2f)
         {
             string path = $"{MatDir}/{name}.mat";

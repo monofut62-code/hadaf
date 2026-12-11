@@ -1,0 +1,18 @@
+[en.png] locale=en numerals=Western panel=True languageDirection=Inherit root=1920x1080
+  manager x=90..322 y=64 | budget x=1673..1828 y=64
+  kickoff x=64..484 y=637 | career x=502..802 y=637 | settings x=820..1120 y=637
+  league align=MiddleLeft text="League: <FSI>Crescent League<PDI> <FSI>2026/27<PDI> (round <FSI>12<PDI>)"
+  score text="Score <FSI>2–1<PDI>"
+
+[ar.png] locale=ar numerals=Western panel=True languageDirection=RTL root=1920x1080
+  manager x=1660..1828 y=64 | budget x=90..267 y=64
+  kickoff x=1436..1856 y=637 | career x=1118..1418 y=637 | settings x=800..1100 y=637
+  league align=MiddleRight text="الدوري: <FSI>Crescent League<PDI> <FSI>2026/27<PDI> (الجولة <FSI>12<PDI>)"
+  score text="النتيجة <FSI>2–1<PDI>"
+
+[ar_eastern.png] locale=ar numerals=Eastern panel=True languageDirection=RTL root=1920x1080
+  manager x=1660..1828 y=64 | budget x=90..256 y=64
+  kickoff x=1436..1856 y=637 | career x=1118..1418 y=637 | settings x=800..1100 y=637
+  league align=MiddleRight text="الدوري: <FSI>Crescent League<PDI> <FSI>٢٠٢٦/٢٧<PDI> (الجولة <FSI>١٢<PDI>)"
+  score text="النتيجة <FSI>٢–١<PDI>"
+

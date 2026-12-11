@@ -15,7 +15,7 @@
     "settings.language": "اللغة",
     "settings.language.toggle": "English",
     "settings.numerals": "الأرقام",
-    "settings.numerals.western": "غربية (0-9)",
+    "settings.numerals.western": "غربية (\u20660-9\u2069)",
     "settings.numerals.eastern": "مشرقية (٠-٩)",
     "club.atlas_athletic": "أطلس الرياضي",
     "club.wadi_rovers": "وادي روفرز",

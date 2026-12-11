@@ -50,6 +50,26 @@ namespace Hadaf.Sim.Tests
                 Assert.IsTrue(kv.Value.Any(c => c >= '؀' && c <= 'ۿ'), $"ar:{kv.Key} has no Arabic letters");
         }
 
+        [Test] public void LiteralLatinDigitsInRtlTextAreIsolated()
+        {
+            // Found in the M1 screenshot review (2026-12-11): the literal range "(0-9)" in an Arabic value
+            // rendered as "(9-0)" in Unity's text engine. Literal Western digits in an RTL value must sit
+            // inside an isolate (U+2066..U+2069 opener, U+2069 closer); inserted values are isolated by Format.
+            foreach (var table in Tables().Values.Where(t => t.Direction == TextDirection.Rtl))
+                foreach (var kv in table.Strings)
+                {
+                    int depth = 0;
+                    foreach (var c in kv.Value)
+                    {
+                        if (c >= '⁦' && c <= '⁨') depth++;
+                        else if (c == '⁩') depth--;
+                        else if (c >= '0' && c <= '9')
+                            Assert.Greater(depth, 0, $"{table.Locale}:{kv.Key} has a Western digit outside an isolate: {kv.Value}");
+                    }
+                    Assert.AreEqual(0, depth, $"{table.Locale}:{kv.Key} has unbalanced isolates");
+                }
+        }
+
         [Test] public void FormatWrapsEveryValueInAnIsolate()
         {
             var ar = Loc("ar", Numerals.Western);

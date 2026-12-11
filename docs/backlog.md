@@ -7,7 +7,7 @@ Prioritised; P1 first. Each task has its acceptance criterion. Bugs carry a seve
 | ID | Pri | Task | Acceptance | Milestone |
 |---|---|---|---|---|
 | B-001 | Done 2026-12-11 | Benchmark runner `tools/ci/run-benchmark.ps1` | Builds the player, runs a fixed seed, writes JSON with fps, percentiles, CPU, GPU, sim cost, memory, load time | M1 |
-| B-002 | P1 | Localisation base | Tables with an equal key set, isolates, numerals, `RtlMirror` with tests; three screenshots | M1 |
+| B-002 | Done 2026-12-11 | Localisation base | Tables with an equal key set, isolates, numerals, `RtlMirror` with tests; three screenshots | M1 |
 | B-003 | P1 | Debug overlays | Frame-time graph, ball prediction, event log, visible in a capture | M1 |
 | B-004 | P2 | Recheck the FIFA ramp and rebound bands against the current FIFA test method | Physics Specification §6.2 closed with a citation | M2 |
 | B-005 | P2 | Source the AI statistic ranges from a public dataset | AI Architecture §6 cites the data | M3 |
@@ -17,3 +17,5 @@ Prioritised; P1 first. Each task has its acceptance criterion. Bugs carry a seve
 | B-009 | P2 | Repeat the M1 benchmark on mains power | `bench-latest.md` shows AC power | M1 |
 | B-011 | P3 | Ask the user whether reference A3 (stadium blueprint vs 3D) was removed on purpose | Index entry kept or retired per the user's answer | M1 report |
 | B-010 | Done 2026-12-11 | Update the reference index after the user's reorganisation of `ressorses/images/` (Ball/, References/, Stadium/, Ui/) | Every image in the index matches a file on disk | M1 |
+| B-012 | P2 | Match HUD shows home and away scores as separate elements beside each team (one string flips order between Western and Eastern digits; Localisation Guide §7.1) | HUD screenshots in all three modes show the home score beside the home team | M2 |
+| B-013 | P3 | Use the Arabic decimal separator ٫ (U+066B) with Eastern digits | `Digits.Apply` test and a capture | M5 |
