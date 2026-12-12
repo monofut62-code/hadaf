@@ -167,6 +167,34 @@ The user asked on 2026-12-12 to run the remaining milestones back to back and re
 9. **Build:** the playable build uses the new AI and referee; player checks pass and the replay matches; AI cost is measured against the 2.0 ms budget.
 10. **Quality:** the full suite is green, there are no open S1 or S2 bugs, and the docs are updated.
 
+## M4 Looks and feels like football: draft plan and exit criteria (written 2026-12-12)
+
+Draft. It needs one decision from the user before work starts: where characters, animation clips, the stadium and sounds come from (Master Prompt licence rules; every asset is logged in `docs/asset-licence-log.md` before use). The user signs in to any store; nothing is acquired before the user approves the list.
+
+### Parts, in order
+
+| Part | Content | Tested by |
+|---|---|---|
+| P0 Assets | Candidate list (characters, animation clips, stadium kit, crowd, sounds), each with licence, engine restrictions and cost; the user approves; the user signs in and acquires | Licence log entries |
+| P1 Validator | Asset validator per Asset Pipeline §5 (triangle, bone, texture limits; naming; licence entry present) | Unity EditMode tests |
+| P2 Characters | Skinned players in team kits from data (original kits, no real clubs), LODs | Validator; capture |
+| P3 Animation | Locomotion blend driven by sim velocity; action clips with `.anim.json` sidecars; contact alignment to sim contact ticks; foot IK | Sidecar test; contact-error log (Animation Bible) |
+| P4 Stadium, pitch, lighting | First original stadium, pitch shader with mowing pattern, day/night presets | Captures; GPU budget |
+| P5 Crowd | Impostor or instanced crowd within budget | GPU budget |
+| P6 Cameras and replays | Broadcast, wide and player cameras; goal replay from the recorded ticks | Player test |
+| P7 Audio | Event-driven ball, crowd and whistle sounds (`Hadaf.Audio`), loudness target | Audio test; capture |
+| P8 Performance and report | Benchmark on mains power against the Performance Budget; M4 report | Benchmark; report |
+
+### Exit criteria (draft)
+
+1. Every third-party asset is logged with an eligible licence before use; no real clubs, players, stadiums or leagues.
+2. Players are skinned characters in data-driven original kits; the validator passes for every imported asset.
+3. Animation follows the sim (the sim is never driven by animation); contact frames align with sim contacts within the Animation Bible tolerance, measured over a full match.
+4. A first stadium, pitch and two lighting presets; three cameras; a goal replay from recorded ticks.
+5. Event-driven audio for ball, whistle and crowd at the documented loudness target.
+6. Performance Budget met on mains power in a full-match benchmark (median of 3 runs); replay hashes unchanged by presentation.
+7. Full suite green, no open S1/S2, docs updated.
+
 ## M3 to M11
 
 Exit criteria follow Master Prompt §11 and §7. They are expanded here into numbered, testable criteria at the start of each milestone.
