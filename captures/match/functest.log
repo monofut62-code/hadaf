@@ -23,7 +23,7 @@ Direct3D:
     VRAM:     8013 MB
     Driver:   32.0.101.7076
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.010 seconds
+- Finished resetting the current domain, in  0.016 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -33,7 +33,7 @@ Begin MonoManager ReloadAssembly
 <RI> Initializing input.
 Using Windows.Gaming.Input
 <RI> Input initialized.
-UnloadTime: 2.381500 ms
+UnloadTime: 0.741300 ms
 HADAF_FUNC PASS next-tick response: after 1 tick vx=0,138 m/s
 HADAF_FUNC PASS sprint to 95% (GDD 5.1): measured 3,250 s, defined 3,255 s (+/-10%), player 10
 HADAF_FUNC PASS pass (J): passer 10, receiver -1

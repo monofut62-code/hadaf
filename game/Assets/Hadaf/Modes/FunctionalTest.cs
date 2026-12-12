@@ -45,6 +45,9 @@ namespace Hadaf.Modes
             _report = cl.Get(_auto ? "autoplay" : "functest", "functest.txt");
             _shot = cl.Get("shot", null);   // -shot <png>: screenshot 10 s into the match (HUD check)
             InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            // Found 2026-12-12: started without window focus, the default background behaviour dropped every
+            // scripted key (8 of 9 checks failed). The scripted tests must not depend on focus.
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             _kb = InputSystem.AddDevice<Keyboard>("HadafTestKeyboard");
             _kb.MakeCurrent();
             QualitySettings.vSyncCount = 0;

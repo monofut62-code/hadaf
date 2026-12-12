@@ -36,6 +36,7 @@ namespace Hadaf.UI
             if (!doc.panelSettings) Debug.LogError("HADAF_HUD no PanelSettings on the UIDocument: nothing will be drawn");
             Build(doc.rootVisualElement);
             SetLanguage(CommandLine.Current.Get("lang", "en"));
+            if (CommandLine.Current.Has("digits")) SetNumerals(CommandLine.Current.Get("digits", "") == "eastern" ? Numerals.Eastern : Numerals.Western);   // -digits western|eastern
         }
 
         public void SetTeams(string homeKey, string awayKey) { _homeKey = homeKey; _awayKey = awayKey; Refresh(); }
@@ -46,6 +47,8 @@ namespace Hadaf.UI
             _loc = new Localiser(t, Localiser.DefaultNumerals(t));
             Refresh();
         }
+
+        public void SetNumerals(Numerals n) { if (_loc == null) return; _loc = new Localiser(_loc.Table, n); Refresh(); }
 
         public void ToggleLanguage() => SetLanguage(_loc != null && _loc.Table.Locale == "en" ? "ar" : "en");
 

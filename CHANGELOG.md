@@ -1,5 +1,26 @@
 # Changelog
 
+## [M2] - 2026-12-12 (awaiting the user's play-test and sign-off)
+
+### Added
+- Player attributes with a documented mapping; attribute-driven locomotion; human control and switching.
+- Possession, touch-based dribbling, first touch and loose-ball contests.
+- Ground, lofted and through passes and placed and power shots, each with an attribute error cone.
+- Placeholder goalkeeper (positioning, saves, catches, parries, back-pass rule).
+- Standing and sliding tackles, fouls, direct free kicks and penalties.
+- Match flow: Laws 8–10 and 15–17 restarts, two halves, full time.
+- Placeholder team behaviour (formation, chaser, pass or shoot choices).
+- Playable Windows build (`PlayerBuild.BuildMatch`):
+  - keyboard and gamepad input through the Input System 1.20.1;
+  - HUD in English and Arabic, with separate score elements (B-012);
+  - controlled-player marker, pause and new match;
+  - recording and replay (`-replay`, `-verify`).
+- `tools/ci/run-match.ps1`: player functional test, keyboard-bot full match, headless replay check.
+
+### Fixed
+- B-007 restarts awarded to the correct team; B-014 one kick per press.
+- Goal detection at post edges (Laws 9/10 now per ball substep).
+
 ## [M1] - 2026-12-11 (signed off by the user 2026-12-11; tag m1)
 
 ### Added

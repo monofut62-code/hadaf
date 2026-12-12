@@ -23,7 +23,7 @@ Direct3D:
     VRAM:     8013 MB
     Driver:   32.0.101.7076
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.009 seconds
+- Finished resetting the current domain, in  0.007 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -33,9 +33,9 @@ Begin MonoManager ReloadAssembly
 <RI> Initializing input.
 Using Windows.Gaming.Input
 <RI> Input initialized.
-UnloadTime: 2.230300 ms
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\shot-en.hadafreplay ticks=1800 final=a1b271064f3d9fa9
-HADAF_FUNC done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\shot-en.txt
+UnloadTime: 2.639400 ms
+Direct3D: detected that IDXGISwapChain::GetFrameStatistics is broken (it does not return proper timestamps). Delta time will now be calculated using cpu-side time stampling until the game window is moved.
+HADAF_REPLAY ticks=7200 expected=7200 mismatches=0 final=92b9517edf43e7ca result=MATCH
 [Physics::Module] Cleanup current backend.
 [Physics::Module] Id: 0xf2b8ea05
 Input System module state changed to: ShutdownInProgress.

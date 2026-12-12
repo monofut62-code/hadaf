@@ -1,0 +1,2 @@
+ticks=1800 score=1-0 period=FullTime passes=11 shots=1 tackles=4 fouls=1 restarts=0 recording=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\shot-ar-western.hadafreplay
+RESULT AUTOPLAY_DONE

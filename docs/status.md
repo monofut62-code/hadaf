@@ -1,52 +1,40 @@
 # Status
 
-Last updated 2026-12-11
+Last updated 2026-12-12
 
-**Current milestone:** M2 Playable graybox. **M1 closed** (user sign-off 2026-12-11, tag `m1`). The M2 plan and exit criteria are in the [roadmap](roadmap.md) and await the user's approval before P1.
+**Current milestone:** M2 Playable graybox. **Evidence complete; awaiting the user's play-test and sign-off** ([M2 report](reports/m2-report.md)). M1 closed (user sign-off 2026-12-11, tag `m1`).
 
-## Done this session (2026-12-11, second part)
-- Reference index updated to the user's new library layout (B-010), with a test that keeps index and folder in sync.
-- Localisation test screen and three verified player screenshots (criterion 7). One bidi defect was found and fixed ("(0-9)" shown as "(9-0)").
-- Debug overlays (criterion 8), tested in .NET and captured in a player. The replay still matches with the overlays on.
-- Benchmark on mains power (B-009), with conditions, three runs, history and limits.
-- Benchmark robustness:
-  - corrupt and zero GPU timer samples are filtered and counted;
-  - generated scenes are untracked.
-- `run-tests.ps1` proven to exit non-zero on a failing test.
-
-## In progress
-M2 P0–P7 are done in the simulation core:
-- control;
-- possession;
-- passing;
-- shooting with a placeholder goalkeeper;
-- tackling and fouls;
-- match flow;
-- placeholder team behaviour.
-
-The GDD §5.1 criteria are met in .NET tests.
+## Done (M2, 2026-12-11 to 2026-12-12)
+- P0–P7 in the simulation core: control, possession, passing, shooting with a placeholder goalkeeper, tackling and fouls, match flow, placeholder team behaviour. The GDD §5.1 criteria are met in .NET tests.
+- P8 playable Windows build `game/Builds/Match/Hadaf.exe`:
+  - Input System 1.20.1;
+  - HUD in English and Arabic (B-012 closed);
+  - controlled-player marker, pause and new match;
+  - recording and replay.
+  - Player functional test 9/9 PASS; a full match played through key presses replays to the same hash at every tick, both headless and windowed.
+- P9:
+  - full-match graybox benchmark, 3 runs on mains power;
+  - M2 report, backlog, roadmap and CHANGELOG.
 
 ## Next three tasks
-1. P8: Input System; playable match scene (graybox pitch, 22 players, ball, broadcast camera, HUD, controlled-player marker, pause and restart).
-2. P8: record and replay from inputs in the player; scripted-input functional test.
-3. P9: full-match graybox benchmark, recorded session, M2 report; user play-test.
+1. The user plays a full match (criterion 8) and gives sign-off. On sign-off: tag `m2`.
+2. M3 plan and exit criteria, for the user's approval.
+3. B-017: profile the frames over 50 ms in a full match.
 
 ## Blockers (need the user)
+- Criterion 8: the user's play-test and M2 sign-off.
 - B-011: reference A3 is temporarily missing; the user will check.
 
 ## Latest metrics
-- Tests: .NET 99 passed; Unity EditMode 12 passed.
-- Benchmark (graybox, 1080p Ultra, **mains power**, median of 3 × 30 s):
-  - 292.7 fps, 1% low 223;
-  - frame p99 4.48 ms;
-  - GPU 1.65 ms;
-  - sim 88 µs/tick;
-  - private memory 455 MB;
+- Tests: .NET 99 passed; Unity EditMode 14 passed; player checks PASS (`tools/ci/run-match.ps1`).
+- Full-match graybox benchmark (mains power, 1080p Ultra, median of 3 × 600 s):
+  - 323.9 fps, 1% low 159;
+  - frame p99 6.29 ms;
+  - GPU 1.97 ms;
+  - sim 134 µs/tick;
+  - private memory 467 MB;
   - replay matches.
-
-  This is not a full-match figure (Performance Budget §4.2).
-- Vertical rebound from 2 m (dry): 0.70 m (band 0.60–1.00 m).
-- 10,000 fast shots: 0 penetrations.
+  - **Not met:** 8 frames over 50 ms across the 3 runs (B-017, S3).
 
 ## Earlier (M1, 2026-12-11 first part and before)
 
