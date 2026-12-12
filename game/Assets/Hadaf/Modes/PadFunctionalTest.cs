@@ -77,8 +77,12 @@ namespace Hadaf.Modes
             _pad = InputSystem.AddDevice<HadafTestPad>();
             _kb = InputSystem.AddDevice<Keyboard>("HadafTestKeyboard");
             _kb.MakeCurrent();
+            // The test's own file only. It starts as a faulty mapping (up parallel to right, like the user's first
+            // setup), which must be rejected so the setup opens again.
             string f = PadMapping.FileFor(_pad);
-            if (File.Exists(f)) File.Delete(f);                                       // the test's own file only
+            Directory.CreateDirectory(Path.GetDirectoryName(f));
+            File.WriteAllText(f, JsonUtility.ToJson(new PadMapping { product = "HadafTestPad", move = "stick", up = new Vector2(-1f, 0f), right = Vector2.right,
+                pass = B("button3"), shoot = B("button4"), lob = B("button2"), through = B("trigger"), sprint = B("button6"), swap = B("button5"), pause = B("button10"), restart = B("button9") }));
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             _script = Scenario();
@@ -106,6 +110,8 @@ namespace Hadaf.Modes
             Debug.Log("HADAF_PADTEST " + line);
         }
 
+        static PadBinding B(string path) => new PadBinding { path = path };
+
         static HadafTestPadState St(float x = 0f, float y = 0f, int button = 0, float z = 0f) =>
             new HadafTestPadState { stick = new Vector2(x, y), buttons = (ushort)(button > 0 ? 1 << (button - 1) : 0), z = z };
 
@@ -128,11 +134,13 @@ namespace Hadaf.Modes
         IEnumerator<HadafTestPadState> Scenario()
         {
             yield return None; yield return None;
-            Check("setup opens for an unmapped controller", Director.Setup != null, $"setup step {Director.Setup?.Current}");
+            Check("setup opens when the saved mapping is faulty", Director.Setup != null, $"setup step {Director.Setup?.Current}");
 
             // Wiring: stick Y inverted; pass = button3, shoot = button4, lofted = button2, through = trigger (button 1),
             // sprint = axis z, switch = button5, pause = button10, new match = button9.
             foreach (var s in Hold(St(0f, -1f), 3)) yield return s;           // up
+            foreach (var s in Hold(St(0f, 1f), 3)) yield return s;            // "right" pushed down instead: must be rejected
+            Check("right parallel to up is rejected", Director.Setup != null && Director.Setup.Current == "right" && Director.Setup.WrongDirection, $"step {Director.Setup?.Current}, wrong {Director.Setup?.WrongDirection}");
             foreach (var s in Hold(St(1f, 0f), 3)) yield return s;            // right
             foreach (var b in new[] { 3, 4, 2, 1 }) foreach (var s in Hold(St(button: b), 3)) yield return s;
             foreach (var s in Hold(St(z: 1f), 3)) yield return s;             // sprint on an axis

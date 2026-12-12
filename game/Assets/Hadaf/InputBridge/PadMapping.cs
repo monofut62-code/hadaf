@@ -50,7 +50,12 @@ namespace Hadaf.InputBridge
             }
         }
 
-        public bool Complete => !string.IsNullOrEmpty(move) && ButtonSteps.All(s => Get(s) != null && !string.IsNullOrEmpty(Get(s).path));
+        public bool Complete => !string.IsNullOrEmpty(move) && ButtonSteps.All(s => Get(s) != null && !string.IsNullOrEmpty(Get(s).path)) && AxesIndependent(up, right);
+
+        /// Up and right must be different directions (found 2026-12-12: the user's first setup saved up = (-1, 0)
+        /// and right = (1, 0), so the player could not move up or down). Saved mappings that fail this are redone.
+        public static bool AxesIndependent(Vector2 up, Vector2 right) =>
+            up.sqrMagnitude > 0.25f && right.sqrMagnitude > 0.25f && Mathf.Abs(Vector2.Dot(up.normalized, right.normalized)) < 0.5f;
 
         public static string ProductOf(InputDevice d) => string.IsNullOrEmpty(d.description.product) ? d.layout : d.description.product;
 
@@ -91,6 +96,9 @@ namespace Hadaf.InputBridge
             if (d == null || !(d.TryGetChildControl(move) is Vector2Control v)) return Vector2.zero;
             var raw = v.ReadValue();
             var s = new Vector2(Vector2.Dot(raw, right), Vector2.Dot(raw, up));
+            // The hat (D-pad) also moves the player, in its standard orientation, unless it is the mapped control.
+            foreach (var hat in d.allControls.OfType<DpadControl>())
+                if (hat != v) s += hat.ReadValue();
             return s.magnitude > 1f ? s.normalized : s;
         }
 
@@ -120,6 +128,8 @@ namespace Hadaf.InputBridge
         public int Step { get; private set; }
         public bool Done => Step >= Steps.Length;
         public string Current => Done ? null : Steps[Step];
+        /// True after a "right" push that was parallel to "up" (rejected); cleared by the next accepted step.
+        public bool WrongDirection { get; private set; }
 
         readonly List<InputControl> _buttons;
         readonly float[] _rest;
@@ -167,9 +177,15 @@ namespace Hadaf.InputBridge
             {
                 if (mv == null) return false;
                 string path = PadMapping.RelativePath(Device, mv);
-                if (step == "right" && path != Result.move) return false;     // right must be on the same stick as up
-                Result.move = path;
                 var dir = mval.normalized;
+                if (step == "right" && (path != Result.move || !PadMapping.AxesIndependent(Result.up, dir)))
+                {
+                    if (!WrongDirection) Debug.Log($"HADAF_PAD right rejected: {path} ({dir.x:0.00},{dir.y:0.00}) is not across up ({Result.up.x:0.00},{Result.up.y:0.00})");
+                    WrongDirection = true; _waitRelease = true;
+                    return false;
+                }
+                WrongDirection = false;
+                Result.move = path;
                 if (step == "up") Result.up = dir; else Result.right = dir;
                 Debug.Log($"HADAF_PAD {step} -> {path} ({dir.x:0.00},{dir.y:0.00})");
             }

@@ -23,7 +23,7 @@ Direct3D:
     VRAM:     8013 MB
     Driver:   32.0.101.7076
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.009 seconds
+- Finished resetting the current domain, in  0.008 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -33,11 +33,13 @@ Begin MonoManager ReloadAssembly
 <RI> Initializing input.
 Using Windows.Gaming.Input
 <RI> Input initialized.
-UnloadTime: 1.947900 ms
+UnloadTime: 2.964500 ms
 HADAF_PAD found 'HadafTestPad' layout=HadafTestPad mapping=none
 HADAF_PAD setup device='HadafTestPad' layout=HadafTestPad interface= buttons=[trigger,button2,button3,button4,button5,button6,button7,button8,button9,button10,button11,button12,z] moves=[stick]
-HADAF_PADTEST PASS setup opens for an unmapped controller: setup step up
+HADAF_PADTEST PASS setup opens when the saved mapping is faulty: setup step up
 HADAF_PAD up -> stick (0,00,-1,00)
+HADAF_PAD right rejected: stick (0,00,1,00) is not across up (0,00,-1,00)
+HADAF_PADTEST PASS right parallel to up is rejected: step right, wrong True
 HADAF_PAD right -> stick (1,00,0,00)
 HADAF_PAD pass -> button3 sign=0 rest=0,00
 HADAF_PAD shoot -> button4 sign=0 rest=0,00
@@ -61,7 +63,7 @@ HADAF_PADTEST PASS pause (Start): paused True, ticks while paused 0
 HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=249 final=5ceb6f167a8eb195
 HADAF_PADTEST PASS new match (Select) from pause: new sim True, tick 0
 HADAF_PADTEST done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.txt
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=5 final=5875926779b4827c
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=7 final=4d71a4cc2a4a490a
 [Physics::Module] Cleanup current backend.
 [Physics::Module] Id: 0xf2b8ea05
 Input System module state changed to: ShutdownInProgress.

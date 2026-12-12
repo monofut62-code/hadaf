@@ -46,6 +46,7 @@
     "hud.pad.step.restart": "اضغط \u2066Select\u2069 أو \u2066Back\u2069 (مباراة جديدة)",
     "hud.pad.progress": "الخطوة {n} من {total}",
     "hud.pad.hint": "\u2066Esc\u2069: تخطٍّ · \u2066F10\u2069: إعادة الإعداد لاحقاً",
+    "hud.pad.step.right_again": "هذا أعلى أو أسفل. ادفع العصا إلى اليمين",
     "hud.pad.ready": "يد التحكم جاهزة"
   }
 }

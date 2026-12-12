@@ -1,2 +1,0 @@
-ticks=7200 score=1-0 period=FullTime passes=47 shots=1 tackles=13 fouls=4 restarts=7 recording=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.hadafreplay
-RESULT AUTOPLAY_DONE

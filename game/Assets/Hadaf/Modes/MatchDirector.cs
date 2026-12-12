@@ -103,7 +103,7 @@ namespace Hadaf.Modes
                 Banner("hud.pad.ready", 2.5f);
                 return false;
             }
-            if (Hud) Hud.SetPadPrompt(Setup.Current, Setup.Step + 1, PadSetup.Steps.Length);
+            if (Hud) Hud.SetPadPrompt(Setup.WrongDirection ? "right_again" : Setup.Current, Setup.Step + 1, PadSetup.Steps.Length);
             return true;
         }
 

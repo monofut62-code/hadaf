@@ -46,6 +46,7 @@
     "hud.pad.step.restart": "Press Select or Back (new match)",
     "hud.pad.progress": "Step {n} of {total}",
     "hud.pad.hint": "Esc: skip · F10: run the setup again later",
+    "hud.pad.step.right_again": "That was up or down. Push the stick RIGHT",
     "hud.pad.ready": "Controller ready"
   }
 }

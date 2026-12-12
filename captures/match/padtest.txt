@@ -1,4 +1,5 @@
-PASS setup opens for an unmapped controller: setup step up
+PASS setup opens when the saved mapping is faulty: setup step up
+PASS right parallel to up is rejected: step right, wrong True
 PASS setup saved and in use: C:/Users/ayoub/AppData/LocalLow/DefaultCompany/Hadaf\input\pad-HadafTestPad.json
 PASS mapping matches the wiring: move=stick up=(0.00, -1.00) right=(1.00, 0.00) pass=button3 shoot=button4 lob=button2 through=trigger sprint=z(1) swap=button5 pause=button10 new=button9
 PASS stick up moves up the pitch: vz=0,018 after one tick
