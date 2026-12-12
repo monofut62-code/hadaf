@@ -13,22 +13,23 @@ namespace Hadaf.Sim.Tests
     {
         public struct MatchStats
         {
-            public int Home, Away, Shots, Passes, Tackles, Fouls, Saves, Restarts, RestartsTaken, LongestStallTicks, Ticks;
+            public int Home, Away, Shots, Passes, Tackles, Fouls, Saves, Restarts, RestartsTaken, LongestStallTicks, LongestRestartTicks, Ticks;
             public Period End;
             public double MsPerTick;
             public override string ToString() =>
-                $"{Home}-{Away}  shots {Shots} passes {Passes} tackles {Tackles} fouls {Fouls} saves {Saves} restarts {Restarts} (taken {RestartsTaken}) longest stall {LongestStallTicks / 60f:0.0} s, {MsPerTick * 1000:0} µs/tick";
+                $"{Home}-{Away}  shots {Shots} passes {Passes} tackles {Tackles} fouls {Fouls} saves {Saves} restarts {Restarts} (taken {RestartsTaken}) longest stall {LongestStallTicks / 60f:0.0} s, longest restart {LongestRestartTicks / 60f:0.0} s, {MsPerTick * 1000:0} µs/tick";
         }
 
-        /// Plays a whole graybox match with no human. A stall is time in play (or waiting for a restart) with no touch
-        /// of the ball by anyone; a held ball counts as touched.
+        /// Plays a whole graybox match with no human. A stall is time in open play with no touch of the ball by anyone
+        /// (a held ball counts as touched). Restarts are measured apart, from the award to the kick: since M3 the AI
+        /// takes its time over them on purpose (FootballBrain.RestartSeconds).
         public static MatchStats Play(ulong seed, MatchTeams teams = null)
         {
             var cfg = TestUtil.LoadConfig();
             var sim = new MatchSimulation(cfg, seed, "dry", teams);
             sim.Unbind(0);
             var st = new MatchStats();
-            int lastTouch = 0, restartsTaken = 0;
+            int lastTouch = 0, restartsTaken = 0, pendingSince = -1;
             bool pendingBefore = sim.RestartPending;
             sim.Events.Subscribe<BallTouched>(e => lastTouch = e.Tick);
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -39,6 +40,13 @@ namespace Hadaf.Sim.Tests
                 if (sim.KeeperHolding >= 0) lastTouch = sim.Tick;
                 if (pendingBefore && !sim.RestartPending) restartsTaken++;
                 pendingBefore = sim.RestartPending;
+                if (sim.RestartPending)
+                {
+                    if (pendingSince < 0) pendingSince = sim.Tick;
+                    st.LongestRestartTicks = Math.Max(st.LongestRestartTicks, sim.Tick - pendingSince);
+                    lastTouch = sim.Tick;
+                }
+                else pendingSince = -1;
                 st.LongestStallTicks = Math.Max(st.LongestStallTicks, sim.Tick - lastTouch);
                 if (sim.Tick > 2 * sim.HalfTicks + 10) break;
             }
@@ -63,6 +71,7 @@ namespace Hadaf.Sim.Tests
                 TestContext.WriteLine($"match {seed,2}: {st}");
                 Assert.AreEqual(Period.FullTime, st.End, $"match {seed} reached full time");
                 Assert.Less(st.LongestStallTicks, 600, $"match {seed}: stall over 10 s");
+                Assert.Less(st.LongestRestartTicks, 900, $"match {seed}: a restart took over 15 s");
                 Assert.Greater(st.RestartsTaken, 0, $"match {seed}: restarts taken");
                 Assert.Greater(st.Passes, 20, $"match {seed}: passing play");
                 goals += st.Home + st.Away;

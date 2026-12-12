@@ -1,10 +1,10 @@
 # AI Architecture Document
 
-Version 0.1 · Last reviewed 2026-12-09
+Version 0.2 · Last reviewed 2026-12-12
 
-Design of the football AI (Master Prompt §7E). Nothing in this document is implemented yet: work starts in M2 with steering and simple actions, and the full layered AI is due in M3. The AI lives in `Hadaf.AI`, which is part of the simulation layer. It is deterministic and has no engine references.
+Design of the football AI (Master Prompt §7E). Implemented in M3: §9 records what was built, how it differs from the design, and the acceptance results. The AI lives in the simulation package (`packages/com.hadaf.simulation/Runtime/AI`, namespace `Hadaf.Sim.AI`), not in a separate Unity assembly, so the engine-free test host runs it unchanged. It is deterministic and has no engine references.
 
-## 0. M2 placeholder (not the AI in this document)
+## 0. M2 placeholder (superseded in M3)
 
 `Runtime/Match/PlaceholderAI.cs` is only enough to make a graybox match playable (M2 P7). It writes the same `PlayerCommand`s a human would, so AI players use the same actions, cones and physics.
 
@@ -25,7 +25,7 @@ Evidence (`AiMatchTests`), 20 full headless AI-vs-AI graybox matches:
 - the longest time without a touch was 7.2 s;
 - about 4 µs per tick.
 
-The layers below replace this placeholder from M3.
+Superseded: since M3 the match uses `FootballBrain` (§9). The placeholder stays in the package, behind the same `IMatchBrain` interface, for comparison and tests.
 
 ## 1. Layers
 
@@ -112,3 +112,47 @@ AI overlays come with the AI in M3:
 ## 8. Test harness
 
 A headless `dotnet` host runs N matches from seeds, writes per-match statistics as JSON to `docs/metrics/ai/`, and checks §6. Each match is reproducible from its seed and build.
+
+## 9. Implementation and results (M3)
+
+### 9.1 Code
+
+| Part | File | Notes |
+|---|---|---|
+| Brain interface | `Runtime/Match/MatchSimulation.cs` (`IMatchBrain`) | `Decide`, `Hash` (part of the state hash), `ErrorScale(side)`. The sim applies the scale to AI players' pass and shot cones only; human players always get 1. |
+| Layered AI | `Runtime/AI/FootballBrain.cs` | Team layer every 10 ticks, roles every 5, actions every 20 ticks per carrier (plus reactions). Writes `PlayerCommand`s like a human. |
+| Settings | `Runtime/AI/AiSettings.cs`, `data/config/ai.json`, `data/teams/formations.json` | Difficulty table (§5), team instructions (line height, width, pressing, tempo, offside trap), five formations. |
+| Pitch value | `Runtime/AI/PitchValue.cs` | Goal-angle chance model, xG = 1 − exp(−0.75 θ^2.2); threat xT = max(0.9·xG, 0.006 + 0.17·e^(−d/17)); time-to-reach. These are closed-form estimates, not a fitted grid. |
+| Goalkeeper | `Runtime/AI/Goalkeeper.cs` | `IGoalkeeperPositioner`; `AngleBisectorKeeper` (depth 1 + 0.05·d inside 20 m, then 0.14 per m, capped at 6 + 6·line height). |
+| Statistics | `Runtime/Diagnostics/MatchStatsCollector.cs` | §6 statistics from match events. |
+| Harness | `sim/Hadaf.Simulation.Tests/AiHarness.cs`, `tools/ci/run-ai-harness.ps1` | §8. |
+
+### 9.2 Behaviour
+
+- **Duties** per player: shape, carrier, receiver, chaser, presser (one, plus a second on a trigger: back pass, heavy touch, touchline, own third), cover, marker (up to 6 defenders), runner, keeper, restart. Any defender within 4 m of the carrier engages it.
+- **Positioning:** formation slot shifted with the ball and the phase; in possession refined over 7 candidate points (openness, threat, crowding, offside line); out of possession the back line holds or drops by the carrier's pressure and the deepest attacker; markers stay goal-side.
+- **Actions:** score = P × (V + possession value) − (1 − P) × loss cost + tempo bias, with loss cost = opponents' threat at the ball × (1 + 2 × depth in the own half), multiplied by (1 + σ·N(0,1)). Candidates: shot (xG ≥ 0.09 after pressure and finishing), ground passes, through balls, lofted passes (never backwards or into the own box, never to the keeper), six dribble directions, a clearance in the deep own third. Pass success uses the sim's own ball pace (`Strike.ArrivalSpeed`) against each opponent's time to reach six points of the path.
+- **Safety near the own goal:** inside 25 m of the own goal, a player who can strike the ball while it or he is moving goalward clears it (pressed) or turns it away from goal (not pressed). Receivers, and the keeper for a back pass or a slow ball rolling at goal, step onto the ball's path.
+- **Restarts:** taken after a pause that scales with the match length (90-minute values: throw-in 8 s, goal kick 14 s, corner 20 s, free kick 12–14 s, penalty 35 s, kick-off 30 s; estimates). At a throw-in the three nearest teammates show for the ball in open space, and the thrower waits for an option estimated at 60% or more (up to three times the pause).
+
+### 9.3 Simulation changes made with the AI
+
+These change the sim for humans and AI alike:
+- **Controlled ball:** a ball within the possessor's dribble lead + 0.5 m is not loose; opponents win it only with a tackle (`ControlledMargin`). A heavy touch beyond that can be intercepted.
+- **Body blocks:** a ball a player cannot control (too fast or too high for a touch) that reaches the body is deflected (restitution 0.3, 60% of the pace kept). It is not possession.
+- **Exact pass aim:** with the stick within 4° of a teammate 4–50 m away, that teammate is the receiver (before the assisted choice).
+- **Reckless challenge:** from behind at 6.5 m/s or more; cautioned with chance 0.2 + 0.8 × strictness (always at strictness 1, as Law 12 requires).
+- The keeper reach stays at its M2 value (1.2 + 1.0·Agility); a temporary increase during tuning was reverted.
+
+### 9.4 Results
+
+Acceptance run, 2026-12-12, `run-ai-harness.ps1` (50 matches of 2 × 45 min, level 3 vs 3, seeds 1–50): all six §6 ranges pass. Medians: goals 3, shots 20.5, possession of the stronger side 0.517, pass completion 0.792, fouls 20.5, idle players 0. Details: `docs/metrics/ai/latest.md` and `.jsonl`.
+
+Difficulty check (`HigherLevelBeatsLowerLevel`, 20 matches, level 5 vs level 1): goals 31–16, 12 wins, 6 draws, 2 losses. Possession barely moved (0.502).
+
+Known gaps, recorded in the M3 report:
+- Shots (20.5) sit low in their range (real top-league figure about 24–28).
+- Red cards are frequent (26 in 50 matches; real top leagues have roughly 0.1–0.2 per match).
+- Difficulty barely changes possession.
+- The pitch-control heat map and decision-score overlays of §7 are in the Unity view only as far as M3 P10 delivers them (see the M3 report).
+

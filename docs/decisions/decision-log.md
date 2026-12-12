@@ -56,3 +56,14 @@ Golden hashes updated as an intended change: CoreCLR `97a3333aed8b4b31`, Mono `0
 - Referee on the left diagonal at 7 m/s. Chance of seeing a foul: 0.98, falling beyond 25 m and halved when the view is blocked. Unseen fouls are not punished. Strictness 0..1 is a match setting.
 
 New RNG stream (fork 3) for the referee. Golden hashes updated as an intended change: CoreCLR `fcb1ba295c78b49e`, Mono `53c50513f0be4c38`. | Laws of the Game 2026/27 (Laws 5, 11, 12, 13, 14); 34 authored offside scenarios and 23 referee tests | M3 |
+| 2026-12-12 | M3 P4–P9, the football AI (`Hadaf.Sim.AI.FootballBrain`, layered as in the AI Architecture document §1–§5), tuned against §6:
+- The AI lives in the simulation package, not in a `Hadaf.AI` Unity assembly, so the engine-free test host runs it. It plugs in through the new `IMatchBrain` interface (decide, hash, error scale). `PlaceholderAI` implements the same interface.
+- Difficulty (§5 table, `data/config/ai.json`) changes perception delay, decision noise, pressing and the AI's own error cones. The sim applies the error scale to AI players only. Physics and attributes never change (tested).
+- Sim rules added with the AI, for humans and AI alike: a controlled ball (within the dribble lead + 0.5 m) is won only with a tackle; balls a player cannot control are deflected off the body; a stick within 4° of a teammate picks that teammate as receiver.
+- Law 12: a reckless challenge is one from behind at 6.5 m/s or more. It is cautioned with chance 0.2 + 0.8 × strictness, so a strict referee always cautions (Law 12). Tests updated to challenge at speed.
+- The keeper reach stays at its M2 value. A temporary increase during tuning was reverted once its cause (own goals from back passes the keeper ignored) was fixed in the AI.
+- Statistics: a pass played on first time by a teammate completes the pass before it. This was a counting error found during tuning.
+- `AiMatchTests` now measures stalls in open play and restart time apart (restarts ≤ 15 s), because restarts now take a deliberate pause.
+
+Golden hashes updated as an intended change: CoreCLR `5bebb1c2ab6f84cf`, Mono `5d58d177d3250967`. | AI Architecture §6 ranges met in a 50-match, 90-minute acceptance run (`docs/metrics/ai/latest.md`); 9 new AI tests; Laws of the Game 2026/27 Law 12; ADR-003 | M3 |
+| 2026-12-12 | MCP for Unity (CoplayDev, MIT) installed at the user's request as a development bridge: package pinned to `v10.3.0`, server registered in Claude Code at local scope. A small runtime assembly ships in player builds until B-018 | User request; logged in `docs/environment.md` | M3 |

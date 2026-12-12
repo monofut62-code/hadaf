@@ -27,6 +27,15 @@ namespace Hadaf.Sim.Match
     /// tackling and fouls, restarts, clock and halves, placeholder team behaviour). Owns all mutable match state.
     /// Contract: Step(frame) is the only way state changes in play. Same config + seed + input stream
     /// => identical state hash on every tick, with or without anyone listening to events.
+    /// Team behaviour for the players no human controls. Writes one PlayerCommand per AI player each tick.
+    public interface IMatchBrain
+    {
+        void Decide(MatchSimulation s, PlayerCommand[] cmd, bool[] human);
+        void Hash(ref StateHasher h);
+        /// Multiplier on the error cones of this team's AI strikes (difficulty; 1 = none).
+        float ErrorScale(TeamSide side);
+    }
+
     public sealed partial class MatchSimulation
     {
         public readonly SimConfig Config;
@@ -98,7 +107,8 @@ namespace Hadaf.Sim.Match
 
         readonly DetRng _rng, _aiRng, _ballRng, _refRng;
         readonly Strike _strike;
-        readonly PlaceholderAI _ai;
+        /// The team behaviour for players no human controls (M3: FootballBrain; M2 PlaceholderAI stays available).
+        public IMatchBrain Brain;
         internal DetRng AiRng => _aiRng;
 
         public MatchSimulation(SimConfig config, ulong seed, string surface = "dry", MatchTeams teams = null)
@@ -111,7 +121,7 @@ namespace Hadaf.Sim.Match
             _refRng = _rng.Fork(3);
             Ball = new BallModel(config, surface);
             _strike = new Strike(config, surface);
-            _ai = new PlaceholderAI();
+            Brain = new AI.FootballBrain();
             for (int i = 0; i < 22; i++)
                 Players[i] = new PlayerState { Id = i, Side = i < 11 ? TeamSide.Home : TeamSide.Away };
             for (int i = 0; i < 22; i++)
@@ -240,7 +250,7 @@ namespace Hadaf.Sim.Match
             float dt = Config.Clock.GameplayDt;
 
             UpdateControl(frame);
-            if (AiEnabled) _ai.Decide(this, _cmd, _human);
+            if (AiEnabled) Brain.Decide(this, _cmd, _human);
             for (int i = 0; i < Players.Length; i++)
             {
                 ref var p = ref Players[i];
@@ -268,6 +278,7 @@ namespace Hadaf.Sim.Match
                         Events.Publish(new WoodworkHit(Tick, Ball.LastContactPoint, Ball.LastContactSpeed));
                     CheckInPlay();
                     if (Keepers(prevBall) && KeeperHolding >= 0) break;
+                    Blocks();
                     if (awarded = Rules()) break;
                 }
             if (KeeperHolding < 0 && !awarded) Possession();
@@ -319,6 +330,9 @@ namespace Hadaf.Sim.Match
             SetPossessor(-1);
         }
 
+        /// Difficulty error-cone scale for AI strikes (AI Architecture §5); humans are never scaled.
+        float ErrorScale(int i) => _human[i] ? 1f : Brain.ErrorScale(Players[i].Side);
+
         /// Charge at or above which Shoot is a power shot (the input bridge sends the charge on release).
         public const float PowerShotThreshold = 0.75f;
 
@@ -335,7 +349,7 @@ namespace Hadaf.Sim.Match
             float aimY = powerShot ? 1.0f : 0.5f + 0.6f * power;
             float speed = powerShot ? Strike.PowerShotSpeed(a, power) : Strike.PlacedShotSpeed(a);
             ReleaseFromHands(i, false);
-            _strike.Shoot(Ball, sgn * HalfLength, aimZ, aimY, speed, Strike.ShotCone(a, powerShot), _ballRng);
+            _strike.Shoot(Ball, sgn * HalfLength, aimZ, aimY, speed, Strike.ShotCone(a, powerShot) * ErrorScale(i), _ballRng);
             AfterStrike(i);
             PassReceiver = -1;
             Events.Publish(new ShotTaken(Tick, i, Ball.Pos, Ball.Vel, Ball.Spin));
@@ -368,8 +382,9 @@ namespace Hadaf.Sim.Match
             target = new Vec3(Math.Max(-HalfLength + 1f, Math.Min(HalfLength - 1f, target.X)), 0f, Math.Max(-HalfWidth + 1f, Math.Min(HalfWidth - 1f, target.Z)));
 
             ReleaseFromHands(i, kind != PassKind.Lob);
-            if (kind == PassKind.Lob) _strike.LobPass(Ball, target, Strike.LobCone(a, Assist), Strike.LobDistErr(a, Assist), _ballRng);
-            else _strike.GroundPass(Ball, target, kind == PassKind.Through ? Strike.ThroughCone(a, Assist) : Strike.GroundCone(a, Assist), _ballRng);
+            float es = ErrorScale(i);
+            if (kind == PassKind.Lob) _strike.LobPass(Ball, target, Strike.LobCone(a, Assist) * es, Strike.LobDistErr(a, Assist) * es, _ballRng);
+            else _strike.GroundPass(Ball, target, (kind == PassKind.Through ? Strike.ThroughCone(a, Assist) : Strike.GroundCone(a, Assist)) * es, _ballRng);
             AfterStrike(i);
             PassReceiver = r; PassTarget = target; PassTick = Tick;
             Events.Publish(new PassAttempted(Tick, i, r, target));
@@ -378,12 +393,28 @@ namespace Hadaf.Sim.Match
             if (c >= 0 && r >= 0 && ControllerOf(r) < 0 && !IsKeeper(r)) { _controlled[c] = r; _lastSwitchTick[c] = Tick; }   // control follows the pass
         }
 
+        public const float ExactAimDeg = 4f;               // stick within this of a teammate: that teammate receives
+
         /// Assisted receiver choice: a teammate inside 60° of the stick, 4–50 m away, scored by angle, a preferred
         /// distance of about 18 m, forward progress for through balls, and opponents near the passing lane.
         public int ChooseReceiver(int i, Vec3 dir, bool through)
         {
             ref var p = ref Players[i];
             int sgn = AttackSign(p.Side);
+            // Exact aim (M3): a teammate within ExactAimDeg of the stick, 4–50 m away, is the receiver (nearest in angle).
+            {
+                int exact = -1; float bestCos = (float)Math.Cos(ExactAimDeg * 0.0174532925f);
+                for (int j = 0; j < 22; j++)
+                {
+                    if (j == i || Players[j].Side != p.Side || _sentOff[j]) continue;
+                    Vec3 d = (Players[j].Pos - p.Pos).Flat;
+                    float dist = d.Length;
+                    if (dist < 4f || dist > 50f) continue;
+                    float cos = (d.X * dir.X + d.Z * dir.Z) / dist;
+                    if (cos > bestCos) { bestCos = cos; exact = j; }
+                }
+                if (exact >= 0) return exact;
+            }
             int best = -1; float bestScore = float.MaxValue;
             for (int j = 0; j < 22; j++)
             {
@@ -449,6 +480,44 @@ namespace Hadaf.Sim.Match
                 if (!contested && (Ball.Pos.Flat - gk.Pos.Flat).Length <= 1.0f && Ball.Pos.Y < 2.4f && Ball.Vel.Length < 25f) { Catch(k); return true; }
             }
             return false;
+        }
+
+        // ---- Blocks (M3): a ball a player cannot control that hits the body is deflected ----
+
+        public const float BodyRadius = 0.35f, BodyHeight = 1.9f, BlockRestitution = 0.3f, BlockKeep = 0.6f;
+
+        /// A ball moving toward a player's body (within BodyRadius of its axis, below BodyHeight) that the player could
+        /// not control (too fast or too high for a touch) is deflected off the body. Keepers in their area use Keepers().
+        void Blocks()
+        {
+            if (RestartPending) return;
+            Vec3 b = Ball.Pos;
+            if (b.Y > BodyHeight) return;
+            for (int j = 0; j < 22; j++)
+            {
+                if (_sentOff[j] || (LastTouchPlayer == j && Tick - _lastTouchTick[j] < 15) || Tick - _lastKickTick[j] < 15) continue;
+                if (IsKeeper(j) && InOwnPenaltyArea(Players[j].Pos, Players[j].Side)) continue;
+                Vec3 n = (b - Players[j].Pos).Flat;
+                float d = n.Length;
+                if (d > BodyRadius) continue;
+                Vec3 vh = Ball.Vel.Flat;
+                n = d > 1e-4f ? n * (1f / d) : (vh.Length > 1e-4f ? vh.Normalized * -1f : new Vec3(1f, 0f, 0f));
+                float vn = vh.X * n.X + vh.Z * n.Z;
+                if (vn >= 0f) continue;                                          // moving away from the body
+                bool controllable = b.Y <= BallControl.ControlHeight && (Ball.Vel - Players[j].Vel).Flat.Length <= BallControl.TrapMax(Attr(j));
+                if (controllable) continue;                                      // the possession code handles it
+                if (OnTouch(j, TouchKind.Deflection)) return;
+                Vec3 rebound = (vh - n * ((1f + BlockRestitution) * vn)) * BlockKeep;
+                float side = _ballRng.Range(-0.15f, 0.15f) * rebound.Length;
+                rebound += new Vec3(-rebound.Z, 0f, rebound.X).Normalized * side;
+                Ball.Vel = new Vec3(rebound.X, Ball.Vel.Y * 0.5f, rebound.Z);
+                Ball.Spin = Vec3.Zero;
+                LastTouchPlayer = j; _lastTouchDeliberate = false; _lastTouchTick[j] = Tick;
+                PassReceiver = -1;
+                SetPossessor(-1);
+                Events.Publish(new BallTouched(Tick, j, BodyPart.Other, Ball.Pos, Ball.Vel));
+                return;
+            }
         }
 
         void Catch(int k)
@@ -601,15 +670,22 @@ namespace Hadaf.Sim.Match
             Events.Publish(new PossessionChanged(Tick, id, prev));
         }
 
+        public const float ControlledMargin = 0.5f;        // m beyond the dribble lead within which the ball is still under control
+
         /// Possession, dribble touches, first touches and loose-ball contests (BallControl; GDD §6).
         void Possession()
         {
             if (Possessor >= 0 && (Ball.Pos.Flat - Players[Possessor].Pos.Flat).Length > BallControl.LoseDistance) SetPossessor(-1);
+            // M3: a ball within its possessor's normal lead (+0.5 m) is under control, not loose: opponents win it only
+            // with a tackle. A heavy touch beyond that can be intercepted (GDD §6, Possession).
+            bool controlled = Possessor >= 0 && (Ball.Pos.Flat - Players[Possessor].Pos.Flat).Length
+                              <= BallControl.Lead(Players[Possessor].Vel.Length, Attr(Possessor)) + ControlledMargin;
             int best = -1; float bestScore = float.MaxValue;
             for (int i = 0; i < 22; i++)
             {
                 if (Tick - _lastTouchTick[i] < BallControl.MinTouchInterval || Tick - _lastKickTick[i] < KickCooldownTicks) continue;
                 if (Stunned(i) || _sentOff[i]) continue;
+                if (controlled && Players[i].Side != Players[Possessor].Side) continue;
                 if (RestartPending && Players[i].Side != LastRestart.Team) continue;
                 if (!BallControl.InReach(Players[i].Pos, Ball)) continue;
                 float rel = (Ball.Vel - Players[i].Vel).Flat.Length;
@@ -769,7 +845,7 @@ namespace Hadaf.Sim.Match
             h.Add(AutoSwitch ? 1 : 0); h.Add(AiEnabled ? 1 : 0); h.Add((int)Assist);
             h.Add(_rng.State); h.Add(_aiRng.State); h.Add(_ballRng.State);
             HashLaws(ref h);
-            _ai.Hash(ref h);
+            Brain.Hash(ref h);
             Ball.Hash(ref h);
             for (int i = 0; i < Players.Length; i++) { h.Add(Players[i].Pos); h.Add(Players[i].Vel); h.Add(Players[i].Heading); h.Add(Players[i].Target); }
             return h.Value;

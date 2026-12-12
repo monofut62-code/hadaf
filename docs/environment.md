@@ -51,6 +51,11 @@ All values below come from commands run on this PC on 2026-12-09 (PowerShell `Ge
 - **Blender MCP bridge** (inspection, running `bpy` code in a running Blender). Export scripts in `tools/blender/` remain the source of truth.
 - **Built-in browser** and **computer use** (desktop control) in the Claude app. CapCut can only be driven through desktop control.
 - Roblox Studio bridge: present, unrelated to this project.
+- **MCP for Unity** (CoplayDev/unity-mcp, MIT, free, no account; installed 2026-12-12 at the user's request).
+  - Unity side: package `com.coplaydev.unity-mcp`, pinned to `v10.3.0` in `game/Packages/manifest.json` (git URL from the project's GitHub). Resolved and compiled cleanly in Unity 6000.6.12f1 (batch import, exit 0).
+  - Server: `uvx mcpforunityserver` (Python via uv), started from the editor window *Window → MCP for Unity*; HTTP at `http://localhost:8080/mcp`. No telemetry by default (project wiki).
+  - Claude Code: registered as `UnityMCP` (HTTP, local scope, stored in the user's `~/.claude.json`, not in the repository). It connects only while the Unity editor is open with the server started; its tools appear in a new Claude Code session.
+  - Mostly editor code. A small runtime assembly (8 helper files: screenshots, compatibility shims, serialization converters, no networking) is included in player builds. The game code does not reference it, and tests and CI do not depend on it. Remove it from builds before release (tracked in the backlog).
 
 ## 3. Network
 

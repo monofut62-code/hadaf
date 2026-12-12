@@ -17,7 +17,7 @@ namespace Hadaf.Sim.Match
     /// - Restarts: the nearest player of the awarded team goes to the ball and plays it; opponents keep 9.15 m.
     /// - Goalkeeper: stands on the ball–goal line at a depth that grows with the ball's distance; holds a caught
     ///   ball for HoldSeconds, then distributes; claims loose balls in its area.
-    public sealed class PlaceholderAI
+    public sealed class PlaceholderAI : IMatchBrain
     {
         public const float ShootRange = 24f;               // m from the goal
         public const float PressureRadius = 3.5f;
@@ -29,6 +29,8 @@ namespace Hadaf.Sim.Match
         readonly int[] _atSpotSince = new int[22];
         readonly Vec3[] _lastMove = new Vec3[22];
         readonly bool[] _lastSprint = new bool[22];
+
+        public float ErrorScale(TeamSide side) => 1f;
 
         public void Hash(ref StateHasher h)
         {

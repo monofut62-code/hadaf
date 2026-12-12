@@ -34,12 +34,12 @@ namespace Hadaf.Sim.Tests
             Assert.AreEqual(Dribbler, sim.Possessor, "setup: dribbler in possession");
         }
 
-        /// A standing tackle from directly behind the dribbler (a reckless foul).
+        /// A standing tackle at speed from directly behind the dribbler (a reckless foul).
         static void TackleFromBehind(MatchSimulation sim)
         {
             var d = sim.Players[Dribbler];
             var f = MatchSimulation.Dir(d.Heading);
-            sim.Players[Tackler].Pos = d.Pos - f * 0.7f; sim.Players[Tackler].Heading = d.Heading; sim.Players[Tackler].Vel = Vec3.Zero;
+            sim.Players[Tackler].Pos = d.Pos - f * 0.7f; sim.Players[Tackler].Heading = d.Heading; sim.Players[Tackler].Vel = f * 9f;   // at speed: still over RecklessSpeed when the challenge lands
             sim.SetControl(0, Tackler);
             sim.Step(new InputFrame { Commands = new[] { PlayerCommand.FromStick(0, f.X * 0.5f, f.Z * 0.5f, ActionButtons.Tackle), PlayerCommand.FromStick(1, 0f, 0f) } });
         }
@@ -54,8 +54,11 @@ namespace Hadaf.Sim.Tests
             sim.Players[Dribbler].Pos = new Vec3(0f, 0f, 0f); sim.Players[Dribbler].Heading = 0f;
             sim.Players[Tackler].Pos = new Vec3(-1f, 0f, 0f);                 // behind
             sim.Players[Tackler].Vel = new Vec3(4f, 0f, 0f);
-            Assert.AreEqual(FoulSeverity.Reckless, sim.Severity(Tackler, Dribbler, false, false), "standing, from behind");
-            Assert.AreEqual(FoulSeverity.Reckless, sim.Severity(Tackler, Dribbler, true, false), "sliding from behind");
+            Assert.AreEqual(FoulSeverity.Careless, sim.Severity(Tackler, Dribbler, false, false), "standing, from behind, slow");
+            Assert.AreEqual(FoulSeverity.Careless, sim.Severity(Tackler, Dribbler, true, false), "sliding from behind, slow");
+            sim.Players[Tackler].Vel = new Vec3(MatchSimulation.RecklessSpeed + 0.1f, 0f, 0f);
+            Assert.AreEqual(FoulSeverity.Reckless, sim.Severity(Tackler, Dribbler, false, false), "standing, from behind, at speed");
+            Assert.AreEqual(FoulSeverity.Reckless, sim.Severity(Tackler, Dribbler, true, false), "sliding from behind, at speed");
             sim.Players[Tackler].Vel = new Vec3(8f, 0f, 0f);
             Assert.AreEqual(FoulSeverity.Excessive, sim.Severity(Tackler, Dribbler, true, false), "sliding from behind at speed");
             sim.Players[Tackler].Pos = new Vec3(1f, 0f, 0f);                  // from the front
@@ -95,7 +98,7 @@ namespace Hadaf.Sim.Tests
             int lenient = Yellows(0f), strict = Yellows(1f);
             TestContext.WriteLine($"cautions out of 40: strictness 0 -> {lenient}, strictness 1 -> {strict}");
             Assert.AreEqual(40, strict);
-            Assert.That(lenient, Is.InRange(10, 30), "about half at strictness 0");
+            Assert.That(lenient, Is.InRange(2, 16), "about a fifth at strictness 0 (MatchSimulation.CautionBase)");
         }
 
         [Test] public void SecondCautionIsASendingOff()
@@ -150,7 +153,7 @@ namespace Hadaf.Sim.Tests
             for (int n = 0; n < 2; n++)
             {
                 if (n == 1) { for (int t = 0; t < 40; t++) sim.Step(new InputFrame()); Dribbling(sim, new Vec3(10f, 0f, -10f)); d = sim.Players[Dribbler]; }
-                sim.Players[keeper].Pos = d.Pos - new Vec3(0.7f, 0f, 0f); sim.Players[keeper].Heading = 0f; sim.Players[keeper].Vel = Vec3.Zero;
+                sim.Players[keeper].Pos = d.Pos - new Vec3(0.7f, 0f, 0f); sim.Players[keeper].Heading = 0f; sim.Players[keeper].Vel = new Vec3(9f, 0f, 0f);   // reckless speed
                 sim.SetControl(0, keeper);
                 sim.Step(new InputFrame { Commands = new[] { PlayerCommand.FromStick(0, 0.5f, 0f, ActionButtons.Tackle), PlayerCommand.FromStick(1, 0f, 0f) } });
             }
@@ -249,7 +252,10 @@ namespace Hadaf.Sim.Tests
             var spot = LastFoul(sim).Position;
             sim.Players[AwayMate].Pos = new Vec3(40f, 0f, -30f);
             const int thief = 6;
-            sim.Players[thief].Pos = sim.Ball.Pos.Flat - new Vec3(0.3f, 0f, 0f);
+            // A heavy touch: the ball runs out of the dribbler's control and an opponent picks it up (a controlled
+            // ball can only be won with a tackle).
+            sim.Ball.Place(sim.Ball.Pos + new Vec3(3f, 0f, 0f));
+            sim.Players[thief].Pos = sim.Ball.Pos.Flat + new Vec3(0.3f, 0f, 0f);
             for (int t = 0; t < 10 && !sim.RestartPending; t++) sim.Step(new InputFrame());
             var end = sim.Events.Journal.OfType<AdvantageEnded>().Single();
             Assert.IsFalse(end.Upheld);

@@ -200,6 +200,10 @@ namespace Hadaf.Sim.Match
                 if (_controlled[c] == i) { _controlled[c] = -1; Switch(c, NearestToBall(side, -1)); }
         }
 
+        public const float RecklessSpeed = 6.5f;           // m/s: a challenge from behind at this speed or more is reckless
+        public const float ExcessiveSlideSpeed = 8f;       // m/s: a slide from behind at this speed endangers the opponent
+        public const float CautionBase = 0.2f;             // caution chance for a reckless foul at strictness 0 (rising to always at strictness 1, as Law 12 requires)
+
         /// Law 12: the severity of a challenge from how it was made.
         public FoulSeverity Severity(int offender, int victim, bool sliding, bool playedBall)
         {
@@ -207,10 +211,10 @@ namespace Hadaf.Sim.Match
             float speed = Players[offender].Vel.Length;
             if (sliding)
             {
-                if (behind) return speed >= 7.5f ? FoulSeverity.Excessive : FoulSeverity.Reckless;
+                if (behind) return speed >= ExcessiveSlideSpeed ? FoulSeverity.Excessive : speed >= RecklessSpeed ? FoulSeverity.Reckless : FoulSeverity.Careless;
                 return !playedBall && speed >= 6f ? FoulSeverity.Reckless : FoulSeverity.Careless;
             }
-            return behind ? FoulSeverity.Reckless : FoulSeverity.Careless;
+            return behind && speed >= RecklessSpeed ? FoulSeverity.Reckless : FoulSeverity.Careless;
         }
 
         /// Law 12.3 denying an obvious goal-scoring opportunity: close to goal, heading for it, in control,
@@ -253,7 +257,7 @@ namespace Hadaf.Sim.Match
         {
             var c = CardColour.None;
             if (sev == FoulSeverity.Excessive) c = CardColour.Red;
-            else if (sev == FoulSeverity.Reckless && _refRng.NextFloat() < 0.5f + 0.5f * RefereeStrictness) c = CardColour.Yellow;
+            else if (sev == FoulSeverity.Reckless && _refRng.NextFloat() < CautionBase + (1f - CautionBase) * RefereeStrictness) c = CardColour.Yellow;
             // A tackle is an attempt to play the ball: in the penalty area DOGSO is a caution and SPA no card (Law 12.3).
             if (DeniesGoalChance(offender, victim)) { var d = inArea ? CardColour.Yellow : CardColour.Red; if (d > c) c = d; }
             else if (!inArea && StopsPromisingAttack(offender, victim) && c == CardColour.None) c = CardColour.Yellow;
