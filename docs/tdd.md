@@ -86,8 +86,9 @@ Quantising at the boundary makes the stream exact. A replay is the match setup p
 | `ShotTaken` | shooter, origin, velocity, spin | Match |
 | `TackleAttempted` | tackler, target, sliding, won ball | Match (tackles, M2 P5) |
 | `FoulCommitted` | offender, victim, position, card | Match (tackle fouls, M2 P5); referee and cards in M3 |
-| `AdvantagePlayed` | foul tick, beneficiary | Referee (M3) |
-| `OffsideCalled` | offender, pass tick, position | Referee (M3) |
+| `AdvantagePlayed` | foul tick, beneficiary | Referee (Law 5.3, M3 P2) |
+| `AdvantageEnded` | foul tick, beneficiary, upheld or called back | Referee (Law 5.3, M3 P2) |
+| `OffsideCalled` | offender, tick of the teammate's touch, position | Referee (Law 11, M3 P1) |
 | `BallOutOfPlay` | restart, awarded to, position | Match rules |
 | `GoalScored` | side, scorer, own goal | Match rules (Law 10) |
 | `SubstitutionMade` | off, on, side | Modes (M5) |

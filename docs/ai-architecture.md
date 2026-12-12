@@ -81,14 +81,21 @@ These are starting values (estimates), tuned in M3 against §6. Adaptive difficu
 
 | Statistic (per match, both teams) | Median must fall in | Basis |
 |---|---|---|
-| Goals | 2.0–3.4 | Typical top-league averages (about 2.5–3.0); *provisional*: cite a dataset in M3 |
-| Shots | 18–30 | Same; *provisional* |
-| Possession split (stronger side) | 50–65% | *provisional* |
-| Pass completion | 75–88% | *provisional* |
-| Fouls | 16–30 | *provisional* |
+| Goals | 2.0–3.4 | Premier League 2023/24 record of 3.28 per match, previous record 2.85 [1]; usual top-league seasons about 2.5–3.0 |
+| Shots | 18–30 | Premier League 2023/24 about 27.6–28.7 per match [1][2]; LaLiga about 24 per game [3] |
+| Possession split (stronger side) | 50–65% | Not sourced to a dataset: AI teams of equal strength should sit near 50%, and a clearly stronger side rarely averages over 65% |
+| Pass completion | 75–88% | Premier League 2023/24 league pass accuracy 82.87% [1] |
+| Fouls | 16–30 | Top-five leagues 2022/23: about 25.9 per game, the lowest since 2005/06 [4]; the Premier League has the fewest of the five [5] |
 | Player idle > 3 s in open play | 0 occurrences | Master Prompt §7E |
 
-Sourcing these ranges from a public dataset is backlog task B-005, due at M3 start.
+Sources (B-005, closed 2026-12-12):
+1. Premier League, season review "The numbers that show this has been a season like no other" (2023/24): https://www.premierleague.com/news/4031506
+2. Premier League, mid-season statistics (2023/24, first 39 matches): https://premierleague.com/news/3674323
+3. The Analyst, "Playing styles of the top five European leagues": https://theanalyst.com/articles/playing-styles-top-five-european-leagues-stats
+4. The Analyst, "Top five league stats: goals, cards, time wasting" (2022/23): https://theanalyst.com/articles/top-five-league-stats-goals-cards-time-wasting
+5. Italian Journal of Applied Statistics, comparison of the top five leagues: https://oajournals.fupress.net/index.php/ijas/article/download/15890/14433
+
+These are 90-minute figures. The AI-vs-AI harness therefore runs 90-minute matches, not the 2 × 5-minute graybox length.
 
 ## 7. Debug overlays (from day one)
 

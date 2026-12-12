@@ -53,6 +53,14 @@ namespace Hadaf.Sim.Events
         public AdvantagePlayed(int tick, int foulTick, TeamSide side) { Tick = tick; FoulTick = foulTick; Beneficiary = side; }
     }
 
+    /// End of an advantage (Law 5.3): upheld (play went on) or called back (the original foul is penalised).
+    public readonly struct AdvantageEnded : IMatchEvent
+    {
+        public int Tick { get; }
+        public readonly int FoulTick; public readonly TeamSide Beneficiary; public readonly bool Upheld;
+        public AdvantageEnded(int tick, int foulTick, TeamSide side, bool upheld) { Tick = tick; FoulTick = foulTick; Beneficiary = side; Upheld = upheld; }
+    }
+
     public readonly struct OffsideCalled : IMatchEvent
     {
         public int Tick { get; }

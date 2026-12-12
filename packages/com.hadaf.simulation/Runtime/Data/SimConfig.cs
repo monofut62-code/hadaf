@@ -15,6 +15,7 @@ namespace Hadaf.Sim.Data
         public float RestartDistance = 9.15f;                                    // Laws 8, 13, 16, 17: opponents at least 9.15 m away
         public float BallCircumference = 0.69f, BallMass = 0.43f;               // Law 2: 68–70 cm, 410–450 g
         public int HalfMinutes = 45;
+        public float AdvantageSeconds = 2.5f;                                   // Law 5.3: "within a few seconds" (project value, GDD §6)
 
         public float BallRadius => BallCircumference / (2f * 3.14159265f);
         public float PostRadius => PostWidth * 0.5f;
@@ -67,7 +68,7 @@ namespace Hadaf.Sim.Data
             c.Rules.GoalAreaDepth = JsonRead.F(JsonRead.Obj(r, "goalArea"), "depth");
             var pa = JsonRead.Obj(r, "penaltyArea");
             c.Rules.PenaltyAreaDepth = JsonRead.F(pa, "depth"); c.Rules.PenaltyAreaWidth = JsonRead.F(pa, "width");
-            c.Rules.PenaltyMarkDistance = JsonRead.F(r, "penaltyMark"); c.Rules.RestartDistance = JsonRead.F(r, "restartDistance");
+            c.Rules.PenaltyMarkDistance = JsonRead.F(r, "penaltyMark"); c.Rules.AdvantageSeconds = JsonRead.F(r, "advantageSeconds"); c.Rules.RestartDistance = JsonRead.F(r, "restartDistance");
             c.Rules.HalfMinutes = JsonRead.I(r, "halfMinutes");
 
             var b = MiniJson.Parse(ball);

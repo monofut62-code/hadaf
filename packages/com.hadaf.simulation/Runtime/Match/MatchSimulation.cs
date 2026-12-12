@@ -27,7 +27,7 @@ namespace Hadaf.Sim.Match
     /// tackling and fouls, restarts, clock and halves, placeholder team behaviour). Owns all mutable match state.
     /// Contract: Step(frame) is the only way state changes in play. Same config + seed + input stream
     /// => identical state hash on every tick, with or without anyone listening to events.
-    public sealed class MatchSimulation
+    public sealed partial class MatchSimulation
     {
         public readonly SimConfig Config;
         public readonly EventBus Events = new EventBus();
@@ -96,7 +96,7 @@ namespace Hadaf.Sim.Match
         readonly PlayerCommand[] _cmd = new PlayerCommand[22];
         readonly bool[] _human = new bool[22];
 
-        readonly DetRng _rng, _aiRng, _ballRng;
+        readonly DetRng _rng, _aiRng, _ballRng, _refRng;
         readonly Strike _strike;
         readonly PlaceholderAI _ai;
         internal DetRng AiRng => _aiRng;
@@ -108,6 +108,7 @@ namespace Hadaf.Sim.Match
             _rng = new DetRng(seed);
             _aiRng = _rng.Fork(1);
             _ballRng = _rng.Fork(2);
+            _refRng = _rng.Fork(3);
             Ball = new BallModel(config, surface);
             _strike = new Strike(config, surface);
             _ai = new PlaceholderAI();
@@ -131,7 +132,7 @@ namespace Hadaf.Sim.Match
         public ref readonly PlayerAttributes Attr(int i) => ref Teams.Players[i].Attr;
         public static Vec3 Dir(float heading) => new Vec3((float)Math.Cos(heading), 0f, (float)Math.Sin(heading));
         static TeamSide Other(TeamSide s) => s == TeamSide.Home ? TeamSide.Away : TeamSide.Home;
-        public int Keeper(TeamSide side) => side == TeamSide.Home ? 0 : 11;
+        public int Keeper(TeamSide side) => _keeper[(int)side];
         public bool IsHuman(int i) => _human[i];
 
         /// Law 1: inside the penalty area that <paramref name="side"/> defends.
@@ -170,7 +171,7 @@ namespace Hadaf.Sim.Match
             int best = -1; float bd = float.MaxValue;
             for (int i = 0; i < 22; i++)
             {
-                if (Players[i].Side != side || i == except || Teams.Players[i].Role == Role.GK) continue;
+                if (Players[i].Side != side || i == except || IsKeeper(i) || _sentOff[i]) continue;
                 float d = (Ball.Pos.Flat - Players[i].Pos.Flat).Length;
                 if (d < bd) { bd = d; best = i; }
             }
@@ -193,7 +194,7 @@ namespace Hadaf.Sim.Match
                 int best = -1; float bd = float.MaxValue;
                 for (int i = 0; i < 22; i++)
                 {
-                    if (Players[i].Side != side || i == cur || Teams.Players[i].Role == Role.GK || ControllerOf(i) >= 0) continue;
+                    if (Players[i].Side != side || i == cur || IsKeeper(i) || _sentOff[i] || ControllerOf(i) >= 0) continue;
                     Vec3 d = (Players[i].Pos - Players[cur].Pos).Flat;
                     float len = d.Length;
                     if (len < 1e-3f || (d.X * stick.X + d.Z * stick.Z) / (len * stick.Length) < cosCone) continue;
@@ -243,6 +244,7 @@ namespace Hadaf.Sim.Match
             for (int i = 0; i < Players.Length; i++)
             {
                 ref var p = ref Players[i];
+                if (_sentOff[i]) continue;
                 if (Tick < _slideUntil[i]) { SlideStep(i, dt); continue; }
                 bool active = _human[i] || AiEnabled;
                 var cmd = _cmd[i];
@@ -269,6 +271,8 @@ namespace Hadaf.Sim.Match
                     if (awarded = Rules()) break;
                 }
             if (KeeperHolding < 0 && !awarded) Possession();
+            UpdateAdvantage();
+            MoveReferee(dt);
             Clock();
         }
 
@@ -308,6 +312,8 @@ namespace Hadaf.Sim.Match
 
         void AfterStrike(int i)
         {
+            NoteRestartKick(i);
+            OnTouch(i, TouchKind.Play);
             LastTouchPlayer = i; _lastTouchDeliberate = true;
             _lastKickTick[i] = Tick; _lastTouchTick[i] = Tick;
             SetPossessor(-1);
@@ -369,7 +375,7 @@ namespace Hadaf.Sim.Match
             Events.Publish(new PassAttempted(Tick, i, r, target));
             Events.Publish(new BallTouched(Tick, i, BodyPart.RightFoot, Ball.Pos, Ball.Vel));
             int c = ControllerOf(i);
-            if (c >= 0 && r >= 0 && ControllerOf(r) < 0 && Teams.Players[r].Role != Role.GK) { _controlled[c] = r; _lastSwitchTick[c] = Tick; }   // control follows the pass
+            if (c >= 0 && r >= 0 && ControllerOf(r) < 0 && !IsKeeper(r)) { _controlled[c] = r; _lastSwitchTick[c] = Tick; }   // control follows the pass
         }
 
         /// Assisted receiver choice: a teammate inside 60° of the stick, 4–50 m away, scored by angle, a preferred
@@ -381,7 +387,7 @@ namespace Hadaf.Sim.Match
             int best = -1; float bestScore = float.MaxValue;
             for (int j = 0; j < 22; j++)
             {
-                if (j == i || Players[j].Side != p.Side) continue;
+                if (j == i || Players[j].Side != p.Side || _sentOff[j]) continue;
                 Vec3 d = (Players[j].Pos - p.Pos).Flat;
                 float dist = d.Length;
                 if (dist < 4f || dist > 50f) continue;
@@ -390,10 +396,10 @@ namespace Hadaf.Sim.Match
                 float ang = (float)Math.Acos(Math.Min(1f, cos)) * 57.29578f;
                 float score = ang * 0.6f + Math.Abs(dist - 18f) * 0.25f;
                 if (through) score -= d.X * sgn * 0.15f;
-                if (Teams.Players[j].Role == Role.GK) score += 15f;
+                if (IsKeeper(j)) score += 15f;
                 for (int k = 0; k < 22; k++)
                 {
-                    if (Players[k].Side == p.Side) continue;
+                    if (Players[k].Side == p.Side || _sentOff[k]) continue;
                     Vec3 o = (Players[k].Pos - p.Pos).Flat;
                     float t = (o.X * d.X + o.Z * d.Z) / (dist * dist);
                     if (t <= 0f || t >= 1f) continue;
@@ -419,7 +425,7 @@ namespace Hadaf.Sim.Match
             {
                 var s = (TeamSide)side;
                 int k = Keeper(s);
-                if (Teams.Players[k].Role != Role.GK || Tick < _stunUntil[k] || Tick < _slideUntil[k]) continue;
+                if (_sentOff[k] || Tick < _stunUntil[k] || Tick < _slideUntil[k]) continue;
                 ref var gk = ref Players[k];
                 if (!InOwnPenaltyArea(gk.Pos, s) || !InOwnPenaltyArea(Ball.Pos, s)) continue;
                 bool backPass = LastTouchPlayer >= 0 && LastTouchPlayer != k && Players[LastTouchPlayer].Side == s && _lastTouchDeliberate;   // Law 12
@@ -447,6 +453,7 @@ namespace Hadaf.Sim.Match
 
         void Catch(int k)
         {
+            if (OnTouch(k, TouchKind.Deflection)) return;
             KeeperHolding = k; _holdTick = Tick;
             LastTouchPlayer = k; _lastTouchDeliberate = false; _lastTouchTick[k] = Tick;
             SetPossessor(k);
@@ -458,6 +465,7 @@ namespace Hadaf.Sim.Match
 
         void Parry(int k, Vec3 hit)
         {
+            if (OnTouch(k, TouchKind.Deflection)) return;
             float away = -Math.Sign(Ball.Vel.X);
             Ball.Pos = new Vec3(hit.X + away * 0.15f, Math.Max(hit.Y, Ball.Radius), hit.Z);
             float side = hit.Z >= Players[k].Pos.Z ? 1f : -1f;
@@ -500,7 +508,7 @@ namespace Hadaf.Sim.Match
             int best = -1; float bd = within;
             for (int j = 0; j < 22; j++)
             {
-                if (Players[j].Side == Players[i].Side) continue;
+                if (Players[j].Side == Players[i].Side || _sentOff[j]) continue;
                 float d = (Players[j].Pos - Players[i].Pos).Flat.Length;
                 if (d <= bd) { bd = d; best = j; }
             }
@@ -522,6 +530,10 @@ namespace Hadaf.Sim.Match
             if (fromBehind && body <= BodyContact) { Foul(i, target, false); return; }
             if (!fromBehind && ballDist <= StandingReach(Attr(i)) && Ball.Pos.Y < 0.8f)
             {
+                // A side-on challenge with body contact may be judged careless (strictness setting, Law 12.1).
+                float ang = ApproachAngle(i, target);
+                if (ang >= SideOnDeg && body <= 0.7f && _refRng.NextFloat() < CarelessSideOnChance * RefereeStrictness) { Foul(i, target, false, true); return; }
+                if (OnTouch(i, TouchKind.Play)) return;
                 Vec3 to = (Players[i].Pos - Ball.Pos).Flat;
                 Ball.Vel = (to.Length > 1e-3f ? to.Normalized : Dir(Players[i].Heading)) * 1.5f;
                 Ball.Spin = Vec3.Cross(Vec3.Up, Ball.Vel) * (1f / Ball.Radius);
@@ -557,6 +569,7 @@ namespace Hadaf.Sim.Match
             if (!_slideTouched[i] && Ball.Pos.Y < 0.5f && KeeperHolding < 0 && !RestartPending && (Ball.Pos.Flat - foot).Length <= SlideReach(Attr(i)))
             {
                 int victim = Possessor >= 0 && Players[Possessor].Side != p.Side ? Possessor : -1;
+                if (OnTouch(i, TouchKind.Play)) { _slideUntil[i] = Tick; return; }
                 float h = p.Heading + _ballRng.Range(-10f, 10f) * 0.0174532925f;
                 Ball.Vel = Dir(h) * (p.Vel.Length * 0.9f + 1f);
                 Ball.Spin = Vec3.Cross(Vec3.Up, Ball.Vel) * (1f / Ball.Radius);
@@ -569,32 +582,15 @@ namespace Hadaf.Sim.Match
             }
             for (int j = 0; j < 22; j++)
             {
-                if (Players[j].Side == p.Side || Tick < _stunUntil[j]) continue;
+                if (Players[j].Side == p.Side || Tick < _stunUntil[j] || _sentOff[j]) continue;
                 if ((Players[j].Pos.Flat - foot).Length > 0.7f) continue;
-                if (!_slideTouched[i] || ApproachAngle(i, j) > FromBehindDeg) { _slideUntil[i] = Tick; Foul(i, j, true); return; }
+                if (!_slideTouched[i] || ApproachAngle(i, j) > FromBehindDeg) { _slideUntil[i] = Tick; Foul(i, j, true, _slideTouched[i]); return; }
                 _stunUntil[j] = Tick + TackledStunTicks;       // fair challenge: the opponent goes down after the ball is won
             }
         }
 
-        void Foul(int offender, int victim, bool sliding)
-        {
-            var spot = Players[victim].Pos.Flat;
-            Events.Publish(new TackleAttempted(Tick, offender, victim, sliding, false));
-            Events.Publish(new FoulCommitted(Tick, offender, victim, spot, CardColour.None));
-            var team = Players[victim].Side;
-            if (InOwnPenaltyArea(spot, Players[offender].Side))
-            {
-                // Law 14: a direct free kick offence in the offender's own penalty area is a penalty kick.
-                float goalX = -AttackSign(Players[offender].Side) * HalfLength;
-                Award(Restart.Penalty, team, new Vec3(goalX - Math.Sign(goalX) * Config.Rules.PenaltyMarkDistance, Ball.Radius, 0f));
-            }
-            else
-            {
-                spot = new Vec3(Math.Max(-HalfLength, Math.Min(HalfLength, spot.X)), Ball.Radius, Math.Max(-HalfWidth, Math.Min(HalfWidth, spot.Z)));
-                Award(Restart.FreeKickDirect, team, spot);   // Law 13
-            }
-            _stunUntil[victim] = Tick + TackledStunTicks;
-        }
+        public const float SideOnDeg = 70f;                // approach angle from which a won tackle with body contact may be careless
+        public const float CarelessSideOnChance = 0.4f;    // × strictness
 
         // ---- Possession ----
 
@@ -613,7 +609,7 @@ namespace Hadaf.Sim.Match
             for (int i = 0; i < 22; i++)
             {
                 if (Tick - _lastTouchTick[i] < BallControl.MinTouchInterval || Tick - _lastKickTick[i] < KickCooldownTicks) continue;
-                if (Stunned(i)) continue;
+                if (Stunned(i) || _sentOff[i]) continue;
                 if (RestartPending && Players[i].Side != LastRestart.Team) continue;
                 if (!BallControl.InReach(Players[i].Pos, Ball)) continue;
                 float rel = (Ball.Vel - Players[i].Vel).Flat.Length;
@@ -629,6 +625,8 @@ namespace Hadaf.Sim.Match
             if (best == Possessor && (Ball.Vel - p.Vel).X * toBall.X + (Ball.Vel - p.Vel).Z * toBall.Z > 0f) return;
             // A restart is taken with a strike, or by a human dribbling off the spot (a kick that clearly moves the ball).
             if (RestartPending && !(_human[best] && _cmd[best].Move.Length > 0.1f)) return;
+            NoteRestartKick(best);
+            if (OnTouch(best, TouchKind.Play)) return;                       // offside: involvement by playing the ball (every touch counts, Law 11)
             float incoming = best == Possessor ? 0f : (Ball.Vel - p.Vel).Flat.Length;
             Vec3 u = BallControl.Touch(Ball, p.Pos, p.Vel, p.Heading, Attr(best), incoming, _ballRng);
             _lastTouchTick[best] = Tick;
@@ -646,6 +644,7 @@ namespace Hadaf.Sim.Match
             for (int i = 0; i < 22; i++)
             {
                 ref var p = ref Players[i];
+                if (_sentOff[i]) continue;
                 var slot = Teams.KickOffSlot(i % 11);
                 int sgn = AttackSign(p.Side);
                 p.Pos = new Vec3(slot.X * HalfLength * sgn, 0f, slot.Z * HalfWidth);
@@ -658,6 +657,8 @@ namespace Hadaf.Sim.Match
 
         void Award(Restart type, TeamSide team, Vec3 spot)
         {
+            ClearSnapshot();
+            _ifkClean = false;
             LastRestart = new RestartInfo { Type = type, Team = team, Spot = spot };
             RestartPending = true;
             KeeperHolding = -1;
@@ -680,8 +681,9 @@ namespace Hadaf.Sim.Match
             Vec3 b = Ball.Pos;
             if (RestartPending) return false;
             // Law 10: whole ball over the goal line, between the posts and under the crossbar.
-            if (Math.Abs(b.X) > hl + br && Math.Abs(b.Z) < r.GoalWidth * 0.5f && b.Y < r.GoalHeight)
+            if (Math.Abs(b.X) > hl + br && Math.Abs(b.Z) < r.GoalWidth * 0.5f && b.Y < r.GoalHeight && !_ifkClean)
             {
+                ResolveAdvantageBeforeRestart(TeamSide.Home, goal: true);
                 int end = b.X > 0 ? 1 : -1;
                 var side = AttackSign(TeamSide.Home) == end ? TeamSide.Home : TeamSide.Away;   // the team attacking that goal
                 if (side == TeamSide.Home) HomeGoals++; else AwayGoals++;
@@ -724,6 +726,7 @@ namespace Hadaf.Sim.Match
                     spot = new Vec3(sx * (hl - r.GoalAreaDepth * 0.5f), br, 0f);
                 }
             }
+            if (ResolveAdvantageBeforeRestart(team)) return true;                // the earlier foul is penalised instead
             Events.Publish(new BallOutOfPlay(Tick, type, team, b));
             Award(type, team, spot);
             return true;
@@ -765,6 +768,7 @@ namespace Hadaf.Sim.Match
             for (int c = 0; c < MaxControllers; c++) { h.Add(_controlled[c]); h.Add(_controllerTeam[c]); h.Add(_lastSwitchTick[c]); h.Add((int)_prevHeld[c]); }
             h.Add(AutoSwitch ? 1 : 0); h.Add(AiEnabled ? 1 : 0); h.Add((int)Assist);
             h.Add(_rng.State); h.Add(_aiRng.State); h.Add(_ballRng.State);
+            HashLaws(ref h);
             _ai.Hash(ref h);
             Ball.Hash(ref h);
             for (int i = 0; i < Players.Length; i++) { h.Add(Players[i].Pos); h.Add(Players[i].Vel); h.Add(Players[i].Heading); h.Add(Players[i].Target); }

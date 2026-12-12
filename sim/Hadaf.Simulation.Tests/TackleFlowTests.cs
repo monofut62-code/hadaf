@@ -17,7 +17,7 @@ namespace Hadaf.Sim.Tests
 
         static MatchSimulation Pitch(SimConfig cfg = null)
         {
-            var sim = new MatchSimulation(cfg ?? TestUtil.LoadConfig(), 21) { AutoSwitch = false, AiEnabled = false };
+            var sim = new MatchSimulation(cfg ?? TestUtil.LoadConfig(), 21) { AutoSwitch = false, AiEnabled = false, RefereeSightOverride = 1f };
             for (int i = 0; i < 22; i++) { sim.Players[i].Pos = new Vec3(i < 11 ? -75f : 75f, 0f, 45f); sim.Players[i].Vel = Vec3.Zero; }
             sim.Ball.Place(new Vec3(0f, sim.Ball.Radius, 20f));
             sim.Step(new InputFrame());                                      // ball off the kick-off spot: in play

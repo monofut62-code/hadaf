@@ -7,5 +7,6 @@
   "penaltyArea": { "depth": 16.5, "width": 40.32 },
   "penaltyMark": 11.0,
   "restartDistance": 9.15,
-  "halfMinutes": 45
+  "halfMinutes": 45,
+  "advantageSeconds": 2.5
 }

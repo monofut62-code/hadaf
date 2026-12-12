@@ -63,7 +63,7 @@ namespace Hadaf.Sim.Match
             int best = -1; float bd = float.MaxValue;
             for (int i = 0; i < 22; i++)
             {
-                if (s.Players[i].Side != side || s.Teams.Players[i].Role == Role.GK) continue;
+                if (s.Players[i].Side != side || s.IsKeeper(i) || s.SentOff(i)) continue;
                 float d = (s.Players[i].Pos.Flat - b).Length;
                 if (d < bd) { bd = d; best = i; }
             }
@@ -92,7 +92,7 @@ namespace Hadaf.Sim.Match
             int sgn = s.AttackSign(side);
             var b = s.Teams.Formation[i % 11];
             float hl = s.HalfLength, hw = s.HalfWidth;
-            if (s.Teams.Players[i].Role == Role.GK) return new Vec3(-sgn * (hl - 1f), 0f, 0f);
+            if (s.IsKeeper(i)) return new Vec3(-sgn * (hl - 1f), 0f, 0f);
             float bx = s.Ball.Pos.X * sgn / hl;
             bool attacking = TeamInPossession(s) == side;
             float x = b.X * 0.75f + 0.35f * bx + (attacking ? 0.2f : 0f);
@@ -108,7 +108,7 @@ namespace Hadaf.Sim.Match
             var side = p.Side;
             int sgn = s.AttackSign(side);
             var rng = s.AiRng;
-            bool keeper = s.Teams.Players[i].Role == Role.GK;
+            bool keeper = s.IsKeeper(i);
 
             if (s.RestartPending) return Restart(s, i);
             _atSpotSince[i] = -1;
@@ -248,7 +248,7 @@ namespace Hadaf.Sim.Match
                     }
                 }
             }
-            if (s.Teams.Players[i].Role == Role.GK && r.Type != Events.Restart.GoalKick) return Keeper(s, i);
+            if (s.IsKeeper(i) && r.Type != Events.Restart.GoalKick) return Keeper(s, i);
             // Everybody else: formation slot; opponents of the restart keep the Law distance.
             Vec3 slot = Slot(s, i);
             if (p.Side != r.Team)
@@ -277,7 +277,7 @@ namespace Hadaf.Sim.Match
             int best = -1; float bd = float.MaxValue;
             for (int i = 0; i < 22; i++)
             {
-                if (s.Players[i].Side != r.Team || s.Teams.Players[i].Role == Role.GK || s.IsHuman(i)) continue;
+                if (s.Players[i].Side != r.Team || s.IsKeeper(i) || s.SentOff(i) || s.IsHuman(i)) continue;
                 float d = (s.Players[i].Pos - r.Spot).Flat.Length;
                 if (d < bd) { bd = d; best = i; }
             }
@@ -295,7 +295,7 @@ namespace Hadaf.Sim.Match
             int best = -1; float bestScore = float.MaxValue;
             for (int j = 0; j < 22; j++)
             {
-                if (j == i || s.Players[j].Side != p.Side || s.Teams.Players[j].Role == Role.GK) continue;
+                if (j == i || s.Players[j].Side != p.Side || s.IsKeeper(j) || s.SentOff(j)) continue;
                 Vec3 d = (s.Players[j].Pos - p.Pos).Flat;
                 float dist = d.Length;
                 if (dist < 6f || dist > 45f) continue;

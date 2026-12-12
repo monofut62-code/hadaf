@@ -9,7 +9,7 @@ Each milestone lists its exit criteria **before** work starts (Master Prompt §1
 | M0 Setup | 1–2 | **Closed 2026-12-09.** Approved by the user; remote `github.com/monofut62-code/hadaf` (private) with LFS; locking verified (lock/unlock as monofut62-code); tag `m0` pushed |
 | M1 Foundations | 3 | **Closed 2026-12-11**: signed off by the user; tag `m1` ([M1 report](reports/m1-report.md)) |
 | M2 Playable graybox | 4–5 | **Evidence complete, awaiting the user's play-test and sign-off** ([report](reports/m2-report.md)) |
-| M3 Football brain | 6 | Planned |
+| M3 Football brain | 6 | **In progress** (criteria below) |
 | M4 Looks and feels like football | 7–8 | Planned |
 | M5 Game shell | 9 | Planned |
 | M6 Career | 10 | Planned |
@@ -131,6 +131,41 @@ Each milestone lists its exit criteria **before** work starts (Master Prompt §1
 
 - **Input System package** (`com.unity.inputsystem`, free, from Unity's registry) is added for gamepad support. It is installed when P8 needs it and logged in `docs/environment.md`.
 - **Graybox match length:** 2 × 5 minutes of game time, configurable in the data. Law 7's 45 minutes stays as the rules value.
+
+## M3 Football brain: plan and exit criteria (written 2026-12-12)
+
+The user asked on 2026-12-12 to run the remaining milestones back to back and report at the end. These criteria were therefore written without a separate approval. M2 sign-off and the `m2` tag still wait for the user's play-test.
+
+**Goal.** Replace the M2 placeholder team with the layered AI in the [AI Architecture](ai-architecture.md), and add a referee that applies offside, fouls, advantage and cards. All of it is simulation-core first with .NET tests, then the Unity build.
+
+### Parts, in order
+
+| Part | Content | Tested by |
+|---|---|---|
+| P0 Ranges | B-005: source the §6 match-statistics ranges from public data | AI Architecture §6 cites the data |
+| P1 Offside | Law 11: positions snapshotted when a teammate plays the ball; offence on involvement; indirect free kick at the offence spot | ≥ 30 authored scenarios |
+| P2 Fouls, advantage, cards | Law 12 severity (careless, reckless, excessive force) → foul, yellow, red; second yellow; a sent-off player leaves; advantage window with call-back | Scenario tests |
+| P3 Referee | Position on the diagonal, line of sight, strictness; can miss what it cannot see | Tests with occlusion and strictness |
+| P4 Team and role layers | Phase, shape, line height, width, pressing triggers; slot plus pitch-control refinement with spacing and offside line | Shape tests per phase and instruction |
+| P5 Action layer | Utility: P(success) from time to intercept × threat gained (xT grid), for pass, shot, dribble, clear, hold | Unit tests of P and V; decision tests |
+| P6 Defending | Zonal marking, cover, pressing, compactness, offside trap | Scenario tests |
+| P7 Goalkeeper AI | Angle and depth, sweeping, distribution; `IGoalkeeperPositioner` | Positioning tests |
+| P8 Tactics and difficulty | ≥ 4 formations, team instructions; five difficulty levels that change perception, noise, pressing and error only | Instruction-effect tests; stronger level wins more |
+| P9 Statistics | 50 headless 90-minute AI-vs-AI matches | §6 ranges; idle check |
+| P10 Unity and report | Playable build uses the new AI and referee; HUD shows cards, offside, advantage; difficulty from the command line (menus are M5); benchmark AI cost; M3 report | Player checks; replay matches |
+
+### Exit criteria
+
+1. **Offside:** at least 30 authored scenarios pass (Law 11 positions, involvement, exceptions for throw-in, goal kick and corner).
+2. **Fouls and cards:** severity decides foul, yellow or red; a second yellow gives a red; a sent-off player takes no further part.
+3. **Advantage:** play continues when advantage is played. The foul is called back if no real advantage follows within the window.
+4. **Referee:** it can miss a foul it cannot see, and strictness changes the foul and card counts in a measurable way.
+5. **Layered AI:** the team, role, action and steering layers exist, and each outputs `PlayerCommand`. Phase, shape and instruction tests pass.
+6. **Goalkeeper AI:** angle and depth positioning, sweeping and distribution, behind `IGoalkeeperPositioner`.
+7. **Difficulty:** five levels change only perception, noise, pressing and error. A test proves physics and attributes are untouched, and the stronger level wins more often over N matches.
+8. **Statistics:** across 50 headless 90-minute AI-vs-AI matches, the medians fall inside the sourced §6 ranges, with no player idle more than 3 s in open play.
+9. **Build:** the playable build uses the new AI and referee; player checks pass and the replay matches; AI cost is measured against the 2.0 ms budget.
+10. **Quality:** the full suite is green, there are no open S1 or S2 bugs, and the docs are updated.
 
 ## M3 to M11
 

@@ -47,3 +47,12 @@ Short entries for decisions and deviations. Larger decisions get an ADR.
 - `PlaceholderAI`.
 
 Golden hashes updated as an intended change: CoreCLR `97a3333aed8b4b31`, Mono `078b6bbea85c5fb0` | GDD §5.1 criteria (passing, shooting, tackling, goals) with tests; ADR-003 | M2 |
+| 2026-12-12 | M3 P1–P3, in `MatchLaws.cs` (a partial of `MatchSimulation`):
+- Law 11 offside: the position is judged at every touch by a teammate. It is an offence when the player then plays the ball. The restart is an indirect free kick at the offender's position. There is no offence directly from a throw-in, goal kick or corner. A deliberate play by an opponent resets it; a save does not.
+- Law 13: no goal directly from an indirect free kick.
+- Law 12 severity: careless, reckless or excessive, judged from the approach angle, the speed and whether the ball was played. Cautions follow strictness; a second caution or a red card is a sending-off. A sent-off goalkeeper is replaced by an outfield player.
+- DOGSO and SPA. In the area, DOGSO is a caution, because a tackle is an attempt to play the ball.
+- Law 5 advantage: a 2.5 s window (`rules.json` `advantageSeconds`, a project value). It is called back if the ball is lost or goes out to the opponents. Never for a penalty or a sending-off.
+- Referee on the left diagonal at 7 m/s. Chance of seeing a foul: 0.98, falling beyond 25 m and halved when the view is blocked. Unseen fouls are not punished. Strictness 0..1 is a match setting.
+
+New RNG stream (fork 3) for the referee. Golden hashes updated as an intended change: CoreCLR `fcb1ba295c78b49e`, Mono `53c50513f0be4c38`. | Laws of the Game 2026/27 (Laws 5, 11, 12, 13, 14); 34 authored offside scenarios and 23 referee tests | M3 |

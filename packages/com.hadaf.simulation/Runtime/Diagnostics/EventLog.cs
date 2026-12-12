@@ -52,6 +52,7 @@ namespace Hadaf.Sim.Diagnostics
                 case TackleAttempted x: return t + $"Tackle   #{x.TacklerId} on #{x.TargetId}{(x.Sliding ? " sliding" : "")} {(x.WonBall ? "won" : "lost")}";
                 case FoulCommitted x: return t + $"Foul     #{x.OffenderId} on #{x.VictimId}{(x.Card != CardColour.None ? " " + x.Card : "")}";
                 case AdvantagePlayed x: return t + $"Advantage {x.Beneficiary}";
+                case AdvantageEnded x: return t + (x.Upheld ? $"Advantage {x.Beneficiary} upheld" : $"Advantage {x.Beneficiary} called back");
                 case OffsideCalled x: return t + $"Offside  #{x.OffenderId}";
                 case PossessionChanged x: return t + (x.PlayerId >= 0 ? $"Possess  #{x.PlayerId}" : $"Loose    (was #{x.PreviousId})");
                 case SaveMade x: return t + $"Save     #{x.KeeperId} {(x.Caught ? "caught" : "parried")}";
