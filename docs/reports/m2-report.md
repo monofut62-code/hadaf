@@ -23,7 +23,7 @@ Status: **awaiting the user's play-test and sign-off.** Criteria 1–7, 9 and 10
 
 - .NET (`dotnet test`, net10.0): **99 passed, 0 failed**, 1 explicit diagnostic skipped.
 - Unity EditMode (6000.6.12f1): **14 passed, 0 failed**, 1 explicit diagnostic skipped.
-- Player checks (`tools/ci/run-match.ps1`): functional test 9/9 PASS; autoplay full match; replay MATCH.
+- Player checks (`tools/ci/run-match.ps1`): functional test 9/9 PASS; autoplay full match; replay MATCH; generic-pad test 12/12 PASS.
 - Open S1/S2 bugs: none. One S3: B-017.
 - HUD captures for B-012: `captures/match/hud-en-western.png`, `hud-ar-western.png`, `hud-ar-eastern.png`. The home score sits beside the home team in all three. The same seed gives the same match in all three, so language and digit style don't change the simulation.
 
@@ -50,7 +50,7 @@ Full-match graybox benchmark (`tools/ci/run-benchmark.ps1 -Seconds 597 -Runs 3`)
 
 ## 3. Not tested, or tested only partly
 
-- **Gamepad.** Implemented, but no gamepad was connected; only the keyboard path ran.
+- **Controllers.** The user's USB pad (VID_0810 PID_0001, a generic DirectInput/HID pad) did not work at first, because the game read only Xbox/PlayStation "Gamepad" devices. Since 2026-12-12 generic pads are supported through an in-game setup screen (the user presses each button once; the mapping is saved). A virtual generic pad passes 12/12 checks (`-padtest`: setup, mapping, move with an inverted axis, sprint on an analog axis, pass, shot, tackle, switch, pause, new match). A deliberate axis fault is caught. **Not yet confirmed with the user's real pad.** Xbox/PlayStation pads remain untested (none connected).
 - **The user's play-test.** Criterion 8 waits for it. "Fun", feel and readability are untested by design.
 - **Human recording.** The recorded match was played by a keyboard bot, not a person. The same path saves the user's own matches to `%USERPROFILE%\AppData\LocalLow\DefaultCompany\Hadaf\replays\`.
 - **Pass to space.** In the functional test the pass found no teammate in the cone, so it went to space (receiver -1). The pass mechanic is covered by the .NET tests; the player test only checks that J makes this player pass.
@@ -69,6 +69,7 @@ Full-match graybox benchmark (`tools/ci/run-benchmark.ps1 -Seconds 597 -Runs 3`)
 | Arabic HUD text had un-isolated Latin key names (caught by `LiteralLatinDigitsInRtlTextAreIsolated`) | Latin tokens wrapped in isolates; checked in a capture (no boxes) |
 | Player functional test failed 8 of 9 on a rerun, most likely because the window had no focus and the Input System dropped the scripted keys | Scripted tests set `backgroundBehavior = IgnoreFocus`; rerun 9/9 PASS with the same figures |
 | 8 frames over 50 ms in the full-match benchmark | Open, B-017 (S3) |
+| The user's generic USB pad was not recognised (play-test, 2026-12-12) | Generic pad support with a setup screen; virtual-pad player test 12/12. Waiting for the user's real pad |
 
 ## 5. Open items carried forward (none are S1/S2)
 
@@ -80,5 +81,5 @@ Full-match graybox benchmark (`tools/ci/run-benchmark.ps1 -Seconds 597 -Runs 3`)
 | B-011 | Reference A3 temporarily missing (waiting on the user) | — |
 | B-013 | Arabic decimal separator | M5 |
 | B-015 | Debug overlay cost | M3 |
-| B-016 | Gamepad test with a real device | M3 |
+| B-016 | Confirm with the user's real pad; test an Xbox/PlayStation pad | M2 play-test / M3 |
 | B-017 | Frames over 50 ms in a full match (S3) | M3 investigate; M5 soak test |

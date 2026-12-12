@@ -16,6 +16,8 @@ namespace Hadaf.InputBridge
     /// charge), H standing tackle, N sliding tackle, Q switch player.
     /// Gamepad: left stick move, right trigger sprint, left shoulder switch; with the ball: A pass, B lofted pass,
     /// Y through ball, X shoot; without the ball: A tackle, X slide.
+    /// Generic USB/HID controllers (Joystick with numbered buttons) use the same actions through a PadMapping
+    /// made by the in-game setup (PadSetup).
     public sealed class HumanInput
     {
         public const float ChargeSeconds = 1.0f;
@@ -24,7 +26,23 @@ namespace Hadaf.InputBridge
         /// Gamepad context: true when the human's team has the ball.
         public bool Attacking;
 
+        /// Generic controller and its mapping (null when none is set up).
+        public InputDevice PadDevice;
+        public PadMapping Pad;
+
         ActionButtons _latched;
+        bool _padPausePrev, _padRestartPrev, _padPauseEdge, _padRestartEdge;
+
+        bool PadReady => Pad != null && PadDevice != null && PadDevice.added;
+        bool PadDown(PadBinding b) => PadReady && PadMapping.Down(PadDevice, b);
+
+        /// Once per frame, before the pause/restart queries: edge detection for the generic controller.
+        public void BeginFrame()
+        {
+            bool p = PadDown(Pad?.pause), r = PadDown(Pad?.restart);
+            _padPauseEdge = p && !_padPausePrev; _padRestartEdge = r && !_padRestartPrev;
+            _padPausePrev = p; _padRestartPrev = r;
+        }
         float _shootStart = -1f, _pendingPower = -1f;
 
         static bool Down(UnityEngine.InputSystem.Controls.ButtonControl b) => b != null && b.isPressed;
@@ -63,6 +81,23 @@ namespace Hadaf.InputBridge
                     if (Down(gp.buttonWest)) h |= ActionButtons.SlideTackle;
                 }
             }
+            if (PadReady)
+            {
+                if (PadDown(Pad.sprint)) h |= ActionButtons.Sprint;
+                if (PadDown(Pad.swap)) h |= ActionButtons.Switch;
+                if (Attacking)
+                {
+                    if (PadDown(Pad.pass)) h |= ActionButtons.Pass;
+                    if (PadDown(Pad.lob)) h |= ActionButtons.LobPass;
+                    if (PadDown(Pad.through)) h |= ActionButtons.ThroughPass;
+                    shootDown |= PadDown(Pad.shoot);
+                }
+                else
+                {
+                    if (PadDown(Pad.pass)) h |= ActionButtons.Tackle;
+                    if (PadDown(Pad.shoot)) h |= ActionButtons.SlideTackle;
+                }
+            }
             return h;
         }
 
@@ -77,7 +112,7 @@ namespace Hadaf.InputBridge
         /// Current charge 0..1 while Shoot is held (for the HUD), else -1.
         public float Charge(float time) => _shootStart < 0f ? -1f : Mathf.Clamp01((time - _shootStart) / ChargeSeconds);
 
-        public static Vector2 Stick()
+        public Vector2 Stick()
         {
             var kb = Keyboard.current; var gp = Gamepad.current;
             Vector2 v = Vector2.zero;
@@ -91,6 +126,11 @@ namespace Hadaf.InputBridge
             if (gp != null)
             {
                 var s = gp.leftStick.ReadValue();
+                if (s.magnitude > StickDeadZone) v += s;
+            }
+            if (PadReady)
+            {
+                var s = Pad.Move(PadDevice);
                 if (s.magnitude > StickDeadZone) v += s;
             }
             return v.magnitude > 1f ? v.normalized : v;
@@ -107,16 +147,28 @@ namespace Hadaf.InputBridge
             return PlayerCommand.FromStick(controller, s.x, s.y, held, power);
         }
 
-        public static bool PausePressed()
+        public bool PausePressed()
         {
             var kb = Keyboard.current; var gp = Gamepad.current;
-            return (kb != null && kb.escapeKey.wasPressedThisFrame) || (gp != null && Pressed(gp.startButton));
+            return (kb != null && kb.escapeKey.wasPressedThisFrame) || (gp != null && Pressed(gp.startButton)) || _padPauseEdge;
         }
 
-        public static bool RestartPressed()
+        public bool RestartPressed()
         {
             var kb = Keyboard.current; var gp = Gamepad.current;
-            return (kb != null && kb.rKey.wasPressedThisFrame) || (gp != null && Pressed(gp.selectButton));
+            return (kb != null && kb.rKey.wasPressedThisFrame) || (gp != null && Pressed(gp.selectButton)) || _padRestartEdge;
+        }
+
+        public static bool SetupPressed()
+        {
+            var kb = Keyboard.current;
+            return kb != null && kb.f10Key.wasPressedThisFrame;
+        }
+
+        public static bool CancelPressed()
+        {
+            var kb = Keyboard.current;
+            return kb != null && kb.escapeKey.wasPressedThisFrame;
         }
 
         public static bool LanguagePressed()

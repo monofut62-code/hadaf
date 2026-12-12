@@ -5,6 +5,7 @@
     1. -functest   scripted-key scenario checks (sprint time, response, pass, switch, shot, tackle, pause, goal)
     2. -autoplay   a keyboard bot plays a whole graybox match (short halves) and records it
     3. -replay -verify in -batchmode -nographics (headless): every tick's state hash must equal the recording's
+    4. -padtest    a virtual generic (HID) controller is mapped through the setup screen and plays
   Reports and logs go to captures/match/. Exits non-zero on any failure.
 .PARAMETER HalfSeconds  Half length for the autoplay match. Default 60.
 .PARAMETER Seed         Autoplay match seed. Default 7.
@@ -58,6 +59,12 @@ if (Test-Path "$out\autoplay.hadafreplay") {
   Write-Host "  $($line.Line)"
   if ($c -ne 0 -or -not $line -or $line.Line -notmatch "result=MATCH") { $fail++ }
 }
+
+# 4. Generic controller: setup screen and play
+Remove-Item -ErrorAction SilentlyContinue "$out\padtest.txt"
+$c = Run-Player "padtest" @("-padtest", "`"$out\padtest.txt`"", "-seed", "11", "-record", "`"$out\padtest.hadafreplay`"", "-screen-width", "1280", "-screen-height", "720")
+if (Test-Path "$out\padtest.txt") { Get-Content "$out\padtest.txt" | ForEach-Object { Write-Host "  $_" } } else { Write-Host "  no report" }
+if ($c -ne 0 -or -not (Select-String -Quiet -Path "$out\padtest.txt" -Pattern "RESULT PASS")) { $fail++ }
 
 if ($fail -eq 0) { Write-Host "MATCH PLAYER CHECKS: PASS" } else { Write-Host "MATCH PLAYER CHECKS: FAIL ($fail)" }
 exit $fail

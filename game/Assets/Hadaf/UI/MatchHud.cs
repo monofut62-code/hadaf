@@ -18,7 +18,9 @@ namespace Hadaf.UI
 
         readonly Dictionary<string, StringTable> _tables = new Dictionary<string, StringTable>();
         Localiser _loc;
-        VisualElement _root, _bar, _chargeBar, _chargeFill, _pausePanel;
+        VisualElement _root, _bar, _chargeBar, _chargeFill, _pausePanel, _padPanel;
+        Label _padTitle, _padStep, _padProgress, _padHint;
+        string _padStepKey; int _padN, _padTotal;
         Label _home, _away, _homeScore, _awayScore, _clock, _period, _banner, _pauseText, _controls;
         string _homeKey = "club.atlas_athletic", _awayKey = "club.wadi_rovers";
         string _periodKey = "hud.first_half", _bannerKey;
@@ -94,6 +96,17 @@ namespace Hadaf.UI
             _pauseText = L(_pausePanel, 36, Text);
             root.Add(_pausePanel);
             _pausePanel.style.display = DisplayStyle.None;
+
+            _padPanel = new VisualElement();
+            _padPanel.style.position = Position.Absolute; _padPanel.style.top = 0; _padPanel.style.bottom = 0; _padPanel.style.left = 0; _padPanel.style.right = 0;
+            _padPanel.style.backgroundColor = new Color(0f, 0f, 0f, 0.7f);
+            _padPanel.style.justifyContent = Justify.Center; _padPanel.style.alignItems = Align.Center;
+            _padTitle = L(_padPanel, 40, Accent); _padTitle.style.marginBottom = 24;
+            _padStep = L(_padPanel, 34, Text); _padStep.style.marginBottom = 16;
+            _padProgress = L(_padPanel, 22, TextDim); _padProgress.style.marginBottom = 32;
+            _padHint = L(_padPanel, 18, TextDim);
+            root.Add(_padPanel);
+            _padPanel.style.display = DisplayStyle.None;
         }
 
         static Label L(VisualElement parent, int size, Color c)
@@ -116,6 +129,15 @@ namespace Hadaf.UI
 
         public void SetBanner(string key) { if (key == _bannerKey) return; _bannerKey = key; Refresh(); }
 
+        /// Controller setup overlay: step key (null hides it), step number and step count.
+        public void SetPadPrompt(string step, int n, int total)
+        {
+            if (step == _padStepKey && n == _padN) return;
+            _padStepKey = step; _padN = n; _padTotal = total;
+            _padPanel.style.display = step == null ? DisplayStyle.None : DisplayStyle.Flex;
+            Refresh();
+        }
+
         public void SetPaused(bool paused) => _pausePanel.style.display = paused ? DisplayStyle.Flex : DisplayStyle.None;
 
         public void SetCharge(float charge)
@@ -135,6 +157,10 @@ namespace Hadaf.UI
             _banner.text = string.IsNullOrEmpty(_bannerKey) ? "" : _loc.Get(_bannerKey);
             _pauseText.text = _loc.Get("hud.paused");
             _controls.text = _loc.Get("hud.controls");
+            _padTitle.text = _loc.Get("hud.pad.title");
+            _padStep.text = _padStepKey == null ? "" : _loc.Get("hud.pad.step." + _padStepKey);
+            _padProgress.text = _padStepKey == null ? "" : _loc.Format("hud.pad.progress", ("n", _padN), ("total", _padTotal));
+            _padHint.text = _loc.Get("hud.pad.hint");
             RtlMirror.Apply(_root, TextDirection.Ltr);
             RtlMirror.Apply(_root, _loc.Direction);
         }

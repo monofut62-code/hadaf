@@ -1,0 +1,70 @@
+Mono path[0] = 'C:/Users/ayoub/Documents/Claude/Football-Game/game/Builds/Match/Hadaf_Data/Managed'
+Mono config path = 'C:/Users/ayoub/Documents/Claude/Football-Game/game/Builds/Match/MonoBleedingEdge/etc'
+CodeReloadManager initialized
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.6.12f1 (ab2f669eaf9f)
+[EntityIdStore] init: VM path (explicit commit), pageSize=4096, blockCount=262144, entitiesPerBlock=1024, blocksPerSlotPage=0, slots reserved=4294967296 bytes
+[Subsystems] Discovering subsystems at path C:/Users/ayoub/Documents/Claude/Football-Game/game/Builds/Match/Hadaf_Data/UnitySubsystems
+[D3D12 Device Filter] Vendor Name: Intel
+[D3D12 Device Filter] Device Name: Intel(R) Iris(R) Xe Graphics
+[D3D12 Device Filter] Driver Version: 32.0.101.7076
+[D3D12 Device Filter] Feature Level: 12.1
+[D3D12 Device Filter] Graphics Memory: 8013 MB
+[D3D12 Device Filter] Processor Count: 12
+[D3D12 Device Filter] Device Type: Integrated
+[D3D12 Device Filter] D3D12 API denied by user filter: {"Vendor": "Intel", "Device Type:": Integrated}
+GfxDevice: creating device client; kGfxThreadingModeClientWorkerJobs
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: Intel(R) Iris(R) Xe Graphics (ID=0xa7a1)
+    Vendor:   Intel
+    VRAM:     8013 MB
+    Driver:   32.0.101.7076
+Begin MonoManager ReloadAssembly
+- Finished resetting the current domain, in  0.009 seconds
+[Physics::Module] Selected backend (deferred post-plugins).
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+<RI> Initializing input.
+Using Windows.Gaming.Input
+<RI> Input initialized.
+UnloadTime: 1.947900 ms
+HADAF_PAD found 'HadafTestPad' layout=HadafTestPad mapping=none
+HADAF_PAD setup device='HadafTestPad' layout=HadafTestPad interface= buttons=[trigger,button2,button3,button4,button5,button6,button7,button8,button9,button10,button11,button12,z] moves=[stick]
+HADAF_PADTEST PASS setup opens for an unmapped controller: setup step up
+HADAF_PAD up -> stick (0,00,-1,00)
+HADAF_PAD right -> stick (1,00,0,00)
+HADAF_PAD pass -> button3 sign=0 rest=0,00
+HADAF_PAD shoot -> button4 sign=0 rest=0,00
+HADAF_PAD lob -> button2 sign=0 rest=0,00
+HADAF_PAD through -> trigger sign=0 rest=0,00
+HADAF_PAD sprint -> z sign=1 rest=0,00
+HADAF_PAD swap -> button5 sign=0 rest=0,00
+HADAF_PAD pause -> button10 sign=0 rest=0,00
+HADAF_PAD restart -> button9 sign=0 rest=0,00
+HADAF_PAD setup saved C:/Users/ayoub/AppData/LocalLow/DefaultCompany/Hadaf\input\pad-HadafTestPad.json
+HADAF_PADTEST PASS setup saved and in use: C:/Users/ayoub/AppData/LocalLow/DefaultCompany/Hadaf\input\pad-HadafTestPad.json
+HADAF_PADTEST PASS mapping matches the wiring: move=stick up=(0.00, -1.00) right=(1.00, 0.00) pass=button3 shoot=button4 lob=button2 through=trigger sprint=z(1) swap=button5 pause=button10 new=button9
+HADAF_PADTEST PASS stick up moves up the pitch: vz=0,018 after one tick
+HADAF_PADTEST PASS stick right moves right: vx=0,137
+HADAF_PADTEST PASS sprint on the analog axis: held=Sprint
+HADAF_PADTEST PASS pass (bottom button): passer 10
+HADAF_PADTEST PASS shot (left button, hold and release): shooter 5, speed 20,4 m/s
+HADAF_PADTEST PASS tackle (bottom button without the ball): carrier -1, tackler 5, won True
+HADAF_PADTEST PASS switch (left shoulder): 5 -> 10
+HADAF_PADTEST PASS pause (Start): paused True, ticks while paused 0
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=249 final=5ceb6f167a8eb195
+HADAF_PADTEST PASS new match (Select) from pause: new sim True, tick 0
+HADAF_PADTEST done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.txt
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=5 final=5875926779b4827c
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input Polling Thread exited.
+Input System module state changed to: Shutdown.
+CodeReloadManager destroyed

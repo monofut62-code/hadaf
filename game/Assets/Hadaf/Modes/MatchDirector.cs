@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.IO;
 using System.Text;
 using Hadaf.CameraRig;
@@ -15,6 +16,7 @@ using Hadaf.Sim.Match;
 using Hadaf.Sim.Players;
 using Hadaf.UI;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Hadaf.Modes
 {
@@ -59,6 +61,52 @@ namespace Hadaf.Modes
         public string RecordingPath { get; private set; }
         public HumanInput Input => _input;
 
+        /// Generic-controller setup in progress (null when none). Play is paused while it runs.
+        public PadSetup Setup { get; private set; }
+        /// Tests that drive input themselves turn this off, so a real controller plugged in cannot start a setup.
+        public bool WatchPads = true;
+        readonly HashSet<int> _seenPads = new HashSet<int>();
+
+        /// New generic controllers: use the saved mapping, or start the setup when there is none.
+        void WatchForPads()
+        {
+            foreach (var d in InputSystem.devices)
+            {
+                if (!(d is Joystick) || !d.added || !d.enabled || _seenPads.Contains(d.deviceId)) continue;
+                _seenPads.Add(d.deviceId);
+                var m = PadMapping.Load(d);
+                Debug.Log($"HADAF_PAD found '{PadMapping.ProductOf(d)}' layout={d.layout} mapping={(m != null ? PadMapping.FileFor(d) : "none")}");
+                if (m != null) { _input.Pad = m; _input.PadDevice = d; }
+                else if (Setup == null) StartSetup(d);
+            }
+        }
+
+        public void StartSetup(InputDevice d)
+        {
+            if (d == null) return;
+            Setup = new PadSetup(d);
+        }
+
+        /// Runs the setup for this frame. Returns true while it is open (the match does not tick).
+        bool RunSetup()
+        {
+            if (Setup == null) return false;
+            if (HumanInput.CancelPressed()) { Debug.Log("HADAF_PAD setup cancelled"); Setup = null; if (Hud) Hud.SetPadPrompt(null, 0, 0); return false; }
+            Setup.Poll();
+            if (Setup.Done)
+            {
+                string f = Setup.Result.Save(Setup.Device);
+                _input.Pad = Setup.Result; _input.PadDevice = Setup.Device;
+                Debug.Log("HADAF_PAD setup saved " + f);
+                Setup = null;
+                if (Hud) Hud.SetPadPrompt(null, 0, 0);
+                Banner("hud.pad.ready", 2.5f);
+                return false;
+            }
+            if (Hud) Hud.SetPadPrompt(Setup.Current, Setup.Step + 1, PadSetup.Steps.Length);
+            return true;
+        }
+
         void Start()
         {
             _cl = CommandLine.Current;
@@ -100,8 +148,22 @@ namespace Hadaf.Modes
             float now = Time.unscaledTime;
             if (_replay == null)
             {
-                if (HumanInput.PausePressed() && Sim.Period != Period.FullTime) Paused = !Paused;
-                if ((Paused || Sim.Period == Period.FullTime) && HumanInput.RestartPressed()) NewMatch((ulong)DateTime.UtcNow.Ticks);
+                if (WatchPads)
+                {
+                    WatchForPads();
+                    if (Setup == null && HumanInput.SetupPressed())
+                        StartSetup(_input.PadDevice ?? InputSystem.devices.FirstOrDefault(d => d is Joystick && d.added));
+                }
+                if (RunSetup())
+                {
+                    ForcedTicks = -1; _acc = 0f;
+                    View.Render(1f);
+                    UpdateHud(now);
+                    return;
+                }
+                _input.BeginFrame();
+                if (_input.PausePressed() && Sim.Period != Period.FullTime) Paused = !Paused;
+                if ((Paused || Sim.Period == Period.FullTime) && _input.RestartPressed()) NewMatch((ulong)DateTime.UtcNow.Ticks);
                 if (HumanInput.LanguagePressed() && Hud) Hud.ToggleLanguage();
                 int c0 = Sim.ControlledBy(0);
                 _input.Attacking = c0 >= 0 && (Sim.Possessor >= 0 && Sim.Players[Sim.Possessor].Side == Sim.Players[c0].Side

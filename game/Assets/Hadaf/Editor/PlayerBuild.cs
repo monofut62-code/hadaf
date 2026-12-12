@@ -106,6 +106,7 @@ namespace Hadaf.EditorTools
             var director = match.AddComponent<Hadaf.Modes.MatchDirector>();
             director.View = view; director.BroadcastCamera = bc; director.Hud = hud;
             match.AddComponent<Hadaf.Modes.FunctionalTest>().Director = director;
+            match.AddComponent<Hadaf.Modes.PadFunctionalTest>().Director = director;
             if (!hud.Font || !view.MarkerMaterial) throw new Exception("Match scene: HUD font or marker material missing");
 
             EditorSceneManager.SaveScene(scene, MatchScenePath);

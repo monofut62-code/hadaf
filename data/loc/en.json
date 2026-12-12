@@ -32,6 +32,20 @@
     "hud.restart.free_kick": "Free kick",
     "hud.restart.penalty": "Penalty",
     "hud.paused": "Paused — Esc: resume · R: new match · F9: language",
-    "hud.controls": "WASD move · Shift sprint · J pass · K lofted · L through · Space shoot (hold) · H tackle · N slide · Q switch · Esc pause"
+    "hud.controls": "WASD move · Shift sprint · J pass · K lofted · L through · Space shoot (hold) · H tackle · N slide · Q switch · Esc pause",
+    "hud.pad.title": "Controller setup",
+    "hud.pad.step.up": "Push the left stick UP",
+    "hud.pad.step.right": "Push the same stick RIGHT",
+    "hud.pad.step.pass": "Press the BOTTOM face button (pass / tackle)",
+    "hud.pad.step.shoot": "Press the LEFT face button (shoot / slide)",
+    "hud.pad.step.lob": "Press the RIGHT face button (lofted pass)",
+    "hud.pad.step.through": "Press the TOP face button (through ball)",
+    "hud.pad.step.sprint": "Press the right trigger, R2 or RT (sprint)",
+    "hud.pad.step.swap": "Press the left shoulder, L1 or LB (switch player)",
+    "hud.pad.step.pause": "Press Start (pause)",
+    "hud.pad.step.restart": "Press Select or Back (new match)",
+    "hud.pad.progress": "Step {n} of {total}",
+    "hud.pad.hint": "Esc: skip · F10: run the setup again later",
+    "hud.pad.ready": "Controller ready"
   }
 }

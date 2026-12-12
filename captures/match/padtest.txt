@@ -1,0 +1,13 @@
+PASS setup opens for an unmapped controller: setup step up
+PASS setup saved and in use: C:/Users/ayoub/AppData/LocalLow/DefaultCompany/Hadaf\input\pad-HadafTestPad.json
+PASS mapping matches the wiring: move=stick up=(0.00, -1.00) right=(1.00, 0.00) pass=button3 shoot=button4 lob=button2 through=trigger sprint=z(1) swap=button5 pause=button10 new=button9
+PASS stick up moves up the pitch: vz=0,018 after one tick
+PASS stick right moves right: vx=0,137
+PASS sprint on the analog axis: held=Sprint
+PASS pass (bottom button): passer 10
+PASS shot (left button, hold and release): shooter 5, speed 20,4 m/s
+PASS tackle (bottom button without the ball): carrier -1, tackler 5, won True
+PASS switch (left shoulder): 5 -> 10
+PASS pause (Start): paused True, ticks while paused 0
+PASS new match (Select) from pause: new sim True, tick 0
+RESULT PASS

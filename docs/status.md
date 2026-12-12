@@ -21,6 +21,9 @@ Last updated 2026-12-12
 2. M3 plan and exit criteria, for the user's approval.
 3. B-017: profile the frames over 50 ms in a full match.
 
+## Since the report (2026-12-12)
+- The user's USB pad was not recognised. Added generic-controller support with a setup screen; tested with a virtual pad (12/12). Waiting for the user to try the real pad.
+
 ## Blockers (need the user)
 - Criterion 8: the user's play-test and M2 sign-off.
 - B-011: reference A3 is temporarily missing; the user will check.

@@ -15,7 +15,8 @@
   - HUD in English and Arabic, with separate score elements (B-012);
   - controlled-player marker, pause and new match;
   - recording and replay (`-replay`, `-verify`).
-- `tools/ci/run-match.ps1`: player functional test, keyboard-bot full match, headless replay check.
+- `tools/ci/run-match.ps1`: player functional test, keyboard-bot full match, headless replay check, generic-pad test.
+- Generic USB/HID controller support with an in-game setup screen (F10 to run it again); the mapping is saved per controller.
 
 ### Fixed
 - B-007 restarts awarded to the correct team; B-014 one kick per press.

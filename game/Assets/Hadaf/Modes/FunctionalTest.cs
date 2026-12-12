@@ -48,6 +48,7 @@ namespace Hadaf.Modes
             // Found 2026-12-12: started without window focus, the default background behaviour dropped every
             // scripted key (8 of 9 checks failed). The scripted tests must not depend on focus.
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            Director.WatchPads = false;   // a real controller plugged in must not open the setup during a scripted run
             _kb = InputSystem.AddDevice<Keyboard>("HadafTestKeyboard");
             _kb.MakeCurrent();
             QualitySettings.vSyncCount = 0;
