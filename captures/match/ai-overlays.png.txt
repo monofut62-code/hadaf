@@ -1,0 +1,9 @@
+AI overlays at tick 1037 (seed run, difficulty from the command line)
+slots: 22 discs at FootballBrain.Slot
+pitch control: 35 x 23 cells of 3 m, Home controls 435 of 805
+decisions:
+Home: Defence, line 4,0 m, last choice None to 0, P 0,00, score 0,000
+Away: BuildUp, line -38,5 m, last choice ThroughPass to 12, P 0,78, score -0,007
+duties: 0=GK 1=shp 2=shp 3=shp 4=shp 5=shp 6=shp 7=shp 8=shp 9=shp 10=shp
+        11=GK 12=CHA 13=shp 14=shp 15=shp 16=shp 17=shp 18=shp 19=shp 20=shp 21=shp
+overlay cost (slots + heat map, main thread): 0,243 ms/frame over 1037 frames

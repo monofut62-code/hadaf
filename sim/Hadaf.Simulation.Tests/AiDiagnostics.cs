@@ -529,5 +529,49 @@ namespace Hadaf.Sim.Tests
                 }
             }
         }
+
+        [Test, Explicit("diagnostics")]
+        public void KeeperCatchTrace()
+        {
+            var sim = new MatchSimulation(TestUtil.LoadConfig(), 32, "dry") { AutoSwitch = false };
+            sim.Unbind(0);
+            for (int i = 0; i < 22; i++) { sim.Players[i].Pos = new Vec3(i < 11 ? -75f : 75f, 0f, 45f); sim.Players[i].Vel = Vec3.Zero; }
+            int k = sim.Keeper(TeamSide.Home);
+            float goalX = -sim.AttackSign(TeamSide.Home) * sim.HalfLength, inward = Math.Sign(-goalX);
+            sim.Players[k].Pos = new Vec3(goalX + inward * 3f, 0f, 0f);
+            for (int i = 1; i < 11; i++) sim.Players[i].Pos = new Vec3(goalX + inward * (15f + 3f * i), 0f, (i % 2 == 0 ? 1 : -1) * (5f + i));
+            sim.Ball.Place(new Vec3(goalX + inward * 3.5f, 1.2f, 0f));
+            sim.Events.Subscribe<PassAttempted>(e => TestContext.WriteLine($"  pass t={e.Tick} by {e.PasserId}"));
+            sim.Events.Subscribe<BallTouched>(e => TestContext.WriteLine($"  touch t={e.Tick} by {e.PlayerId} {e.Part}"));
+            sim.Events.Subscribe<BallOutOfPlay>(e => TestContext.WriteLine($"  out t={e.Tick} {e.Restart}"));
+            for (int t = 0; t < 40; t++)
+            {
+                sim.Step(new InputFrame());
+                TestContext.WriteLine($"t={sim.Tick} hold {sim.KeeperHolding} poss {sim.Possessor} pending {sim.RestartPending} {sim.LastRestart.Type} ball ({sim.Ball.Pos.X:0.00},{sim.Ball.Pos.Y:0.00},{sim.Ball.Pos.Z:0.00}) v {sim.Ball.Vel.Length:0.0} period {sim.Period}");
+            }
+        }
+
+        [Test, Explicit("diagnostics")]
+        public void KeeperIdleTrace()
+        {
+            var cfg = TestUtil.LoadConfig(); cfg.Clock.MatchHalfSeconds = 2700;
+            var sim = new MatchSimulation(cfg, 2); sim.Unbind(0);
+            var brain = (FootballBrain)sim.Brain;
+            var empty = new InputFrame(); var slowS = new int[2]; int shown = 0;
+            sim.Events.Subscribe<PassAttempted>(e => { if (e.Tick > 172100 && e.Tick < 172320) TestContext.WriteLine($"  pass t={e.Tick} by {e.PasserId} to {e.IntendedReceiverId} target ({e.Target.X:0.0},{e.Target.Z:0.0}) ballv {sim.Ball.Vel.X:0.0},{sim.Ball.Vel.Y:0.0},{sim.Ball.Vel.Z:0.0} choice {brain.LastChoice[1].Kind} r {brain.LastChoice[1].Receiver}"); });
+            sim.Events.Subscribe<BallTouched>(e => { if (e.Tick > 172100 && e.Tick < 172320) TestContext.WriteLine($"  touch t={e.Tick} by {e.PlayerId} {e.Part}"); });
+            while (sim.Period != Period.FullTime && shown < 12)
+            {
+                sim.Step(empty);
+                for (int side = 0; side < 2; side++)
+                {
+                    int k = sim.Keeper((TeamSide)side);
+                    if (sim.RestartPending || sim.Players[k].Vel.Length >= 0.3f) { slowS[side] = 0; continue; }
+                    int slow = ++slowS[side];
+                    if (slow > 200 && slow % 60 == 0 && shown++ < 12)
+                        TestContext.WriteLine($"t={sim.Tick} keeper {k} slow {slow / 60f:0.0}s hold {sim.KeeperHolding} poss {sim.Possessor} duty {brain.DutyOf(k)} canStrike {sim.CanStrike(k)} holdTicks {sim.HoldTicks} pos ({sim.Players[k].Pos.X:0.0},{sim.Players[k].Pos.Z:0.0}) ball ({sim.Ball.Pos.X:0.0},{sim.Ball.Pos.Y:0.0},{sim.Ball.Pos.Z:0.0}) v {sim.Ball.Vel.Length:0.0}");
+                }
+            }
+        }
     }
 }

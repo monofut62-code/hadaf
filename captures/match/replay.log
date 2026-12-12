@@ -14,7 +14,7 @@ NullGfxDevice:
     Renderer: Null Device
     Vendor:   Unity Technologies
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.008 seconds
+- Finished resetting the current domain, in  0.009 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -22,8 +22,9 @@ Begin MonoManager ReloadAssembly
 [Physics::Module] Integration Version: 1.0.0
 [Physics::Module] Threading Mode: Multi-Threaded
 Microsoft Media Foundation video decoding to texture disabled: graphics device is Null, only Direct3D 11 and Direct3D 12 (only on desktop) are supported for hardware-accelerated video decoding.
-UnloadTime: 0.426500 ms
-HADAF_REPLAY ticks=1 expected=1 mismatches=0 final=7a3f5df7dff1fc1c result=MATCH
+UnloadTime: 0.469900 ms
+HADAF_MATCH seed=7 half=60 difficulty=3
+HADAF_REPLAY ticks=7200 expected=7200 mismatches=0 final=53325458f55b37c7 result=MATCH
 [Physics::Module] Cleanup current backend.
 [Physics::Module] Id: 0xf2b8ea05
 Input System module state changed to: ShutdownInProgress.

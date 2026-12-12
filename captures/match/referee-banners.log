@@ -1,0 +1,58 @@
+Mono path[0] = 'C:/Users/ayoub/Documents/Claude/Football-Game/game/Builds/Match/Hadaf_Data/Managed'
+Mono config path = 'C:/Users/ayoub/Documents/Claude/Football-Game/game/Builds/Match/MonoBleedingEdge/etc'
+CodeReloadManager initialized
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.6.12f1 (ab2f669eaf9f)
+[EntityIdStore] init: VM path (explicit commit), pageSize=4096, blockCount=262144, entitiesPerBlock=1024, blocksPerSlotPage=0, slots reserved=4294967296 bytes
+[Subsystems] Discovering subsystems at path C:/Users/ayoub/Documents/Claude/Football-Game/game/Builds/Match/Hadaf_Data/UnitySubsystems
+[D3D12 Device Filter] Vendor Name: Intel
+[D3D12 Device Filter] Device Name: Intel(R) Iris(R) Xe Graphics
+[D3D12 Device Filter] Driver Version: 32.0.101.7076
+[D3D12 Device Filter] Feature Level: 12.1
+[D3D12 Device Filter] Graphics Memory: 8013 MB
+[D3D12 Device Filter] Processor Count: 12
+[D3D12 Device Filter] Device Type: Integrated
+[D3D12 Device Filter] D3D12 API denied by user filter: {"Vendor": "Intel", "Device Type:": Integrated}
+GfxDevice: creating device client; kGfxThreadingModeClientWorkerJobs
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: Intel(R) Iris(R) Xe Graphics (ID=0xa7a1)
+    Vendor:   Intel
+    VRAM:     8013 MB
+    Driver:   32.0.101.7076
+Begin MonoManager ReloadAssembly
+- Finished resetting the current domain, in  0.010 seconds
+[Physics::Module] Selected backend (deferred post-plugins).
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+<RI> Initializing input.
+Using Windows.Gaming.Input
+<RI> Input initialized.
+UnloadTime: 1.771000 ms
+HADAF_MATCH seed=11 half=600 difficulty=3
+HADAF_REF tick=2103 banner=hud.card.yellow
+HADAF_REF tick=2103 banner=hud.advantage
+HADAF_REF tick=5112 banner=hud.offside
+HADAF_REF tick=12591 banner=hud.card.red
+HADAF_REF tick=13091 banner=hud.card.red
+HADAF_REF tick=13657 banner=hud.offside
+HADAF_REF tick=49068 banner=hud.card.yellow
+HADAF_REF tick=50498 banner=hud.advantage
+HADAF_REF tick=55116 banner=hud.card.yellow
+HADAF_REF tick=61448 banner=hud.card.red
+HADAF_REF tick=63477 banner=hud.card.yellow
+HADAF_REF tick=67281 banner=hud.offside
+HADAF_REF tick=71195 banner=hud.advantage
+HADAF_RECORD path=C:/Users/ayoub/AppData/LocalLow/DefaultCompany/Hadaf\replays\match-20261212-144400-11.hadafreplay ticks=72000 final=4e5133258368e5e9
+HADAF_FUNC done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\referee-banners.txt
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input Polling Thread exited.
+Input System module state changed to: Shutdown.
+CodeReloadManager destroyed

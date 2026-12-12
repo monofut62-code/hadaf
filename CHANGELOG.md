@@ -1,5 +1,18 @@
 # Changelog
 
+## [M3] - 2026-12-12 (awaiting the user's review; no tag yet)
+
+### Added
+- Referee (Laws 5, 11, 12, 13): offside, foul severity, cautions and sendings-off, DOGSO/SPA, advantage with call-back, referee position and line of sight, strictness; Law 12.2 (blocking a keeper's release).
+- Football AI `Hadaf.Sim.AI.FootballBrain`: team, role, action and steering layers; angle-bisector goalkeeper; five formations; team instructions; five difficulty levels (`data/config/ai.json`).
+- AI-vs-AI harness `tools/ci/run-ai-harness.ps1` with the sourced §6 ranges.
+- Match player: `-difficulty 1..5` (stored in recordings, format 2); HUD banners for cards, offside and advantage; AI debug overlays F4 slots, F5 decisions, F6 pitch control.
+
+### Changed
+- Sim rules for humans and AI: a controlled ball is won only with a tackle; uncontrollable balls deflect off the body; exact pass aim within 4°.
+- AI cost: launch-speed table for pass rating, cached throw-in show points.
+- M1 debug overlay cost 0.7–0.8 → 0.25 ms per frame (B-015).
+
 ## [M2] - 2026-12-12 (awaiting the user's play-test and sign-off)
 
 ### Added

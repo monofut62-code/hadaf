@@ -107,7 +107,13 @@ namespace Hadaf.EditorTools
             director.View = view; director.BroadcastCamera = bc; director.Hud = hud;
             match.AddComponent<Hadaf.Modes.FunctionalTest>().Director = director;
             match.AddComponent<Hadaf.Modes.PadFunctionalTest>().Director = director;
-            if (!hud.Font || !view.MarkerMaterial) throw new Exception("Match scene: HUD font or marker material missing");
+            // AI debug overlays (M3, AI Architecture §7): off by default, F4/F5/F6 or -aioverlays.
+            var ai = new GameObject("AiOverlay").AddComponent<AiOverlay>();
+            ai.View = view;
+            ai.HeatMaterial = TransparentUnlitMat("Mat_AiHeat");
+            ai.HomeSlotMaterial = UnlitMat("Mat_AiSlotHome", new Color(0.55f, 1.0f, 0.75f));
+            ai.AwaySlotMaterial = UnlitMat("Mat_AiSlotAway", new Color(1.0f, 0.86f, 0.55f));
+            if (!hud.Font || !view.MarkerMaterial || !ai.HeatMaterial) throw new Exception("Match scene: HUD font, marker or overlay material missing");
 
             EditorSceneManager.SaveScene(scene, MatchScenePath);
             AssetDatabase.SaveAssets();
@@ -208,6 +214,28 @@ namespace Hadaf.EditorTools
             m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
             m.SetColor("_BaseColor", c);
             AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
+        /// URP Unlit, transparent (alpha blended, no depth write, both faces): for debug heat maps.
+        static Material TransparentUnlitMat(string name)
+        {
+            string path = $"{MatDir}/{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!m)
+            {
+                Directory.CreateDirectory(MatDir);
+                m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f); m.SetFloat("_Cull", 0f); m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One); m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(m);
             return m;
         }
 

@@ -1,0 +1,96 @@
+Mono path[0] = 'C:/Users/ayoub/Documents/Claude/Football-Game/game/Builds/Benchmark/Hadaf_Data/Managed'
+Mono config path = 'C:/Users/ayoub/Documents/Claude/Football-Game/game/Builds/Benchmark/MonoBleedingEdge/etc'
+CodeReloadManager initialized
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.6.12f1 (ab2f669eaf9f)
+[EntityIdStore] init: VM path (explicit commit), pageSize=4096, blockCount=262144, entitiesPerBlock=1024, blocksPerSlotPage=0, slots reserved=4294967296 bytes
+[Subsystems] Discovering subsystems at path C:/Users/ayoub/Documents/Claude/Football-Game/game/Builds/Benchmark/Hadaf_Data/UnitySubsystems
+[D3D12 Device Filter] Vendor Name: Intel
+[D3D12 Device Filter] Device Name: Intel(R) Iris(R) Xe Graphics
+[D3D12 Device Filter] Driver Version: 32.0.101.7076
+[D3D12 Device Filter] Feature Level: 12.1
+[D3D12 Device Filter] Graphics Memory: 8013 MB
+[D3D12 Device Filter] Processor Count: 12
+[D3D12 Device Filter] Device Type: Integrated
+[D3D12 Device Filter] D3D12 API denied by user filter: {"Vendor": "Intel", "Device Type:": Integrated}
+GfxDevice: creating device client; kGfxThreadingModeClientWorkerJobs
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: Intel(R) Iris(R) Xe Graphics (ID=0xa7a1)
+    Vendor:   Intel
+    VRAM:     8013 MB
+    Driver:   32.0.101.7076
+Begin MonoManager ReloadAssembly
+- Finished resetting the current domain, in  0.008 seconds
+[Physics::Module] Selected backend (deferred post-plugins).
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+<RI> Initializing input.
+Using Windows.Gaming.Input
+<RI> Input initialized.
+UnloadTime: 2.570300 ms
+HADAF_BENCH {
+  "schema": 1,
+  "date": "2026-12-12 14:47",
+  "engine": "Unity 6000.6.12f1",
+  "scripting_backend": "WindowsPlayer Mono",
+  "graphics_api": "Direct3D11",
+  "gpu": "Intel(R) Iris(R) Xe Graphics",
+  "cpu": "13th Gen Intel(R) Core(TM) i5-1334U",
+  "cpu_logical_cores": 12,
+  "system_ram_mb": 16027,
+  "resolution": "1600x900",
+  "render_scale": 1,
+  "render_pipeline": "Hadaf_URP",
+  "quality_level": "Ultra",
+  "scene": "graybox match: pitch, goal frames, 22 players, ball; scripted bot",
+  "seed": 2026,
+  "warmup_s": 3,
+  "measured_s": 38.124,
+  "frames": 7662,
+  "frames_excluded_screenshot": 0,
+  "avg_fps": 200.925,
+  "frame_ms_avg": 4.977,
+  "frame_ms_p50": 4.836,
+  "frame_ms_p95": 7.006,
+  "frame_ms_p99": 8.573,
+  "frame_ms_max": 21.431,
+  "one_percent_low_fps": 116.652,
+  "hitches_over_50ms": 0,
+  "cpu_main_ms_avg": 4.931,
+  "cpu_main_ms_p99": 8.432,
+  "cpu_render_ms_avg": 0.518,
+  "gpu_ms_avg": 1.917,
+  "gpu_ms_p99": 3.311,
+  "frame_timing_samples": 6844,
+  "frame_timing_invalid_samples": 1,
+  "frame_timing_invalid_gpu_main_render": "0/1/0",
+  "frame_timing_zero_gpu_main_render": "816/0/0",
+  "process_cpu_percent": 42.897,
+  "sim_ticks": 2288,
+  "sim_us_per_tick_avg": 169.403,
+  "sim_us_per_tick_p99": 648.5,
+  "startup_to_ready_s": 4.226,
+  "scene_setup_ms": 1512.818,
+  "working_set_mb_start": 393.305,
+  "working_set_mb_end": 377.504,
+  "private_mb_start": 595.387,
+  "private_mb_end": 520.949,
+  "unity_allocated_mb": 284.219,
+  "unity_reserved_mb": 537.063,
+  "managed_heap_mb": 5.418,
+  "total_ticks": 2318,
+  "state_hash": "d8cd74b96215bd0b",
+  "headless_replay_matches": true
+}
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input Polling Thread exited.
+Input System module state changed to: Shutdown.
+CodeReloadManager destroyed

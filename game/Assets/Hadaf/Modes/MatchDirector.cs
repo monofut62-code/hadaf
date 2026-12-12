@@ -9,6 +9,7 @@ using Hadaf.InputBridge;
 using Hadaf.Platform;
 using Hadaf.Presentation;
 using Hadaf.Sim;
+using Hadaf.Sim.AI;
 using Hadaf.Sim.Data;
 using Hadaf.Sim.Events;
 using Hadaf.Sim.Input;
@@ -50,6 +51,7 @@ namespace Hadaf.Modes
         readonly HumanInput _input = new HumanInput();
         CommandLine _cl;
         ulong _seed;
+        int _difficulty = 3;                               // AI level 1-5 (-difficulty N; menus come in M5)
         float _acc;
         Replay _record, _replay;
         int _replayMismatches = -1;
@@ -112,6 +114,7 @@ namespace Hadaf.Modes
             _cl = CommandLine.Current;
             _cfg = ConfigSource.LoadSim();
             if (_cl.Has("halfseconds")) _cfg.Clock.MatchHalfSeconds = (int)_cl.Get("halfseconds", (float)_cfg.Clock.MatchHalfSeconds);
+            if (_cl.Has("difficulty")) _difficulty = Math.Max(1, Math.Min(5, (int)_cl.Get("difficulty", 3f)));
             _teams = MatchTeams.FromJson(ConfigSource.Read("teams/graybox.json"));
             QualitySettings.vSyncCount = 1;
             Application.targetFrameRate = -1;
@@ -119,6 +122,7 @@ namespace Hadaf.Modes
             {
                 _replay = Replay.Load(_cl.Get("replay", ""));
                 _cfg.Clock.MatchHalfSeconds = _replay.HalfSeconds;
+                _difficulty = _replay.Difficulty;
                 _replayMismatches = 0;
                 if (_cl.Has("verify")) { MaxTicksPerFrame = 100000; QualitySettings.vSyncCount = 0; }
                 NewMatch(_replay.Seed);
@@ -132,15 +136,31 @@ namespace Hadaf.Modes
             _seed = seed;
             View.Clear();
             Sim = new MatchSimulation(_cfg, seed, "dry", _teams);
+            if (Sim.Brain is FootballBrain brain) brain.Teams[0].Difficulty = brain.Teams[1].Difficulty = Difficulty.Of(_difficulty);
+            Debug.Log($"HADAF_MATCH seed={seed} half={_cfg.Clock.MatchHalfSeconds} difficulty={_difficulty}");
             Sim.Events.Subscribe<GoalScored>(e => Banner("hud.goal", 2.5f));
+            // Referee decisions (M3): cards, offside and advantage.
+            Sim.Events.Subscribe<FoulCommitted>(e =>
+            {
+                if (e.Card == CardColour.Yellow) Banner("hud.card.yellow", 2.5f);
+                else if (e.Card == CardColour.SecondYellow || e.Card == CardColour.Red) Banner("hud.card.red", 3f);
+            });
+            Sim.Events.Subscribe<OffsideCalled>(e => Banner("hud.offside", 2.5f));
+            Sim.Events.Subscribe<AdvantagePlayed>(e => Banner("hud.advantage", 1.5f));
             View.Bind(Sim);
             if (BroadcastCamera) BroadcastCamera.Target = View.Ball;
             if (Hud) Hud.SetTeams(_teams.HomeClubKey, _teams.AwayClubKey);
-            _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = "graybox" };
+            _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = "graybox", Difficulty = _difficulty };
             _saved = false; _acc = 0f; Paused = false;
         }
 
-        void Banner(string key, float seconds) { _bannerKey = key; _bannerUntil = Time.unscaledTime + seconds; }
+        void Banner(string key, float seconds)
+        {
+            // A card stays up over an advantage signalled for the same foul (the caution follows at the next stoppage).
+            if (key == "hud.advantage" && _bannerKey != null && _bannerKey.StartsWith("hud.card") && Time.unscaledTime < _bannerUntil) return;
+            _bannerKey = key; _bannerUntil = Time.unscaledTime + seconds;
+            if (key.StartsWith("hud.card") || key == "hud.offside" || key == "hud.advantage") Debug.Log($"HADAF_REF tick={Sim.Tick} banner={key}");   // evidence for the player checks
+        }
 
         void Update()
         {
@@ -247,6 +267,7 @@ namespace Hadaf.Modes
                 case Restart.GoalKick: return "hud.restart.goal_kick";
                 case Restart.CornerKick: return "hud.restart.corner";
                 case Restart.Penalty: return "hud.restart.penalty";
+                case Restart.FreeKickIndirect: return "hud.restart.indirect_free_kick";
                 default: return "hud.restart.free_kick";
             }
         }
@@ -268,10 +289,11 @@ namespace Hadaf.Modes
         void OnApplicationQuit() => SaveRecording();
     }
 
-    /// A recorded match: seed, half length, one controller-0 command per tick and the state hash after it.
+    /// A recorded match: seed, half length, AI difficulty, one controller-0 command per tick and the state hash after it.
+    /// Format 1 files (M2) have no difficulty and load as level 3; their hashes predate the M3 AI and no longer match.
     public sealed class Replay
     {
-        public ulong Seed; public int HalfSeconds; public string Teams = "graybox";
+        public ulong Seed; public int HalfSeconds; public string Teams = "graybox"; public int Difficulty = 3;
         public readonly List<PlayerCommand> Commands = new List<PlayerCommand>();
         public readonly List<ulong> Hashes = new List<ulong>();
         public int Ticks => Commands.Count;
@@ -281,7 +303,7 @@ namespace Hadaf.Modes
         public void Save(string path)
         {
             var sb = new StringBuilder(Ticks * 32);
-            sb.Append("HADAFREPLAY 1 seed=").Append(Seed).Append(" half=").Append(HalfSeconds).Append(" teams=").Append(Teams).Append(" ticks=").Append(Ticks).Append('\n');
+            sb.Append("HADAFREPLAY 2 seed=").Append(Seed).Append(" half=").Append(HalfSeconds).Append(" teams=").Append(Teams).Append(" difficulty=").Append(Difficulty).Append(" ticks=").Append(Ticks).Append('\n');
             for (int i = 0; i < Ticks; i++)
             {
                 var c = Commands[i];
@@ -293,13 +315,14 @@ namespace Hadaf.Modes
         public static Replay Load(string path)
         {
             var lines = File.ReadAllLines(path);
-            if (lines.Length == 0 || !lines[0].StartsWith("HADAFREPLAY 1 ")) throw new FormatException("not a Hadaf replay: " + path);
+            if (lines.Length == 0 || !(lines[0].StartsWith("HADAFREPLAY 1 ") || lines[0].StartsWith("HADAFREPLAY 2 "))) throw new FormatException("not a Hadaf replay: " + path);
             var r = new Replay();
             foreach (var part in lines[0].Split(' '))
             {
                 if (part.StartsWith("seed=")) r.Seed = ulong.Parse(part.Substring(5), CultureInfo.InvariantCulture);
                 else if (part.StartsWith("half=")) r.HalfSeconds = int.Parse(part.Substring(5), CultureInfo.InvariantCulture);
                 else if (part.StartsWith("teams=")) r.Teams = part.Substring(6);
+                else if (part.StartsWith("difficulty=")) r.Difficulty = int.Parse(part.Substring(11), CultureInfo.InvariantCulture);
             }
             for (int i = 1; i < lines.Length; i++)
             {

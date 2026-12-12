@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &111437721
+--- !u!1 &12239556
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,9 +127,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 111437724}
-  - component: {fileID: 111437723}
-  - component: {fileID: 111437722}
+  - component: {fileID: 12239559}
+  - component: {fileID: 12239558}
+  - component: {fileID: 12239557}
   m_Layer: 0
   m_Name: BroadcastCamera
   m_TagString: Untagged
@@ -137,13 +137,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &111437722
+--- !u!114 &12239557
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111437721}
+  m_GameObject: {fileID: 12239556}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9678ed0feda5046459377f34cb097172, type: 3}
@@ -155,13 +155,13 @@ MonoBehaviour:
   FieldOfView: 32
   Follow: 2.5
   MaxPan: 30
---- !u!20 &111437723
+--- !u!20 &12239558
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111437721}
+  m_GameObject: {fileID: 12239556}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 1
@@ -206,13 +206,13 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &111437724
+--- !u!4 &12239559
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 111437721}
+  m_GameObject: {fileID: 12239556}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -221,7 +221,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &146766605
+--- !u!1 &704418512
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -229,174 +229,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 146766610}
-  - component: {fileID: 146766609}
-  - component: {fileID: 146766608}
-  - component: {fileID: 146766607}
-  - component: {fileID: 146766606}
-  m_Layer: 0
-  m_Name: Match
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &146766606
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 146766605}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 17c8c5a0896fb674aa2ad7604da90af2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hadaf.Modes::Hadaf.Modes.PadFunctionalTest
-  Director: {fileID: 146766608}
---- !u!114 &146766607
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 146766605}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c7ae2763e9220b645907aadd146e411f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hadaf.Modes::Hadaf.Modes.FunctionalTest
-  Director: {fileID: 146766608}
---- !u!114 &146766608
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 146766605}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8ac964694bc12e64283d4dfbeb7748af, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hadaf.Modes::Hadaf.Modes.MatchDirector
-  View: {fileID: 146766609}
-  BroadcastCamera: {fileID: 111437722}
-  Hud: {fileID: 765095870}
-  MaxTicksPerFrame: 4
-  ForcedTicks: -1
-  WatchPads: 1
---- !u!114 &146766609
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 146766605}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1c62449233e776746a1d469fc5b345ea, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hadaf.Presentation::Hadaf.Presentation.MatchView
-  PitchMaterial: {fileID: 2100000, guid: 05aab06ffb9b7bb4a9483781910fc707, type: 2}
-  BallMaterial: {fileID: 2100000, guid: be0ed1b4602f0e64dadde685c369f8de, type: 2}
-  HomeMaterial: {fileID: 2100000, guid: 2ee577cb84cba3346ab72d89d03b397b, type: 2}
-  AwayMaterial: {fileID: 2100000, guid: 5be53b1192bc119488795865bc4a95fc, type: 2}
-  FrameMaterial: {fileID: 2100000, guid: 56f80192a9da91a40b6d395a79e489c0, type: 2}
-  MarkerMaterial: {fileID: 2100000, guid: 3da99dd6f9bd7e8488bc522de96c590d, type: 2}
---- !u!4 &146766610
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 146766605}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &765095869
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 765095872}
-  - component: {fileID: 765095871}
-  - component: {fileID: 765095870}
-  m_Layer: 0
-  m_Name: MatchHud
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &765095870
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 765095869}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e4f14bbc957aeeb4793436fec6f99bc5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Hadaf.UI::Hadaf.UI.MatchHud
-  Font: {fileID: 12800000, guid: 887e7b52d913abd498a771a9ab594ef2, type: 3}
---- !u!114 &765095871
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 765095869}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
-  m_PanelSettings: {fileID: 11400000, guid: 97742adb5b6fa72439bdbb9d58bad95b, type: 2}
-  m_ParentUI: {fileID: 0}
-  sourceAsset: {fileID: 0}
-  m_SortingOrder: 0
-  m_Position: 0
-  m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 1920
-  m_WorldSpaceHeight: 1080
-  m_PivotReferenceSize: 0
-  m_Pivot: 0
-  m_WorldSpaceCollider: {fileID: 0}
---- !u!4 &765095872
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 765095869}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &777852629
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 777852631}
-  - component: {fileID: 777852630}
+  - component: {fileID: 704418514}
+  - component: {fileID: 704418513}
   m_Layer: 0
   m_Name: Sun
   m_TagString: Untagged
@@ -404,13 +238,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!108 &777852630
+--- !u!108 &704418513
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777852629}
+  m_GameObject: {fileID: 704418512}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
@@ -469,15 +303,232 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!4 &777852631
+--- !u!4 &704418514
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777852629}
+  m_GameObject: {fileID: 704418512}
   serializedVersion: 2
   m_LocalRotation: {x: 0.40305823, y: -0.27253202, z: 0.12708378, w: 0.8643611}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &808421359
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 808421362}
+  - component: {fileID: 808421361}
+  - component: {fileID: 808421360}
+  m_Layer: 0
+  m_Name: MatchHud
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &808421360
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 808421359}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e4f14bbc957aeeb4793436fec6f99bc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hadaf.UI::Hadaf.UI.MatchHud
+  Font: {fileID: 12800000, guid: 887e7b52d913abd498a771a9ab594ef2, type: 3}
+--- !u!114 &808421361
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 808421359}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
+  m_PanelSettings: {fileID: 11400000, guid: 97742adb5b6fa72439bdbb9d58bad95b, type: 2}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 0}
+  m_SortingOrder: 0
+  m_Position: 0
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 1920
+  m_WorldSpaceHeight: 1080
+  m_PivotReferenceSize: 0
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
+--- !u!4 &808421362
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 808421359}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &991059900
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 991059902}
+  - component: {fileID: 991059901}
+  m_Layer: 0
+  m_Name: AiOverlay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &991059901
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 991059900}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 991a707d2b04c8541ae42e8ab76e3a8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hadaf.DebugTools::Hadaf.DebugTools.AiOverlay
+  View: {fileID: 1821849346}
+  HeatMaterial: {fileID: 2100000, guid: 1326c70d036eae4419a5ffadde87d896, type: 2}
+  HomeSlotMaterial: {fileID: 2100000, guid: 2f7387df311477f4bb70cb5711dec689, type: 2}
+  AwaySlotMaterial: {fileID: 2100000, guid: 32719c69ef48137459807b1cb79142dc, type: 2}
+  ShowSlots: 0
+  ShowDecisions: 0
+  ShowHeat: 0
+--- !u!4 &991059902
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 991059900}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1821849345
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1821849350}
+  - component: {fileID: 1821849346}
+  - component: {fileID: 1821849349}
+  - component: {fileID: 1821849348}
+  - component: {fileID: 1821849347}
+  m_Layer: 0
+  m_Name: Match
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1821849346
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1821849345}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c62449233e776746a1d469fc5b345ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hadaf.Presentation::Hadaf.Presentation.MatchView
+  PitchMaterial: {fileID: 2100000, guid: 05aab06ffb9b7bb4a9483781910fc707, type: 2}
+  BallMaterial: {fileID: 2100000, guid: be0ed1b4602f0e64dadde685c369f8de, type: 2}
+  HomeMaterial: {fileID: 2100000, guid: 2ee577cb84cba3346ab72d89d03b397b, type: 2}
+  AwayMaterial: {fileID: 2100000, guid: 5be53b1192bc119488795865bc4a95fc, type: 2}
+  FrameMaterial: {fileID: 2100000, guid: 56f80192a9da91a40b6d395a79e489c0, type: 2}
+  MarkerMaterial: {fileID: 2100000, guid: 3da99dd6f9bd7e8488bc522de96c590d, type: 2}
+--- !u!114 &1821849347
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1821849345}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17c8c5a0896fb674aa2ad7604da90af2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hadaf.Modes::Hadaf.Modes.PadFunctionalTest
+  Director: {fileID: 1821849349}
+--- !u!114 &1821849348
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1821849345}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7ae2763e9220b645907aadd146e411f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hadaf.Modes::Hadaf.Modes.FunctionalTest
+  Director: {fileID: 1821849349}
+--- !u!114 &1821849349
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1821849345}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8ac964694bc12e64283d4dfbeb7748af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Hadaf.Modes::Hadaf.Modes.MatchDirector
+  View: {fileID: 1821849346}
+  BroadcastCamera: {fileID: 12239557}
+  Hud: {fileID: 808421360}
+  MaxTicksPerFrame: 4
+  ForcedTicks: -1
+  WatchPads: 1
+--- !u!4 &1821849350
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1821849345}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -488,7 +539,8 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 777852631}
-  - {fileID: 111437724}
-  - {fileID: 146766610}
-  - {fileID: 765095872}
+  - {fileID: 704418514}
+  - {fileID: 12239559}
+  - {fileID: 1821849350}
+  - {fileID: 808421362}
+  - {fileID: 991059902}

@@ -1,0 +1,15 @@
+tick=396 ball_pos=(38.24, 1.12, 3.54) ball_speed=19.0 m/s
+graph: shown=True frames=300 avg_ms=4.73 p99_ms=7.65 max_ms=15.0 hitches=0
+prediction: shown=True points=360 horizon_s=2.99 contacts=1 first_contact=(11.91, 0.11, 19.83) end=(9.52, 1.56, 21.30)
+event_log: shown=True total_seen=10 lines=10
+  00:00.02  Shot     #10 20.5 m/s spin 12.0 rad/s
+  00:00.02  Touch    #10 RightFoot out 20.5 m/s
+  00:04.42  Possess  #11
+  00:04.42  Save     #11 caught
+  00:04.42  Touch    #11 Hand out 0.0 m/s
+  00:05.98  Loose    (was #11)
+  00:05.98  Pass     #11 -> #15
+  00:05.98  Touch    #11 RightFoot out 11.5 m/s
+  00:06.52  Pass     #14 -> #19
+  00:06.52  Touch    #14 RightFoot out 19.9 m/s
+overlay_cost_ms_avg=0.247 over 1201 frames (CPU, main thread, excluding UI Toolkit render)

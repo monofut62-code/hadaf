@@ -53,6 +53,7 @@ namespace Hadaf.Sim.AI
         readonly bool[] _lastSprint = new bool[22];
         readonly Duty[] _duty = new Duty[22];
         readonly int[] _holdFor = new int[2];
+        int _lastHolding = -1;
         readonly bool[] _taken = new bool[22];
 
         /// Debug: the last carrier decision of each team (for overlays and tests).
@@ -163,9 +164,12 @@ namespace Hadaf.Sim.AI
                 int hsg = s.AttackSign(hs);
                 _lastMove[holder] = (new Vec3(hsg * s.HalfLength, 0f, 0f) - s.Players[holder].Pos).Flat.Normalized * 0.7f;
                 _lastSprint[holder] = false;
-                if (s.KeeperHolding == holder) _holdFor[S(s.Players[holder].Side)] = (int)((1.0f + s.AiRng.NextFloat()) * Hz(s));
             }
+            // A keeper picking the ball up (also after first controlling it with the feet) holds it 1-2 s.
+            if (s.KeeperHolding >= 0 && s.KeeperHolding != _lastHolding)
+                _holdFor[S(s.Players[s.KeeperHolding].Side)] = (int)((1.0f + s.AiRng.NextFloat()) * Hz(s));
             _lastPossessor = holder;
+            _lastHolding = s.KeeperHolding;
         }
 
         // ---- Team layer ----
@@ -223,7 +227,7 @@ namespace Hadaf.Sim.AI
             for (int i = 0; i < 22; i++) { _duty[i] = s.IsKeeper(i) ? Duty.Keeper : Duty.Shape; _mark[i] = -1; }
             if (s.RestartPending) { for (int i = 0; i < 22; i++) _duty[i] = Duty.Restart; return; }
             int holder = s.KeeperHolding >= 0 ? s.KeeperHolding : s.Possessor;
-            if (holder >= 0) _duty[holder] = Duty.Carrier;
+            if (holder >= 0 && !s.IsKeeper(holder)) _duty[holder] = Duty.Carrier;   // a keeper with the ball distributes (Keeper)
             if (s.PassReceiver >= 0 && s.Possessor < 0 && s.KeeperHolding < 0 && s.Tick - s.PassTick < 180) _duty[s.PassReceiver] = Duty.Receiver;
             for (int i = 0; i < 22; i++) if (_runUntil[i] > s.Tick && _duty[i] == Duty.Shape) _duty[i] = Duty.Runner;
             int team = TeamInPossession(s);
@@ -234,6 +238,12 @@ namespace Hadaf.Sim.AI
                 Vec3 pb = PBall(s, side, out var pv);
                 pb = pb.Flat + pv.Flat * 0.4f;
                 int first = Nearest(s, ts, pb, -1, -1), second = Nearest(s, ts, pb, first, -1);
+                if (s.KeeperHolding >= 0)
+                {
+                    // Law 12.2: nobody may stop a keeper releasing the ball from the hands. Drop off and mark.
+                    AssignMarkers(s, side);
+                    continue;
+                }
                 if (first >= 0 && !human[first]) _duty[first] = team < 0 ? Duty.Chaser : Duty.Presser;
                 if (team < 0) continue;                                   // loose ball: one chaser per team
                 // Second presser on a trigger: back pass, heavy touch, near the touchline, or in the team's press zone.
@@ -782,7 +792,7 @@ namespace Hadaf.Sim.AI
             float m = float.MaxValue;
             // Ground passes use the sim's own pace: launched so the ball arrives at Strike.ArrivalSpeed, decelerating
             // roughly linearly with distance on the way.
-            float va = Strike.ArrivalSpeed(len), v0 = lofted ? speed : Strike.RollingLaunchSpeed(s.Ball, Math.Max(len, 1f), va);
+            float va = Strike.ArrivalSpeed(len), v0 = lofted ? speed : Strike.EstimatedPassLaunchSpeed(s.Ball, len);
             if (!lofted)
             {
                 for (int k = 1; k <= 6; k++)
@@ -899,9 +909,15 @@ namespace Hadaf.Sim.AI
                     LastChoice[(int)p.Side] = new ActionOption { Kind = ActionKind.Pass, Receiver = t, Target = s.Players[t].Pos };
                     return Cmd((s.Players[t].Pos - p.Pos).Flat.Normalized * 0.35f, false, ActionButtons.Pass, 0.3f);
                 }
+                // A thrower waiting for a teammate to get free looks again every 0.1 s, not every tick (M3 P10: rating
+                // all options each tick while waiting was most of the AI's cost).
+                if (s.Tick < _nextDecision[i]) return Cmd(Vec3.Zero, false);
                 var best = BestAction(s, i, true);
                 if (r.Type == Restart.ThrowIn && best.P < 0.6f && s.Tick - _atSpotSince[i] < 3 * RestartWait(s, r.Type))
+                {
+                    _nextDecision[i] = s.Tick + Math.Max(1, Hz(s) / 10);
                     return Cmd(Vec3.Zero, false);                                  // nobody free yet: wait for a teammate to show
+                }
                 _atSpotSince[i] = -1;
                 if (r.Type == Restart.FreeKickIndirect && best.Kind == ActionKind.Shot) best.Kind = ActionKind.Clear;   // no goal directly (Law 13)
                 if (r.Type == Restart.CornerKick && best.Kind != ActionKind.LobPass)
@@ -985,9 +1001,24 @@ namespace Hadaf.Sim.AI
 
         /// At a throw-in the three outfield teammates nearest the spot come to show for the ball: each takes the most
         /// open of a set of points 6–14 m from the thrower (nearest teammate picks first), so the thrower has options.
+        // The three show points are worked out once for the team and kept for RoleTicks (M3 P10: every teammate
+        // recomputing them every tick was most of the AI's cost at throw-ins).
+        readonly int[] _showWho = new int[3];
+        readonly Vec3[] _showAt = new Vec3[3];
+        int _showN, _showTick = int.MinValue;
+        Vec3 _showSpot; TeamSide _showTeam;
+
         Vec3? ThrowInShow(MatchSimulation s, int i, RestartInfo r)
         {
-            var side = s.Players[i].Side;
+            if (s.Tick - _showTick >= RoleTicks || s.Tick < _showTick || !_showSpot.Equals(r.Spot) || _showTeam != r.Team)
+            { ComputeThrowInShow(s, r); _showTick = s.Tick; _showSpot = r.Spot; _showTeam = r.Team; }
+            for (int k = 0; k < _showN; k++) if (_showWho[k] == i) return _showAt[k];
+            return null;
+        }
+
+        void ComputeThrowInShow(MatchSimulation s, RestartInfo r)
+        {
+            var side = r.Team;
             int taker = Taker(s);
             Span3 near = default; int n = 0;
             for (int pass = 0; pass < 3; pass++)
@@ -1002,14 +1033,10 @@ namespace Hadaf.Sim.AI
                 if (best < 0) break;
                 near.Set(n++, best);
             }
-            int rank = -1;
-            for (int k = 0; k < n; k++) if (near.Get(k) == i) rank = k;
-            if (rank < 0) return null;
+            _showN = n;
             int sgn = s.AttackSign(side);
             float inward = -Math.Sign(r.Spot.Z);
-            Vec3 c0 = default, c1 = default;
-            Vec3 chosen = r.Spot.Flat;
-            for (int k = 0; k <= rank; k++)
+            for (int k = 0; k < n; k++)
             {
                 float bestOpen = float.MinValue; Vec3 bestPt = r.Spot.Flat;
                 for (int a = 0; a < 7; a++)
@@ -1019,18 +1046,16 @@ namespace Hadaf.Sim.AI
                         float dist = 6f + 4f * d;
                         Vec3 pt = r.Spot.Flat + new Vec3((float)Math.Cos(ang) * sgn * dist, 0f, (float)Math.Sin(ang + Math.PI / 2) * inward * dist);
                         if (Math.Abs(pt.Z) > s.HalfWidth - 1.5f || Math.Abs(pt.X) > s.HalfLength - 2f) continue;
-                        if (k > 0 && (pt - c0).Length < 6f) continue;
-                        if (k > 1 && (pt - c1).Length < 6f) continue;
+                        if (k > 0 && (pt - _showAt[0]).Length < 6f) continue;
+                        if (k > 1 && (pt - _showAt[1]).Length < 6f) continue;
                         float open = float.MaxValue;
                         for (int j = 0; j < 22; j++)
                             if (s.Players[j].Side != side && !s.SentOff(j)) open = Math.Min(open, (s.Players[j].Pos - pt).Flat.Length);
                         float score = Math.Min(open, 8f) + 0.15f * (pt.X - r.Spot.X) * sgn;
                         if (score > bestOpen) { bestOpen = score; bestPt = pt; }
                     }
-                if (k == 0) c0 = bestPt; else if (k == 1) c1 = bestPt;
-                chosen = bestPt;
+                _showWho[k] = near.Get(k); _showAt[k] = bestPt;
             }
-            return chosen;
         }
 
         struct Span3

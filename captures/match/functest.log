@@ -23,7 +23,7 @@ Direct3D:
     VRAM:     8013 MB
     Driver:   32.0.101.7076
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.010 seconds
+- Finished resetting the current domain, in  0.012 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -33,17 +33,18 @@ Begin MonoManager ReloadAssembly
 <RI> Initializing input.
 Using Windows.Gaming.Input
 <RI> Input initialized.
-UnloadTime: 7.623400 ms
+UnloadTime: 2.565500 ms
+HADAF_MATCH seed=11 half=300 difficulty=3
 HADAF_FUNC PASS next-tick response: after 1 tick vx=0,138 m/s
 HADAF_FUNC PASS sprint to 95% (GDD 5.1): measured 3,250 s, defined 3,255 s (+/-10%), player 10
 HADAF_FUNC PASS pass (J): passer 10, receiver -1
-HADAF_FUNC PASS switch (Q): 10 -> 9
-HADAF_FUNC PASS shot (Space hold/release): shooter 9, speed 21,0 m/s
-HADAF_FUNC PASS tackle (H): carrier 18, tackler 9, won True
+HADAF_FUNC PASS switch (Q): 10 -> 5
+HADAF_FUNC PASS shot (Space hold/release): shooter 5, speed 20,4 m/s
+HADAF_FUNC PASS tackle (H): carrier 18, tackler 5, won True
 HADAF_FUNC PASS pause (Esc): paused True, ticks during 30 frames 0
 HADAF_FUNC PASS resume (Esc): ticks after resume 5
 HADAF_FUNC PASS goal: home goals 1 -> 2, restart KickOff to Away
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\functest.hadafreplay ticks=460 final=67b4d4fc24c44e10
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\functest.hadafreplay ticks=462 final=29b383681e9c476e
 HADAF_FUNC done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\functest.txt
 [Physics::Module] Cleanup current backend.
 [Physics::Module] Id: 0xf2b8ea05

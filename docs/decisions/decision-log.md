@@ -64,6 +64,15 @@ New RNG stream (fork 3) for the referee. Golden hashes updated as an intended ch
 - The keeper reach stays at its M2 value. A temporary increase during tuning was reverted once its cause (own goals from back passes the keeper ignored) was fixed in the AI.
 - Statistics: a pass played on first time by a teammate completes the pass before it. This was a counting error found during tuning.
 - `AiMatchTests` now measures stalls in open play and restart time apart (restarts ≤ 15 s), because restarts now take a deliberate pause.
+- Law 12.2 (added in P10 after a keeper was found locked in a catch–kick–rebound loop by a pressing forward): blocking a release from the keeper's hands within 0.25 s is an indirect free kick, and the AI no longer presses a keeper holding the ball. A keeper with the ball keeps the keeper duty, so its hold and distribution logic runs.
 
-Golden hashes updated as an intended change: CoreCLR `5bebb1c2ab6f84cf`, Mono `5d58d177d3250967`. | AI Architecture §6 ranges met in a 50-match, 90-minute acceptance run (`docs/metrics/ai/latest.md`); 9 new AI tests; Laws of the Game 2026/27 Law 12; ADR-003 | M3 |
+Golden hashes updated as an intended change: CoreCLR `2e9573f94e67206b`, Mono `353616a3f7697f10` (first set in `04bdbf1`: `5bebb1c2ab6f84cf` / `5d58d177d3250967`). | AI Architecture §6 ranges met in a 50-match, 90-minute acceptance run (`docs/metrics/ai/latest.md`); 9 new AI tests; Laws of the Game 2026/27 Law 12; ADR-003 | M3 |
 | 2026-12-12 | MCP for Unity (CoplayDev, MIT) installed at the user's request as a development bridge: package pinned to `v10.3.0`, server registered in Claude Code at local scope. A small runtime assembly ships in player builds until B-018 | User request; logged in `docs/environment.md` | M3 |
+| 2026-12-12 | M3 P10, Unity integration and AI cost:
+- The match player takes `-difficulty 1..5` (default 3; menus come in M5). The level is written into the recording, which is now format `HADAFREPLAY 2` (format 1 still loads as level 3, but its hashes predate the M3 AI).
+- HUD banners for yellow and red cards, offside and advantage, in English and Arabic; a card banner is not replaced by the advantage signal for the same foul. Each one writes `HADAF_REF` to the player log as evidence.
+- AI debug overlays (F4 slots, F5 decisions, F6 pitch control) in the match player; `PitchControl` added to the simulation package (read-only).
+- AI cost: profiling found the candidate-pass rating integrating the ball's roll in 5 cm steps, and throw-in show points recomputed by every teammate every tick. The AI now reads the launch speed from a per-ball table (`Strike.EstimatedPassLaunchSpeed`, tested against the exact integration within 0.05 m/s; the physics keeps the exact one), caches the show points for 5 ticks, and a waiting thrower looks again every 0.1 s.
+- B-015: the M1 debug overlay predicts every 6 frames (at once after a strike) and refreshes its text every 10 frames: 0.25 ms per frame, down from 0.7–0.8.
+
+Golden hashes updated as an intended change: CoreCLR `82558ccb0bc250aa`, Mono `39238ecba0777a99`. | AI Architecture §7 and §9.4; 50-match acceptance rerun after the change (all ranges pass) | M3 |

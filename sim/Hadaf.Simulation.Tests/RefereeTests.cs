@@ -364,5 +364,27 @@ namespace Hadaf.Sim.Tests
             Assert.That(sim.PlayersOnPitch(TeamSide.Home), Is.GreaterThanOrEqualTo(7), "Law 3: at least seven players");
             Assert.That(sim.PlayersOnPitch(TeamSide.Away), Is.GreaterThanOrEqualTo(7));
         }
+
+        // ---- Law 12.2: preventing the keeper releasing the ball ----
+
+        [Test] public void BlockingAKeepersReleaseIsAnIndirectFreeKick()
+        {
+            var sim = Pitch();
+            const int keeper = 0, opponent = 20;
+            float goalX = -sim.AttackSign(TeamSide.Home) * sim.HalfLength, inward = Math.Sign(-goalX);
+            sim.Players[keeper].Pos = new Vec3(goalX + inward * 6f, 0f, 0f); sim.Players[keeper].Heading = inward > 0 ? 0f : (float)Math.PI;
+            sim.Ball.Place(new Vec3(goalX + inward * 6.4f, 1.2f, 0f));
+            for (int t = 0; t < 3 && sim.KeeperHolding != keeper; t++) sim.Step(new InputFrame());
+            Assert.AreEqual(keeper, sim.KeeperHolding, "setup: the keeper holds the ball");
+            sim.Players[opponent].Pos = new Vec3(goalX + inward * 7.2f, 0f, 0f);   // right in front of the keeper
+            for (int t = 0; t < 40; t++) sim.Step(new InputFrame());               // past the catch's own touch window
+            sim.SetControl(0, keeper);
+            sim.Step(new InputFrame { Commands = new[] { PlayerCommand.FromStick(0, inward, 0f, ActionButtons.LobPass, 1f) } });
+            for (int t = 0; t < 20 && !sim.RestartPending; t++) sim.Step(new InputFrame());
+            Assert.IsTrue(sim.RestartPending, "play stopped");
+            Assert.AreEqual(Restart.FreeKickIndirect, sim.LastRestart.Type);
+            Assert.AreEqual(TeamSide.Home, sim.LastRestart.Team, "to the keeper's team");
+            Assert.AreEqual(opponent, LastFoul(sim).OffenderId);
+        }
     }
 }

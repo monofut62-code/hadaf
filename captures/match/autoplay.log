@@ -23,7 +23,7 @@ Direct3D:
     VRAM:     8013 MB
     Driver:   32.0.101.7076
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.008 seconds
+- Finished resetting the current domain, in  0.010 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -33,8 +33,10 @@ Begin MonoManager ReloadAssembly
 <RI> Initializing input.
 Using Windows.Gaming.Input
 <RI> Input initialized.
-UnloadTime: 2.605900 ms
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.hadafreplay ticks=1 final=7a3f5df7dff1fc1c
+UnloadTime: 1.133900 ms
+HADAF_MATCH seed=7 half=60 difficulty=3
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.hadafreplay ticks=7200 final=53325458f55b37c7
+HADAF_FUNC done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.txt
 [Physics::Module] Cleanup current backend.
 [Physics::Module] Id: 0xf2b8ea05
 Input System module state changed to: ShutdownInProgress.

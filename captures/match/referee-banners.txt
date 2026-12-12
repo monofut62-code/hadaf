@@ -1,0 +1,2 @@
+ticks=72000 score=2-1 period=FullTime passes=292 shots=14 tackles=94 fouls=16 restarts=76 recording=C:/Users/ayoub/AppData/LocalLow/DefaultCompany/Hadaf\replays\match-20261212-144400-11.hadafreplay
+RESULT AUTOPLAY_DONE

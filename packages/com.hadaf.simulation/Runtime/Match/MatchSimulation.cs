@@ -69,6 +69,7 @@ namespace Hadaf.Sim.Match
         /// The goalkeeper holding the ball in their hands, or -1.
         public int KeeperHolding { get; private set; } = -1;
         int _holdTick;
+        int _handReleaser = -1, _handReleaseTick = -999;      // last release from a keeper's hands (Law 12.2)
 
         /// Last pass: intended receiver (or -1), target point and tick.
         public int PassReceiver { get; private set; } = -1;
@@ -318,6 +319,7 @@ namespace Hadaf.Sim.Match
         {
             if (KeeperHolding != i) return;
             KeeperHolding = -1;
+            _handReleaser = i; _handReleaseTick = Tick;
             if (toFeet) Ball.Place(Players[i].Pos.Flat + Dir(Players[i].Heading) * 0.5f + new Vec3(0f, Ball.Radius, 0f));
         }
 
@@ -506,6 +508,11 @@ namespace Hadaf.Sim.Match
                 if (vn >= 0f) continue;                                          // moving away from the body
                 bool controllable = b.Y <= BallControl.ControlHeight && (Ball.Vel - Players[j].Vel).Flat.Length <= BallControl.TrapMax(Attr(j));
                 if (controllable) continue;                                      // the possession code handles it
+                if (_handReleaser >= 0 && Tick - _handReleaseTick < HandReleaseTicks && Players[j].Side != Players[_handReleaser].Side)
+                {
+                    PreventedRelease(j);
+                    return;
+                }
                 if (OnTouch(j, TouchKind.Deflection)) return;
                 Vec3 rebound = (vh - n * ((1f + BlockRestitution) * vn)) * BlockKeep;
                 float side = _ballRng.Range(-0.15f, 0.15f) * rebound.Length;
@@ -518,6 +525,19 @@ namespace Hadaf.Sim.Match
                 Events.Publish(new BallTouched(Tick, j, BodyPart.Other, Ball.Pos, Ball.Vel));
                 return;
             }
+        }
+
+        public const int HandReleaseTicks = 15;            // 0.25 s: blocking a release from the hands this soon is an offence
+
+        /// Law 12.2: preventing a goalkeeper from releasing the ball from the hands is an indirect free kick offence.
+        void PreventedRelease(int offender)
+        {
+            var at = Players[offender].Pos.Flat;
+            var spot = new Vec3(Math.Max(-HalfLength, Math.Min(HalfLength, at.X)), Ball.Radius, Math.Max(-HalfWidth, Math.Min(HalfWidth, at.Z)));
+            var keeperSide = Players[_handReleaser].Side;
+            Events.Publish(new FoulCommitted(Tick, offender, _handReleaser, spot, CardColour.None));
+            _handReleaser = -1;
+            Award(Restart.FreeKickIndirect, keeperSide, spot);
         }
 
         void Catch(int k)
@@ -834,7 +854,7 @@ namespace Hadaf.Sim.Match
             h.Add(Tick); h.Add(HomeGoals); h.Add(AwayGoals); h.Add(LastTouchPlayer); h.Add(_lastTouchDeliberate ? 1 : 0);
             h.Add((int)LastRestart.Type); h.Add((int)LastRestart.Team); h.Add(LastRestart.Spot); h.Add(RestartPending ? 1 : 0);
             h.Add((int)Period); h.Add(PeriodTick);
-            h.Add(Possessor); h.Add(KeeperHolding); h.Add(_holdTick);
+            h.Add(Possessor); h.Add(KeeperHolding); h.Add(_holdTick); h.Add(_handReleaser); h.Add(_handReleaseTick);
             h.Add(PassReceiver); h.Add(PassTarget); h.Add(PassTick);
             for (int i = 0; i < 22; i++)
             {

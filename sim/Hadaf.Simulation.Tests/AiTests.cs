@@ -177,5 +177,168 @@ namespace Hadaf.Sim.Tests
             Assert.AreEqual(3, c.Passes);
             Assert.AreEqual(2, c.PassesCompleted);
         }
+
+        // ---- Team layer: phase and instructions (M3 criterion 5, P8) ----
+
+        /// Plays one AI match (halves of <paramref name="halfSeconds"/>), calling <paramref name="each"/> every tick of open play.
+        static MatchSimulation PlayAi(ulong seed, int halfSeconds, Action<FootballBrain> setup, Action<MatchSimulation, FootballBrain> each)
+        {
+            var cfg = TestUtil.LoadConfig(); cfg.Clock.MatchHalfSeconds = halfSeconds;
+            var sim = new MatchSimulation(cfg, seed); sim.Unbind(0);
+            var brain = (FootballBrain)sim.Brain;
+            setup?.Invoke(brain);
+            var empty = new InputFrame();
+            while (sim.Period != Period.FullTime) { sim.Step(empty); if (!sim.RestartPending) each?.Invoke(sim, brain); }
+            return sim;
+        }
+
+        [Test] public void PhaseFollowsPossession()
+        {
+            int samples = 0, agree = 0, lastPoss = -1, since = 0;
+            PlayAi(11, 900, null, (sim, b) =>
+            {
+                int team = sim.Possessor >= 0 ? (int)sim.Players[sim.Possessor].Side : sim.KeeperHolding >= 0 ? (int)sim.Players[sim.KeeperHolding].Side : -1;
+                if (team < 0) team = lastPoss;                                  // loose between passes: the team keeps it
+                if (team != lastPoss) { lastPoss = team; since = sim.Tick; }
+                if (team < 0 || sim.Tick - since < (FootballBrain.TransitionSeconds + 1f) * 60f || sim.Tick % 30 != 0) return;
+                samples++;
+                var have = b.Phase((TeamSide)team); var not = b.Phase((TeamSide)(1 - team));
+                if ((have == TeamPhase.BuildUp || have == TeamPhase.Attack) && not == TeamPhase.Defence) agree++;
+            });
+            TestContext.WriteLine($"settled possession samples {samples}, phases agree {agree}");
+            Assert.Greater(samples, 50);
+            Assert.Greater(agree, samples * 0.9, "the team with the ball builds up or attacks; the other defends");
+        }
+
+        [Test] public void LineHeightInstructionMovesTheDefensiveLine()
+        {
+            double Line(float lh)
+            {
+                double sum = 0; int n = 0;
+                PlayAi(12, 300, b => b.Teams[1].Instructions.LineHeight = lh, (sim, b) =>
+                {
+                    if (b.Phase(TeamSide.Away) != TeamPhase.Defence) return;
+                    sum += b.DefensiveLine(TeamSide.Away); n++;
+                });
+                return sum / Math.Max(n, 1);
+            }
+            double deep = Line(0.1f), high = Line(0.9f);
+            TestContext.WriteLine($"average defending line (attack coordinates): deep block {deep:0.0} m, high line {high:0.0} m");
+            Assert.Greater(high, deep + 5.0);
+        }
+
+        [Test] public void WidthInstructionSpreadsTheTeamInPossession()
+        {
+            double Spread(float w)
+            {
+                double sum = 0; int n = 0;
+                PlayAi(13, 300, b => b.Teams[0].Instructions.Width = w, (sim, b) =>
+                {
+                    var ph = b.Phase(TeamSide.Home);
+                    if (ph != TeamPhase.BuildUp && ph != TeamPhase.Attack) return;
+                    float lo = float.MaxValue, hi = float.MinValue;
+                    for (int i = 1; i < 11; i++) { float z = b.Slot(sim, i).Z; lo = Math.Min(lo, z); hi = Math.Max(hi, z); }
+                    sum += hi - lo; n++;
+                });
+                return sum / Math.Max(n, 1);
+            }
+            double narrow = Spread(0.1f), wide = Spread(0.9f);
+            TestContext.WriteLine($"average width of the shape in possession: narrow {narrow:0.0} m, wide {wide:0.0} m");
+            Assert.Greater(wide, narrow + 5.0);
+        }
+
+        [Test] public void PressingInstructionWinsMoreChallenges()
+        {
+            int Tackles(float press)
+            {
+                int n = 0;
+                for (ulong seed = 20; seed < 24; seed++)
+                {
+                    var cfg = TestUtil.LoadConfig();
+                    var sim = new MatchSimulation(cfg, seed); sim.Unbind(0);
+                    ((FootballBrain)sim.Brain).Teams[0].Instructions.Pressing = press;
+                    sim.Events.Subscribe<TackleAttempted>(e => { if (e.TacklerId < 11) n++; });
+                    var empty = new InputFrame();
+                    while (sim.Period != Period.FullTime) sim.Step(empty);
+                }
+                return n;
+            }
+            int low = Tackles(0f), high = Tackles(1f);
+            TestContext.WriteLine($"Home challenges over 4 graybox matches: pressing 0 -> {low}, pressing 1 -> {high}");
+            Assert.Greater(high, low);
+        }
+
+        // ---- Goalkeeper: sweeping and distribution (M3 criterion 6) ----
+
+        static MatchSimulation KeeperPitch(ulong seed)
+        {
+            var sim = new MatchSimulation(TestUtil.LoadConfig(), seed, "dry") { AutoSwitch = false };
+            sim.Unbind(0);
+            for (int i = 0; i < 22; i++) { sim.Players[i].Pos = new Vec3(i < 11 ? -75f : 75f, 0f, 45f); sim.Players[i].Vel = Vec3.Zero; }
+            return sim;
+        }
+
+        [Test] public void KeeperSweepsALooseBallInFrontOfGoal()
+        {
+            var sim = KeeperPitch(31);
+            int k = sim.Keeper(TeamSide.Home);
+            float goalX = -sim.AttackSign(TeamSide.Home) * sim.HalfLength, inward = Math.Sign(-goalX);
+            sim.Players[k].Pos = new Vec3(goalX + inward * 2f, 0f, 0f);
+            sim.Ball.Place(new Vec3(goalX + inward * 14f, sim.Ball.Radius, 3f));
+            sim.Ball.Vel = new Vec3(-inward * 2f, 0f, 0f);                    // rolling slowly toward goal
+            sim.Players[20].Pos = new Vec3(goalX + inward * 40f, 0f, 0f);       // the nearest attacker is far away
+            int got = -1;
+            for (int t = 0; t < 360 && got < 0; t++) { sim.Step(new InputFrame()); if (sim.KeeperHolding == k || sim.Possessor == k) got = t; }
+            Assert.GreaterOrEqual(got, 0, "the keeper came off the line and collected the ball");
+        }
+
+        [Test] public void KeeperDistributesTheBallAfterACatch()
+        {
+            var sim = KeeperPitch(32);
+            int k = sim.Keeper(TeamSide.Home);
+            float goalX = -sim.AttackSign(TeamSide.Home) * sim.HalfLength, inward = Math.Sign(-goalX);
+            sim.Players[k].Pos = new Vec3(goalX + inward * 3f, 0f, 0f);
+            for (int i = 1; i < 11; i++) sim.Players[i].Pos = new Vec3(goalX + inward * (15f + 3f * i), 0f, (i % 2 == 0 ? 1 : -1) * (5f + i));
+            sim.Ball.Place(new Vec3(goalX + inward * 3.5f, 1.2f, 0f));          // at hand height: a catch, not a foot touch
+            int caught = -1, released = -1;
+            for (int t = 0; t < 600 && released < 0; t++)
+            {
+                sim.Step(new InputFrame());
+                if (caught < 0 && sim.KeeperHolding == k) caught = t;
+                if (caught >= 0 && sim.KeeperHolding != k && sim.Possessor != k) released = t;
+            }
+            Assert.GreaterOrEqual(caught, 0, "setup: the keeper has the ball");
+            Assert.GreaterOrEqual(released, 0, "the keeper plays the ball on");
+            Assert.That((released - caught) / 60f, Is.InRange(0.5f, 6f), "after holding it briefly");
+            Assert.Greater(sim.Ball.Vel.Length, 5f, "with a pass or a kick");
+        }
+
+        // ---- Pitch control (debug heat map) ----
+
+        [Test] public void PitchControlFavoursTheTeamThatGetsThereFirst()
+        {
+            var sim = new MatchSimulation(TestUtil.LoadConfig(), 3) { AiEnabled = false };
+            for (int i = 0; i < 22; i++) sim.Players[i].Pos = new Vec3(i < 11 ? -40f : 40f, 0f, 0f);   // Home all on the left, Away on the right
+            const int cols = 21, rows = 13;
+            var g = new float[cols * rows];
+            PitchControl.Compute(sim, cols, rows, g);
+            Assert.Greater(g[6 * cols + 1], 0.95f, "near the Home players");
+            Assert.Less(g[6 * cols + cols - 2], 0.05f, "near the Away players");
+            Assert.AreEqual(0.5f, g[6 * cols + 10], 0.02f, "halfway between them");
+            Assert.Throws<ArgumentException>(() => PitchControl.Compute(sim, cols, rows, new float[10]));
+        }
+
+        [Test] public void EstimatedLaunchSpeedMatchesTheExactIntegration()
+        {
+            var sim = new MatchSimulation(TestUtil.LoadConfig(), 1);
+            float worst = 0f;
+            for (float d = 1f; d <= 70f; d += 0.37f)
+            {
+                float exact = Strike.RollingLaunchSpeed(sim.Ball, d, Strike.ArrivalSpeed(d));
+                worst = Math.Max(worst, Math.Abs(Strike.EstimatedPassLaunchSpeed(sim.Ball, d) - exact));
+            }
+            Assert.Less(worst, 0.05f, "table error (m/s)");
+            Assert.AreEqual(Strike.EstimatedPassLaunchSpeed(sim.Ball, 0.2f), Strike.EstimatedPassLaunchSpeed(sim.Ball, 1f), "short passes clamp to 1 m");
+        }
     }
 }

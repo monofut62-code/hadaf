@@ -2,42 +2,31 @@
 
 Last updated 2026-12-12
 
-**Current milestone:** M2 Playable graybox. **Evidence complete; awaiting the user's play-test and sign-off** ([M2 report](reports/m2-report.md)). M1 closed (user sign-off 2026-12-11, tag `m1`).
+**Current milestone:** M3 Football brain: **evidence complete; awaiting the user's review** ([M3 report](reports/m3-report.md)); no `m3` tag yet. M2: evidence complete, awaiting the user's play-test and sign-off ([M2 report](reports/m2-report.md)). M1 closed (tag `m1`).
 
-## Done (M2, 2026-12-11 to 2026-12-12)
-- P0–P7 in the simulation core: control, possession, passing, shooting with a placeholder goalkeeper, tackling and fouls, match flow, placeholder team behaviour. The GDD §5.1 criteria are met in .NET tests.
-- P8 playable Windows build `game/Builds/Match/Hadaf.exe`:
-  - Input System 1.20.1;
-  - HUD in English and Arabic (B-012 closed);
-  - controlled-player marker, pause and new match;
-  - recording and replay.
-  - Player functional test 9/9 PASS; a full match played through key presses replays to the same hash at every tick, both headless and windowed.
-- P9:
-  - full-match graybox benchmark, 3 runs on mains power;
-  - M2 report, backlog, roadmap and CHANGELOG.
+## Done (M3, 2026-12-12)
+- Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.
+- Layered football AI (`FootballBrain`): team, role, action and steering layers; goalkeeper; five formations and team instructions; five difficulty levels.
+- 50-match 90-minute AI-vs-AI acceptance run: all six §6 ranges pass.
+- Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. The user plays a full match (criterion 8) and gives sign-off. On sign-off: tag `m2`.
-2. M3 plan and exit criteria, for the user's approval.
-3. B-017: profile the frames over 50 ms in a full match.
-
-## Since the report (2026-12-12)
-- The user's USB pad was not recognised. Added generic-controller support with a setup screen; tested with a virtual pad (12/12). Waiting for the user to try the real pad.
+1. M4 plan and exit criteria (looks and feels like football), then M4 work.
+2. The user reviews M3 and plays M2 (sign-offs and tags `m2`, `m3`).
+3. B-017: frames over 50 ms (M5 soak test).
 
 ## Blockers (need the user)
-- Criterion 8: the user's play-test and M2 sign-off.
-- B-011: reference A3 is temporarily missing; the user will check.
+- M2 criterion 8: the user's play-test; M2 and M3 sign-off.
+- B-016: the user's real pad.
+- B-011: reference A3 is temporarily missing.
 
 ## Latest metrics
-- Tests: .NET 99 passed; Unity EditMode 14 passed; player checks PASS (`tools/ci/run-match.ps1`).
-- Full-match graybox benchmark (mains power, 1080p Ultra, median of 3 × 600 s):
-  - 323.9 fps, 1% low 159;
-  - frame p99 6.29 ms;
-  - GPU 1.97 ms;
-  - sim 134 µs/tick;
-  - private memory 467 MB;
-  - replay matches.
-  - **Not met:** 8 frames over 50 ms across the 3 runs (B-017, S3).
+- Tests: .NET 173 passed (25 explicit diagnostics skipped); Unity EditMode 14 passed; player checks PASS (`tools/ci/run-match.ps1`).
+- AI acceptance (50 × 90 min): goals 3, shots 21, possession 0.517, pass completion 0.793, fouls 21.5, idle 0.
+- Benchmark (on battery, not comparable with M2; two 300 s runs): 290 / 281 fps; sim incl. AI p99 616 / 1,005 µs (budget 1,500); frames over 50 ms 0 / 3 (B-017).
+
+## M2 summary (2026-12-11 to 2026-12-12)
+- Playable graybox build with control, passing, shooting, tackling, match flow, HUD in English and Arabic, recording and replay, generic pad support. Full-match benchmark on mains power: 323.9 fps, sim 134 µs/tick; 8 frames over 50 ms (B-017).
 
 ## Earlier (M1, 2026-12-11 first part and before)
 

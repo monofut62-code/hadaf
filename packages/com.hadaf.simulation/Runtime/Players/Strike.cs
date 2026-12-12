@@ -54,6 +54,38 @@ namespace Hadaf.Sim.Players
             return v;
         }
 
+        // ---- Estimate for planners (AI) ----
+        // RollingLaunchSpeed integrates in 5 cm steps (about 1000 drag evaluations for a 50 m pass): exact, as the
+        // physics needs, but far too slow for an AI that rates 30 candidate passes per decision (measured M3 P10:
+        // 1.0 ms per decision on CoreCLR, several ms on Mono). Planners use this table instead: the launch speed for
+        // a pass of each 0.5 m of distance up to 64 m (arriving at ArrivalSpeed), built once per ball and surface and
+        // read with linear interpolation (error well under 0.05 m/s). The physics keeps the exact integration.
+        const float TableStep = 0.5f, TableMax = 64f;
+        sealed class LaunchTable { public SurfacePreset Surface; public float[] V; }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BallModel, LaunchTable> _tables =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<BallModel, LaunchTable>();
+
+        /// Launch speed of a ground pass of <paramref name="distance"/> m that arrives at ArrivalSpeed, from a table
+        /// (see above). Deterministic: the table is a pure function of the ball and surface.
+        public static float EstimatedPassLaunchSpeed(BallModel ball, float distance)
+        {
+            float d = Math.Max(distance, 1f);
+            if (d >= TableMax) return RollingLaunchSpeed(ball, d, ArrivalSpeed(d));
+            var t = _tables.GetValue(ball, _ => new LaunchTable());
+            var v = t.V;
+            if (v == null || !ReferenceEquals(t.Surface, ball.Surface))
+            {
+                int n = (int)(TableMax / TableStep) + 1;
+                v = new float[n];
+                for (int k = 0; k < n; k++) { float dk = Math.Max(k * TableStep, 1f); v[k] = RollingLaunchSpeed(ball, dk, ArrivalSpeed(dk)); }
+                lock (t) { t.V = v; t.Surface = ball.Surface; }
+            }
+            float x = d / TableStep;
+            int i = (int)x;
+            float f = x - i;
+            return v[i] + (v[i + 1] - v[i]) * f;
+        }
+
         static void Roll(BallModel ball, Vec3 dir, float speed)
         {
             ball.Pos = new Vec3(ball.Pos.X, ball.Radius, ball.Pos.Z);

@@ -23,6 +23,7 @@ namespace Hadaf.Presentation
         float[] _hPrev, _hCur;
 
         public Transform Ball => _ball;
+        public MatchSimulation Simulation => _sim;        // read-only access for debug overlays
 
         public static Vector3 ToUnity(Vec3 v) => new Vector3(v.X, v.Y, v.Z);
 

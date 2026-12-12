@@ -15,6 +15,7 @@ Design of the football AI (Master Prompt §7E). Implemented in M3: §9 records w
   - passes when pressed within 3.5 m (60% per decision) or now and then;
   - otherwise dribbles at goal, away from the nearest opponent.
 - **Pass receiver:** runs to the pass target.
+- **Keeper with the ball:** keeps the keeper duty (not carrier). Holds a caught ball 1–2 s, then plays a safe short pass when one is estimated at 80% or more, otherwise a long ball to the most advanced teammate 25–50 m away.
 - **Restarts:** the nearest player of the awarded team goes to the ball and plays it after 0.5 s. Opponents keep 9.15 m (2 m at a throw-in).
 - **Goalkeeper:** see GDD §6.
 
@@ -104,10 +105,12 @@ From M1, the debug tooling (`Hadaf.DebugTools`) provides:
 - an event log;
 - a frame-time graph.
 
-AI overlays come with the AI in M3:
-- player slots;
-- decision scores per candidate;
-- a pitch-control heat map.
+AI overlays came with the AI in M3 (`Hadaf.DebugTools.AiOverlay`, in the match player; off by default, F4/F5/F6 or `-aioverlays`):
+- F4 player slots: a disc at each player's current formation slot, in the team colour;
+- F5 decisions: each team's phase and defensive line, every player's duty, and the last on-ball choice with its estimated success and score (the winning candidate; the losing candidates are not listed);
+- F6 pitch-control heat map: the Home team's share of control of each 3 m cell (`PitchControl`, from the difference in time to reach), refreshed 5 times a second.
+
+Their cost in the player is 0.24 ms per frame (`captures/match/ai-overlays.png.txt`).
 
 ## 8. Test harness
 
@@ -121,6 +124,7 @@ A headless `dotnet` host runs N matches from seeds, writes per-match statistics 
 |---|---|---|
 | Brain interface | `Runtime/Match/MatchSimulation.cs` (`IMatchBrain`) | `Decide`, `Hash` (part of the state hash), `ErrorScale(side)`. The sim applies the scale to AI players' pass and shot cones only; human players always get 1. |
 | Layered AI | `Runtime/AI/FootballBrain.cs` | Team layer every 10 ticks, roles every 5, actions every 20 ticks per carrier (plus reactions). Writes `PlayerCommand`s like a human. |
+| Pitch control | `Runtime/AI/PitchControl.cs` | Grid of Home control share for the debug heat map. |
 | Settings | `Runtime/AI/AiSettings.cs`, `data/config/ai.json`, `data/teams/formations.json` | Difficulty table (§5), team instructions (line height, width, pressing, tempo, offside trap), five formations. |
 | Pitch value | `Runtime/AI/PitchValue.cs` | Goal-angle chance model, xG = 1 − exp(−0.75 θ^2.2); threat xT = max(0.9·xG, 0.006 + 0.17·e^(−d/17)); time-to-reach. These are closed-form estimates, not a fitted grid. |
 | Goalkeeper | `Runtime/AI/Goalkeeper.cs` | `IGoalkeeperPositioner`; `AngleBisectorKeeper` (depth 1 + 0.05·d inside 20 m, then 0.14 per m, capped at 6 + 6·line height). |
@@ -131,9 +135,9 @@ A headless `dotnet` host runs N matches from seeds, writes per-match statistics 
 
 - **Duties** per player: shape, carrier, receiver, chaser, presser (one, plus a second on a trigger: back pass, heavy touch, touchline, own third), cover, marker (up to 6 defenders), runner, keeper, restart. Any defender within 4 m of the carrier engages it.
 - **Positioning:** formation slot shifted with the ball and the phase; in possession refined over 7 candidate points (openness, threat, crowding, offside line); out of possession the back line holds or drops by the carrier's pressure and the deepest attacker; markers stay goal-side.
-- **Actions:** score = P × (V + possession value) − (1 − P) × loss cost + tempo bias, with loss cost = opponents' threat at the ball × (1 + 2 × depth in the own half), multiplied by (1 + σ·N(0,1)). Candidates: shot (xG ≥ 0.09 after pressure and finishing), ground passes, through balls, lofted passes (never backwards or into the own box, never to the keeper), six dribble directions, a clearance in the deep own third. Pass success uses the sim's own ball pace (`Strike.ArrivalSpeed`) against each opponent's time to reach six points of the path.
+- **Actions:** score = P × (V + possession value) − (1 − P) × loss cost + tempo bias, with loss cost = opponents' threat at the ball × (1 + 2 × depth in the own half), multiplied by (1 + σ·N(0,1)). Candidates: shot (xG ≥ 0.09 after pressure and finishing), ground passes, through balls, lofted passes (never backwards or into the own box, never to the keeper), six dribble directions, a clearance in the deep own third. Pass success uses the sim's own ball pace (`Strike.ArrivalSpeed`; the launch speed from a per-ball table, `Strike.EstimatedPassLaunchSpeed`, error under 0.05 m/s) against each opponent's time to reach six points of the path.
 - **Safety near the own goal:** inside 25 m of the own goal, a player who can strike the ball while it or he is moving goalward clears it (pressed) or turns it away from goal (not pressed). Receivers, and the keeper for a back pass or a slow ball rolling at goal, step onto the ball's path.
-- **Restarts:** taken after a pause that scales with the match length (90-minute values: throw-in 8 s, goal kick 14 s, corner 20 s, free kick 12–14 s, penalty 35 s, kick-off 30 s; estimates). At a throw-in the three nearest teammates show for the ball in open space, and the thrower waits for an option estimated at 60% or more (up to three times the pause).
+- **Restarts:** taken after a pause that scales with the match length (90-minute values: throw-in 8 s, goal kick 14 s, corner 20 s, free kick 12–14 s, penalty 35 s, kick-off 30 s; estimates). At a throw-in the three nearest teammates show for the ball in open space, and the thrower waits for an option estimated at 60% or more (up to three times the pause), looking again every 0.1 s. The three show points are computed once per team every 5 ticks.
 
 ### 9.3 Simulation changes made with the AI
 
@@ -143,16 +147,19 @@ These change the sim for humans and AI alike:
 - **Exact pass aim:** with the stick within 4° of a teammate 4–50 m away, that teammate is the receiver (before the assisted choice).
 - **Reckless challenge:** from behind at 6.5 m/s or more; cautioned with chance 0.2 + 0.8 × strictness (always at strictness 1, as Law 12 requires).
 - The keeper reach stays at its M2 value (1.2 + 1.0·Agility); a temporary increase during tuning was reverted.
+- **Law 12.2:** blocking a release from the keeper's hands within 0.25 s is an indirect free kick. The AI does not press a keeper holding the ball; it drops off and marks.
 
 ### 9.4 Results
 
-Acceptance run, 2026-12-12, `run-ai-harness.ps1` (50 matches of 2 × 45 min, level 3 vs 3, seeds 1–50): all six §6 ranges pass. Medians: goals 3, shots 20.5, possession of the stronger side 0.517, pass completion 0.792, fouls 20.5, idle players 0. Details: `docs/metrics/ai/latest.md` and `.jsonl`.
+Acceptance run, 2026-12-12 14:33, after the M3 P10 cost fixes, `run-ai-harness.ps1` (50 matches of 2 × 45 min, level 3 vs 3, seeds 1–50): all six §6 ranges pass. Medians: goals 3, shots 21, possession of the stronger side 0.517, pass completion 0.793, fouls 21.5. No player was idle more than 3 s in open play in any of the 50 matches. Other medians: offsides 3, yellow cards 5, corners 8; 21 red cards in total. Details: `docs/metrics/ai/latest.md` and `.jsonl`.
 
-Difficulty check (`HigherLevelBeatsLowerLevel`, 20 matches, level 5 vs level 1): goals 31–16, 12 wins, 6 draws, 2 losses. Possession barely moved (0.502).
+Difficulty check (`HigherLevelBeatsLowerLevel`, 20 matches, level 5 vs level 1): goals 42–17, 12 wins, 5 draws, 3 losses. Possession barely moved (0.496). (Before the cost fixes: 57–15, 16–2–2; the change in the pass-speed estimate and the thrower's re-check shifted the matches, and the gap is smaller now.)
+
+**Cost (M3 P10).** Profiling a 90-minute match found two hot spots: every candidate pass integrated the ball's roll in 5 cm steps (about 1,000 drag evaluations for a 50 m pass), and at throw-ins every teammate recomputed the show points every tick. With the table and the caching above, a 90-minute AI-vs-AI match on CoreCLR (`AiCostProbe`, seed 7) costs 27 µs per tick on average for sim and AI together (p50 11, p99 106 µs); rating 40 candidate passes, the core of one carrier decision, took 1,034 µs before the table and 158 µs after, and no memory is allocated per tick after warm-up (51 KB over the match). In the Windows player (Mono), the simulation including the AI measured 212 and 264 µs per tick on average, p99 616 and 1,005 µs, in two 300 s benchmark runs on battery. That is inside the 1.5 ms simulation budget, so the AI is inside its 2.0 ms budget.
 
 Known gaps, recorded in the M3 report:
-- Shots (20.5) sit low in their range (real top-league figure about 24–28).
-- Red cards are frequent (26 in 50 matches; real top leagues have roughly 0.1–0.2 per match).
+- Shots (21) sit low in their range (real top-league figure about 24–28).
+- Red cards are frequent (21 in 50 matches; real top leagues have roughly 0.1–0.2 per match).
 - Difficulty barely changes possession.
-- The pitch-control heat map and decision-score overlays of §7 are in the Unity view only as far as M3 P10 delivers them (see the M3 report).
+- The decision overlay shows the winning choice only, not every scored candidate.
 

@@ -23,7 +23,7 @@ Direct3D:
     VRAM:     8013 MB
     Driver:   32.0.101.7076
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.008 seconds
+- Finished resetting the current domain, in  0.007 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -33,7 +33,8 @@ Begin MonoManager ReloadAssembly
 <RI> Initializing input.
 Using Windows.Gaming.Input
 <RI> Input initialized.
-UnloadTime: 2.964500 ms
+UnloadTime: 0.848200 ms
+HADAF_MATCH seed=11 half=300 difficulty=3
 HADAF_PAD found 'HadafTestPad' layout=HadafTestPad mapping=none
 HADAF_PAD setup device='HadafTestPad' layout=HadafTestPad interface= buttons=[trigger,button2,button3,button4,button5,button6,button7,button8,button9,button10,button11,button12,z] moves=[stick]
 HADAF_PADTEST PASS setup opens when the saved mapping is faulty: setup step up
@@ -60,10 +61,11 @@ HADAF_PADTEST PASS shot (left button, hold and release): shooter 5, speed 20,4 m
 HADAF_PADTEST PASS tackle (bottom button without the ball): carrier -1, tackler 5, won True
 HADAF_PADTEST PASS switch (left shoulder): 5 -> 10
 HADAF_PADTEST PASS pause (Start): paused True, ticks while paused 0
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=249 final=5ceb6f167a8eb195
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=249 final=2adedb9663df7b7a
+HADAF_MATCH seed=639326801387123321 half=300 difficulty=3
 HADAF_PADTEST PASS new match (Select) from pause: new sim True, tick 0
 HADAF_PADTEST done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.txt
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=7 final=4d71a4cc2a4a490a
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=5 final=41c980e89044495d
 [Physics::Module] Cleanup current backend.
 [Physics::Module] Id: 0xf2b8ea05
 Input System module state changed to: ShutdownInProgress.

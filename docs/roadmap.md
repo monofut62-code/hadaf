@@ -9,7 +9,7 @@ Each milestone lists its exit criteria **before** work starts (Master Prompt §1
 | M0 Setup | 1–2 | **Closed 2026-12-09.** Approved by the user; remote `github.com/monofut62-code/hadaf` (private) with LFS; locking verified (lock/unlock as monofut62-code); tag `m0` pushed |
 | M1 Foundations | 3 | **Closed 2026-12-11**: signed off by the user; tag `m1` ([M1 report](reports/m1-report.md)) |
 | M2 Playable graybox | 4–5 | **Evidence complete, awaiting the user's play-test and sign-off** ([report](reports/m2-report.md)) |
-| M3 Football brain | 6 | **In progress** (criteria below) |
+| M3 Football brain | 6 | **Evidence complete; awaiting the user's review** ([M3 report](reports/m3-report.md)) |
 | M4 Looks and feels like football | 7–8 | Planned |
 | M5 Game shell | 9 | Planned |
 | M6 Career | 10 | Planned |
