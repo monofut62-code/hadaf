@@ -291,15 +291,22 @@ Date: 2026-12-14. Status: **done** (front numbers and the referee are not includ
   - Shown only with `-characters ref`; the capsule view is unchanged.
 - **Close-ups:** `captures/m4/look/closeups.png`.
   - Seen and readable: names (SAMIRI, ZOUBARI, RAHMOUL), back and chest numbers, and the keeper's shorts number.
-  - Not visible in this frame: the home player's shorts number. His thigh is raised in the running pose, so this is not yet confirmed on a standing player.
 - **Checks:**
   - Whole match: replay `MATCH` with capsules and with characters, final `0c02f286436b73ee`.
   - `run-match.ps1`: PASS.
   - Simulation 173 and EditMode 14 passed, 0 failed.
-- **Performance, not comparable:** Windows reported the laptop **on battery** during these 3 runs (risk R7).
-  - Average 108.5 / 103.1 / 96.4 FPS.
-  - GPU 8.3–8.5 ms, against 6.2–7.0 ms on mains before the markings.
-  - It is not known how much of the difference is the battery and how much the referee and markings. To be measured again on mains.
+- **Performance:**
+  - A first 3-run measurement ran **on battery** (96–109 FPS). It is not comparable and was replaced.
+  - **Measured again on mains** (same settings: 22 characters + referee, medium, 1920×1080 windowed, 3 × 20 s):
+
+    | Run | Average FPS | p95 frame ms | 1% low FPS | GPU ms |
+    |---|---:|---:|---:|---:|
+    | 1 | 118.2 | 10.05 | 91.8 | 6.66 |
+    | 2 | 113.9 | 10.13 | 91.8 | 7.09 |
+    | 3 | 113.8 | 10.41 | 88.2 | 7.09 |
+
+  - Median 113.9 FPS, against 116.2 before the markings and the referee: about 2%, within run-to-run noise. The 1% lows are better (88–92 against 63–80).
+- **Shorts number moved** from 0.80 m to 0.72 m. At 0.80 m it sat near the waistband and the hands hid it while running. Now it reads on the thigh: checked on a running home player ("2") and on the keeper ("1"). The replay still gives `MATCH`.
 
 ## Ball and pitch (procedural, original)
 

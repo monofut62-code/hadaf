@@ -155,7 +155,7 @@ namespace Hadaf.EditorTools
         /// uv1.x = slot id. The match copies the mesh per player and points each slot at a glyph of its atlas.
         ///   0-2   back number   (tens, ones, single), digit 0.14 x 0.24 m, centred 1.27 m high
         ///   3-5   chest number  (tens, ones, single), digit 0.055 x 0.09 m, centred 1.37 m high
-        ///   6-8   shorts number (tens, ones, single), digit 0.045 x 0.075 m, front of the right leg, 0.80 m high
+        ///   6-8   shorts number (tens, ones, single), digit 0.045 x 0.075 m, front of the right leg, 0.72 m high
         ///   9-16  name, 8 letter slots (even-length names); 17-25 name, 9 slots (odd lengths); letter 0.032 x 0.05 m
         public const int SlotBack = 0, SlotChest = 3, SlotShorts = 6, SlotNameEven = 9, SlotNameOdd = 17, SlotCount = 26;
         const int GX = 4, GY = 6;
@@ -174,7 +174,7 @@ namespace Hadaf.EditorTools
             }
             foreach (var x in Number(1.27f, 0.14f, 0.24f, 0.02f, 0f, false, false)) yield return x;
             foreach (var x in Number(1.37f, 0.055f, 0.09f, 0.008f, 0f, true, false)) yield return x;
-            foreach (var x in Number(0.80f, 0.045f, 0.075f, 0.006f, 0.09f, true, true)) yield return x;
+            foreach (var x in Number(0.72f, 0.045f, 0.075f, 0.006f, 0.095f, true, true)) yield return x;
             const float lw = 0.032f, pitch = 0.034f, ly = 1.445f;
             for (int k = 0; k < 8; k++) yield return new Slot { X = (k - 3.5f) * pitch, Y = ly, W = lw, H = 0.05f };   // left to right as seen from behind = -X to +X
             for (int k = 0; k < 9; k++) yield return new Slot { X = (k - 4f) * pitch, Y = ly, W = lw, H = 0.05f };

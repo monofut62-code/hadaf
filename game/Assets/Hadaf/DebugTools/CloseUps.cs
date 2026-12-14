@@ -51,7 +51,15 @@ namespace Hadaf.DebugTools
             Vector3 Chest(Transform p) => p.position + Vector3.up * 1.25f;
             var home = P(6); var away = P(17); var keeper = P(0); var ball = _view.Ball; var referee = _view.transform.Find("Referee");
             if (home) Shot(0, Chest(home) - home.forward * 2.0f + Vector3.up * 0.1f, Chest(home) - Vector3.up * 0.15f);          // home back: name, number
-            if (home) Shot(1, home.position + Vector3.up * 1.1f + home.forward * 1.9f, home.position + Vector3.up * 1.0f);       // home front: chest, shorts
+            // Home front: the slowest home outfield player (legs nearly straight), so the chest and shorts numbers show.
+            Transform still = home; float slow = float.MaxValue;
+            for (int i = 1; i <= 10; i++)
+            {
+                var t = P(i); var an = t ? t.GetComponent<Hadaf.Animation.CharacterAnimator>() : null;
+                if (an && an.Speed < slow) { slow = an.Speed; still = t; }
+            }
+            if (still) Shot(1, still.position + Vector3.up * 1.1f + still.forward * 1.9f, still.position + Vector3.up * 1.0f);
+            Debug.Log($"HADAF_CLOSEUPS front player={still?.name} speed={slow:0.00}");
             if (away) Shot(2, Chest(away) - away.forward * 2.0f + Vector3.up * 0.1f, Chest(away) - Vector3.up * 0.15f);          // away back
             if (keeper) Shot(3, Chest(keeper) + keeper.forward * 3.2f, keeper.position + Vector3.up * 0.9f);                   // keeper
             if (referee) Shot(4, Chest(referee) + referee.forward * 3.4f, referee.position + Vector3.up * 0.9f);               // referee
