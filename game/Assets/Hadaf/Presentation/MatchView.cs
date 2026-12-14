@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Hadaf.Animation;
 using Hadaf.Sim;
 using Hadaf.Sim.Data;
@@ -37,23 +38,125 @@ namespace Hadaf.Presentation
         public bool Characters => _anim != null;
 
         /// "-characters ref" on the command line.
-        /// T8 kit colours (fictional Hadaf sides): home outfield, home keeper, away outfield, away keeper.
-        /// The coloured areas of the kit take the colour; the black trim and the shorts stay dark.
-        public static readonly Color[] KitColors =
+        /// T8 kits (fictional Hadaf sides): shirt, trim (collar, cuffs, side panels, stripes, sock band), shorts, socks.
+        public struct Kit { public Color32 Shirt, Trim, Shorts, Socks; }
+        public static readonly Kit[] Kits =
         {
-            new Color(0.10f, 0.28f, 0.80f), new Color(0.15f, 0.65f, 0.25f),
-            new Color(0.95f, 0.95f, 0.92f), new Color(1.00f, 0.55f, 0.08f),
+            new Kit { Shirt = new Color32(22, 58, 150, 255), Trim = new Color32(240, 240, 236, 255), Shorts = new Color32(240, 240, 236, 255), Socks = new Color32(22, 58, 150, 255) },   // home
+            new Kit { Shirt = new Color32(40, 150, 70, 255), Trim = new Color32(20, 22, 24, 255), Shorts = new Color32(20, 22, 24, 255), Socks = new Color32(40, 150, 70, 255) },      // home keeper
+            new Kit { Shirt = new Color32(238, 238, 232, 255), Trim = new Color32(150, 24, 40, 255), Shorts = new Color32(150, 24, 40, 255), Socks = new Color32(238, 238, 232, 255) }, // away
+            new Kit { Shirt = new Color32(245, 140, 20, 255), Trim = new Color32(20, 22, 24, 255), Shorts = new Color32(20, 22, 24, 255), Socks = new Color32(245, 140, 20, 255) },    // away keeper
         };
         Material[] _kits;   // [kit * 2 + slot], one material per kit and slot, shared by the players wearing it
 
-        void ApplyKit(GameObject c, CharacterSet set, bool home, bool keeper)
+        /// Kit texture from an original Hadaf mask (KitDesign): shirt R = trim; shorts R = trim, G = socks, B = under the shirt.
+        /// Baked once per kit and slot, then compressed (DXT1) and made non-readable to free the CPU copy.
+        static Texture2D BakeKit(Texture2D mask, Kit k, bool shorts)
         {
-            if (!set.KitShirt || !set.KitShorts) return;                    // older set: keep the reference kit
+            var m = mask.GetPixels32();
+            var o = new Color32[m.Length];
+            Color32 a = shorts ? k.Shorts : k.Shirt;
+            for (int i = 0; i < m.Length; i++)
+            {
+                Color32 c = a;
+                if (shorts && m[i].g > 0) c = Color32.Lerp(c, k.Socks, m[i].g / 255f);
+                if (m[i].r > 0) c = Color32.Lerp(c, k.Trim, m[i].r / 255f);
+                if (shorts && m[i].b > 0) c = Color32.Lerp(c, k.Shirt, m[i].b / 255f);   // waistband under the shirt
+                o[i] = c;
+            }
+            var t = new Texture2D(mask.width, mask.height, TextureFormat.RGBA32, true) { anisoLevel = 4, name = "Kit" };
+            t.SetPixels32(o); t.Apply(true); t.Compress(false); t.Apply(false, true);
+            return t;
+        }
+
+        // ---- back numbers
+        const int AtlasCells = 11, CellW = 92, CellH = 160;   // digits 0-9, then a blank cell
+        static Texture2D _digits;
+
+        /// Original Hadaf number font: thick strokes with round joins on a 0..1 box, drawn as a distance field into an
+        /// atlas (white, alpha = coverage). One shared texture for every number of every kit.
+        static Texture2D Digits()
+        {
+            if (_digits) return _digits;
+            var font = new[]
+            {
+                new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 } },
+                new[] { new[] { 0.6f,0, 0.6f,1 }, new[] { 0.25f,0.75f, 0.6f,1 } },
+                new[] { new[] { 0f,1, 1,1, 1,0.5f, 0,0.5f, 0,0, 1,0 } },
+                new[] { new[] { 0f,1, 1,1, 1,0, 0,0 }, new[] { 0.2f,0.5f, 1,0.5f } },
+                new[] { new[] { 0f,1, 0,0.42f, 1,0.42f }, new[] { 0.78f,1, 0.78f,0 } },
+                new[] { new[] { 1f,1, 0,1, 0,0.52f, 1,0.52f, 1,0, 0,0 } },
+                new[] { new[] { 1f,1, 0,1, 0,0, 1,0, 1,0.52f, 0,0.52f } },
+                new[] { new[] { 0f,1, 1,1, 0.4f,0 } },
+                new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 }, new[] { 0f,0.52f, 1,0.52f } },
+                new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0.48f, 1,0.48f } },
+            };
+            int W = CellW * AtlasCells, H = CellH;
+            var px = new Color32[W * H];
+            const float mx = 16f, my = 18f, half = 10f;   // margins and half stroke width, texels
+            for (int d = 0; d < 10; d++)
+                for (int y = 0; y < H; y++)
+                    for (int x = 0; x < CellW; x++)
+                    {
+                        float best = 1e9f;
+                        foreach (var line in font[d])
+                            for (int k = 0; k + 3 < line.Length; k += 2)
+                            {
+                                var a = new Vector2(mx + line[k] * (CellW - 2 * mx), my + line[k + 1] * (H - 2 * my));
+                                var b = new Vector2(mx + line[k + 2] * (CellW - 2 * mx), my + line[k + 3] * (H - 2 * my));
+                                var p = new Vector2(x + 0.5f, y + 0.5f); var ab = b - a;
+                                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f));
+                                best = Mathf.Min(best, (p - (a + ab * t)).magnitude);
+                            }
+                        byte al = (byte)(Mathf.Clamp01(half + 0.5f - best) * 255f);
+                        px[y * W + d * CellW + x] = new Color32(255, 255, 255, al);
+                    }
+            _digits = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "HadafDigits", wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
+            _digits.SetPixels32(px); _digits.Apply(true, true);
+            return _digits;
+        }
+
+        /// A per-player copy of the back-number mesh with the digits' atlas UVs, skinned to the body's bones.
+        void AddNumber(GameObject c, CharacterSet set, Material mat, int number)
+        {
+            var body = c.GetComponentsInChildren<SkinnedMeshRenderer>().OrderByDescending(r => r.sharedMesh.vertexCount).First();
+            var mesh = Instantiate(set.KitNumberMesh);
+            var local = new System.Collections.Generic.List<Vector2>(); var slot = new System.Collections.Generic.List<Vector2>();
+            mesh.GetUVs(0, local); mesh.GetUVs(1, slot);
+            int tens = number / 10, ones = number % 10;
+            var uv = new Vector2[local.Count];
+            for (int v = 0; v < uv.Length; v++)
+            {
+                int s = (int)slot[v].x;
+                int cell = number >= 10 ? (s == 0 ? tens : s == 1 ? ones : 10) : (s == 2 ? ones : 10);
+                uv[v] = new Vector2((cell + local[v].x) / AtlasCells, local[v].y);
+            }
+            mesh.uv = uv;
+            var go = new GameObject("Number");
+            go.transform.SetParent(body.transform.parent, false);
+            go.transform.localPosition = body.transform.localPosition; go.transform.localRotation = body.transform.localRotation; go.transform.localScale = body.transform.localScale;
+            var r = go.AddComponent<SkinnedMeshRenderer>();
+            r.sharedMesh = mesh; r.bones = body.bones; r.rootBone = body.rootBone; r.localBounds = body.localBounds;
+            r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _numberMeshes.Add(mesh);
+        }
+        readonly System.Collections.Generic.List<Mesh> _numberMeshes = new System.Collections.Generic.List<Mesh>();
+
+        void ApplyKit(GameObject c, CharacterSet set, bool home, bool keeper, int number)
+        {
+            if (!set.KitShirt || !set.KitShorts || !set.KitMaskShirt || !set.KitMaskShorts) return;   // older set: reference kit
             int kit = (home ? 0 : 2) + (keeper ? 1 : 0);
             Material K(int slot)
             {
                 ref var m = ref _kits[kit * 2 + slot];
-                if (!m) { m = new Material(slot == 0 ? set.KitShirt : set.KitShorts); m.name = $"Kit{kit}_{slot}"; m.SetColor("_BaseColor", KitColors[kit]); }
+                if (!m)
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    m = new Material(slot == 0 ? set.KitShirt : set.KitShorts) { name = $"Kit{kit}_{slot}" };
+                    m.SetTexture("_BaseMap", BakeKit(slot == 0 ? set.KitMaskShirt : set.KitMaskShorts, Kits[kit], slot == 1));
+                    m.SetColor("_BaseColor", Color.white);
+                    Debug.Log($"HADAF_KIT baked kit={kit} slot={slot} ms={sw.ElapsedMilliseconds}");
+                }
                 return m;
             }
             foreach (var r in c.GetComponentsInChildren<Renderer>())
@@ -63,6 +166,12 @@ namespace Hadaf.Presentation
                     if (mats[j] && mats[j].name.StartsWith("M4_Shirt")) mats[j] = K(0);
                     else if (mats[j] && mats[j].name.StartsWith("M4_ShortsSocks")) mats[j] = K(1);
                 r.sharedMaterials = mats;
+            }
+            if (set.KitNumberMesh && set.KitNumber)
+            {
+                ref var nm = ref _kits[8 + kit];
+                if (!nm) { nm = new Material(set.KitNumber) { name = $"Number{kit}" }; nm.SetTexture("_BaseMap", Digits()); nm.SetColor("_BaseColor", Kits[kit].Trim); }
+                AddNumber(c, set, nm, number);
             }
         }
 
@@ -96,7 +205,7 @@ namespace Hadaf.Presentation
             }
             if (set)
             {
-                _kits = new Material[8];
+                _kits = new Material[12];
                 _anim = new CharacterAnimator[_players.Length];
                 _bodyLift = 0f;
             }
@@ -106,7 +215,7 @@ namespace Hadaf.Presentation
                 {
                     var c = Instantiate(set.Model, transform, false);
                     c.name = "Player" + i;
-                    ApplyKit(c, set, sim.Players[i].Side == Sim.Events.TeamSide.Home, i % 11 == 0);
+                    ApplyKit(c, set, sim.Players[i].Side == Sim.Events.TeamSide.Home, i % 11 == 0, i % 11 + 1);
                     _anim[i] = c.AddComponent<CharacterAnimator>();
                     _anim[i].Init(set);
                     _players[i] = c.transform;
@@ -204,7 +313,9 @@ namespace Hadaf.Presentation
         public void Clear()
         {
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
-            if (_kits != null) foreach (var m in _kits) if (m) Destroy(m);
+            if (_kits != null) for (int k = 0; k < _kits.Length; k++) if (_kits[k]) { if (k < 8) Destroy(_kits[k].GetTexture("_BaseMap")); Destroy(_kits[k]); }
+            foreach (var nmesh in _numberMeshes) Destroy(nmesh);
+            _numberMeshes.Clear();
             _kits = null;
             _marker = null; _markerTarget = -1; _anim = null; _lastViewTime = -1;
         }
@@ -296,7 +407,8 @@ namespace Hadaf.Presentation
             int w = Mathf.NextPowerOfTwo((int)(sizeX * ppm)), h = (int)(w * sizeZ / sizeX);
             float tpm = w / sizeX;
             var px = new Color32[w * h];
-            Color32 a = new Color32(41, 102, 36, 255), b = new Color32(48, 117, 41, 255), line = new Color32(235, 235, 235, 255);
+            Color32 a = new Color32(50, 98, 38, 255), b = new Color32(62, 116, 46, 255), line = new Color32(232, 234, 228, 255);
+            Color32 worn = new Color32(112, 112, 70, 255);                      // bare, dry turf
             float lw = 0.12f * 0.5f;
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
@@ -304,9 +416,19 @@ namespace Hadaf.Presentation
                     float mx = x / tpm - sizeX * 0.5f, mz = y / tpm - sizeZ * 0.5f;
                     bool stripe = ((int)Mathf.Floor((mx + halfL) / (r.PitchLength / 20f)) & 1) == 1;
                     if (OnLine(mx, mz, lw, halfL, halfW)) { px[y * w + x] = line; continue; }
-                    float n = (Mathf.PerlinNoise(mx * 0.07f + 13f, mz * 0.07f + 7f) - 0.5f) * 0.12f
-                            + (Mathf.PerlinNoise(mx * 0.6f + 3f, mz * 0.6f + 29f) - 0.5f) * 0.05f;   // patches, then finer
-                    Color32 g = stripe ? b : a;
+                    float n = (Mathf.PerlinNoise(mx * 0.05f + 13f, mz * 0.05f + 7f) - 0.5f) * 0.22f        // large patches
+                            + (Mathf.PerlinNoise(mx * 0.25f + 5f, mz * 0.25f + 17f) - 0.5f) * 0.10f        // metre-scale
+                            + (Mathf.PerlinNoise(mx * 0.9f + 3f, mz * 0.9f + 29f) - 0.5f) * 0.06f;         // fine
+                    // Wear: goalmouths (6 m around the goal centre) and the centre spot area, broken up by noise.
+                    float wear = 0f;
+                    for (int sgn = -1; sgn <= 1; sgn += 2)
+                    {
+                        float dx = (mx - sgn * (halfL - 3f)) / 6f, dz = mz / 5f;
+                        wear = Mathf.Max(wear, 1f - Mathf.Sqrt(dx * dx + dz * dz));
+                    }
+                    wear = Mathf.Max(wear, 0.6f * (1f - Mathf.Sqrt(mx * mx + mz * mz) / 4f));
+                    wear = Mathf.Clamp01(wear * 1.4f - 0.2f + (Mathf.PerlinNoise(mx * 0.8f, mz * 0.8f) - 0.5f) * 0.9f) * 0.55f;
+                    Color32 g = Color32.Lerp(stripe ? b : a, worn, wear);
                     px[y * w + x] = new Color32((byte)Mathf.Clamp(g.r * (1f + n), 0, 255), (byte)Mathf.Clamp(g.g * (1f + n), 0, 255), (byte)Mathf.Clamp(g.b * (1f + n), 0, 255), 255);
                 }
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { anisoLevel = 4, wrapMode = TextureWrapMode.Clamp };

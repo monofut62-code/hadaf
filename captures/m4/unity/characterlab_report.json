@@ -1,5 +1,5 @@
 {
-    "date": "2026-12-14 16:23",
+    "date": "2026-12-14 23:16",
     "unity": "6000.6.12f1",
     "t1": {
         "playerAvatarValid": true,
@@ -731,8 +731,7 @@
         "throw in 65%",
         "Chip 35%",
         "Chip 65%",
-        "foot lock sheet not saved: Access to the path \"C:\\Users\\ayoub\\Documents\\Claude\\Football-Game\\captures\\m4\\unity\\characterlab_footlock.png\" is denied.",
         "foot lock: walking, run, sprint (side, 6 frames each)"
     ],
-    "seconds": 44.1678466796875
+    "seconds": 40.544342041015625
 }

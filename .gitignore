@@ -76,3 +76,4 @@ captures/m4/unity/*.log
 captures/m4/match/*.log
 captures/m4/look/*.log
 captures/m4/look/*.txt
+captures/m4/look/*.hadafreplay

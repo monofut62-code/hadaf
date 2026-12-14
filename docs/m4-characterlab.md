@@ -227,38 +227,65 @@ A better fix needs content, not more tuning: faster sprint clips, or stride scal
 - Action clips (kick, pass, tackle, header, goalkeeper; the clips are imported but not yet driven).
 - The 25-character benchmark C0 vs C1.
 
-## T8 (first pass): team kits
+## T8: team kits and numbers
 
-Date: 2026-12-14. Status: **colours done; numbers not yet.**
+Date: 2026-12-14. Status: **done** (front numbers and the referee are not included).
 
-- `CharacterLabSetup.SetupKits` makes grey copies of the two kit maps (brightness = max of R, G, B) and one template material per slot (`M4_KitShirt`, `M4_KitShortsSocks`). They are local files, in HadafLocal.
-- `MatchView` makes **one material per kit and slot** (4 kits × 2 = 8 materials), shared by every player in that kit, and tints `_BaseColor`. There are no per-player materials.
-- Fictional colours: home blue, away white, home keeper green, away keeper orange.
-- Check (20 s halves, seed 7): match completed, 2,400 ticks. Replay with characters `result=MATCH`, 0 mismatches. Screenshot: `captures/m4/match/match_kits.png`; the teams and the keeper are clearly told apart.
-- Player build: 238.0 MB (+21 MB for the two grey 4K maps).
+**Original kit design (`KitDesign`, editor).** Kit masks are drawn from the player's own mesh, not from the third-party kit picture. Each kit texel is classified by the body part it lies on (bone weights, bind-pose position, normal):
 
-**Not yet (left from the T8 plan):**
-- Shirt numbers: they need a custom shader with a digits atlas.
-- Original kit mask (the kit's own print still shows, in grey).
-- Referee: no referee figure in the match yet.
-- Frame Debugger batching check.
+| Tile | Region | Colour |
+|---|---|---|
+| Shirt | Collar | Trim |
+| Shirt | Cuffs (last 3.5 cm of the sleeve) | Trim |
+| Shirt | Side panels (outer 3.5 cm of the torso outline, side-facing only) | Trim |
+| Shirt | Everything else | Primary |
+| Shorts | Hem, outer side stripes | Trim |
+| Shorts | Body | Shorts colour |
+| Socks | Socks | Socks colour |
+| Socks | Band at the sock top | Trim |
+| Shorts (waistband) | Part hidden under the shirt | Shirt colour |
 
-## Ball and pitch (first pass, procedural)
+- **Problems found up close and fixed:**
+  - Side panels drawn from the normal alone were patchy (cloth wrinkles). They now use the smoothed body outline per 1 cm band.
+  - The shirt has an inner layer sharing the outer layer's UVs. Only the outer faces are drawn (5,063 of 12,666 faces skipped).
+  - The shorts' waistband poked through the shirt while running, which showed as broken patches on the lower back. It is now painted in the shirt colour.
+  - The third-party shirt's normal and smoothness maps carry the printed wolf graphic, which showed on the keeper's kit. They are replaced by an original fine-knit detail normal and a constant smoothness.
+- **Match:**
+  - Each kit (home, away, two keepers) is baked once at start: 8 textures in 82–96 ms each, compressed to DXT, with no CPU copy kept.
+  - One material per kit and slot, shared by every player wearing that kit.
+- **Back numbers:**
+  - Original stroke font drawn in code into one digit atlas.
+  - A 105-vertex mesh projected onto the back of the shirt 5 mm out, skinned with the weights of the shirt under it, so it bends with the shirt.
+  - One alpha-tested material per kit, in the trim colour.
+  - Numbers: keeper 1, outfield 2–11 by formation slot.
+- **Close-up check (`-closeups <png>`):**
+  - Sheet: `captures/m4/look/closeups.png`.
+  - Six views: home back and front, away player, keeper, ball, grass at eye height.
+  - Clean in every view after the fixes above.
+- **Checks:**
+  - Whole match with characters (2 × 60 s): replay `MATCH` with capsules and with characters, final `807a86d36d40996e`.
+  - `run-match.ps1`: PASS.
+  - Simulation 173 and EditMode 14 passed, 0 failed.
+  - CharacterLab T1–T6: 0 failures.
+- **Performance** (benchmark player, 22 characters, medium quality, 1920×1080 windowed, 3 runs × 20 s, mains power):
+  - Average 118.4 / 116.2 / 115.6 FPS (median 116.2).
+  - 1% low 78.9 / 63.1 / 80.0.
+  - GPU 6.2–7.0 ms.
+  - The single medium run before the kits gave 112.3 FPS, so the kits cost nothing measurable.
+- **Not included:** numbers on the front and on the shorts, player names, and a referee figure.
 
-Date: 2026-12-14. Original work made in code; no asset downloaded or imported.
+## Ball and pitch (procedural, original)
 
 - **Pitch:**
-  - The existing line and stripe texture now has low-frequency colour patches and finer variation (Perlin noise).
-  - A tiling grass detail map (256², random blade strokes, fixed seed, one tile per 1.5 m) through URP Lit's detail map (`_DETAIL_MULX2`, switched on in `Mat_Pitch` so the variant is in builds).
+  - Natural greens.
+  - Three scales of colour variation (large patches, metre scale, fine), visible from the broadcast camera.
+  - Worn, dry turf in both goalmouths and around the centre spot, broken up by noise.
+  - A tiling grass detail map for close views (URP Lit detail, `_DETAIL_MULX2`).
 - **Ball:**
-  - Original panel texture: the 32 panels of a truncated icosahedron, with blue pentagons, white hexagons and grey seams.
-  - Visual roll: on the ground it rolls without slipping along its travel; in the air it keeps its last spin. Presentation only.
-- **Checks:**
-  - Match with characters (20 s halves, seed 7): the final hash `195a348f9f7b4445` is the same as before this change, and the replay gives `MATCH`.
-  - `run-match.ps1` (capsules): all PASS, replay `MATCH`.
-  - Screenshot: `captures/m4/match/match_pitch.png`.
-- **Not checked by eye:** the ball up close. It is a few pixels wide in the broadcast camera.
-- **Later:** the CC0 ambientCG grass textures (D1) and the Fab ball (C1) were found earlier. Each needs your approval to download and import, if the procedural look is not enough.
+  - Original 32-panel design.
+  - Rolls along its travel on the ground and keeps its spin in the air (presentation only).
+- **Checked up close** in `captures/m4/look/closeups.png` (ball, grass at eye height) and from the broadcast camera (`captures/m4/look/broadcast.png`).
+- **Not used yet:** the CC0 ambientCG grass (D1) and the Fab ball (C1). Each needs your approval to download and import.
 
 ## Lighting and quality presets (first pass)
 
@@ -304,7 +331,7 @@ Date: 2026-12-14. `LookSettings` (presentation only) sits on the camera in the m
 
 ## Not done / next
 
-- **T8 (rest):** shirt numbers, original kit mask, referee.
+- **T8 (rest):** front numbers, names, referee figure.
 - **Benchmark:** 25 characters, C0 (capsules) vs C1.
 - **Action clips** in the match (kick, pass, tackle, header, goalkeeper) driven by simulation events.
 - **Sprint at the simulation's top speeds:** decide between faster clips and stride scaling (see the T6 limits).

@@ -26,6 +26,13 @@ namespace Hadaf.Animation
         /// Kit templates (T8): the kit maps with colour removed (brightness kept), tinted per team by _BaseColor.
         /// The match makes one material per kit and slot, shared by every player wearing that kit.
         public Material KitShirt, KitShorts;
+        /// Original Hadaf kit masks (KitDesign): shirt R = trim; shorts R = trim, G = socks, B = under the shirt. Readable, linear.
+        public Texture2D KitMaskShirt, KitMaskShorts;
+        /// Back numbers (KitDesign): mesh skinned like the shirt; one alpha-tested material template.
+        public Mesh KitNumberMesh;
+        public Material KitNumber;
+        /// Original fine-knit detail normal for the shirt.
+        public Texture2D KitFabricNormal;
 
         public static CharacterSet LoadRef() => Resources.Load<CharacterSet>(ResourceName);
     }

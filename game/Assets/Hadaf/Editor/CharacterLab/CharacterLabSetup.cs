@@ -222,32 +222,42 @@ namespace Hadaf.EditorTools
         /// the black trim stays black), and one template material per slot. Local files only (HadafLocal).
         static void AddKits(CharacterSet set)
         {
-            Material Kit(string slot, string tile)
+            // Template materials: the kit's normal and metal/smoothness maps, no base map. The match bakes each kit's
+            // colours from the original Hadaf masks (KitDesign) and sets the base map per kit.
+            Material Kit(string slot)
             {
-                string src = $"{TexDir}/Soccer_Outfit_Kit_01_{tile}_bcolor.png", dst = $"{TexDir}/Kit_{tile}_grey.png";
-                var t = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                t.LoadImage(File.ReadAllBytes(src));
-                var px = t.GetPixels32();
-                for (int i = 0; i < px.Length; i++) { byte v = Math.Max(px[i].r, Math.Max(px[i].g, px[i].b)); px[i] = new Color32(v, v, v, px[i].a); }
-                t.SetPixels32(px);
-                File.WriteAllBytes(dst, t.EncodeToPNG());
-                UnityEngine.Object.DestroyImmediate(t);
-                AssetDatabase.ImportAsset(dst);
-                var ti = (TextureImporter)AssetImporter.GetAtPath(dst);
-                ti.sRGBTexture = true; ti.maxTextureSize = 4096; ti.mipmapEnabled = true; ti.SaveAndReimport();
                 var baseMat = AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/M4_{slot}.mat");
                 string path = $"{MatDir}/M4_Kit{slot}.mat";
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (!m) { m = new Material(baseMat); AssetDatabase.CreateAsset(m, path); }
                 else m.CopyPropertiesFromMaterial(baseMat);
-                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dst));
+                m.SetTexture("_BaseMap", null);
                 m.SetColor("_BaseColor", Color.white);
                 EditorUtility.SetDirty(m);
                 return m;
             }
-            set.KitShirt = Kit("Shirt", "1001");
-            set.KitShorts = Kit("ShortsSocks", "1002");
+            set.KitShirt = Kit("Shirt");
+            set.KitShorts = Kit("ShortsSocks");
+            // Numbers: URP Lit, alpha-tested; the digit atlas and colour are set per kit in the match.
+            string np = $"{MatDir}/M4_KitNumber.mat";
+            var num = AssetDatabase.LoadAssetAtPath<Material>(np);
+            if (!num) { num = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(num, np); }
+            num.SetFloat("_AlphaClip", 1f); num.SetFloat("_Cutoff", 0.5f); num.EnableKeyword("_ALPHATEST_ON");
+            num.SetFloat("_Smoothness", 0.25f); num.SetFloat("_Cull", 2f);
+            EditorUtility.SetDirty(num);
+            set.KitNumber = num;
             EditorUtility.SetDirty(set);
+            AssetDatabase.SaveAssets();
+            KitDesign.BuildMasks();
+            // The shirt's third-party normal and metal/smoothness maps carry the printed graphic: replaced by an
+            // original fine-knit detail normal (KitDesign.FabricNormal) and a constant smoothness.
+            var sh = set.KitShirt;
+            sh.SetTexture("_BumpMap", null); sh.DisableKeyword("_NORMALMAP");
+            sh.SetTexture("_MetallicGlossMap", null); sh.DisableKeyword("_METALLICSPECGLOSSMAP"); sh.SetFloat("_Smoothness", 0.3f);
+            sh.SetTexture("_DetailNormalMap", set.KitFabricNormal); sh.SetFloat("_DetailNormalMapScale", 0.6f);
+            sh.SetTextureScale("_DetailAlbedoMap", new Vector2(14f, 14f)); sh.EnableKeyword("_DETAIL_MULX2");
+            EditorUtility.SetDirty(sh);
+            AssetDatabase.SaveAssets();
         }
 
         static CharacterSet BuildCharacterSet()
