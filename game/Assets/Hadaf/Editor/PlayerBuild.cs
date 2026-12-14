@@ -89,6 +89,7 @@ namespace Hadaf.EditorTools
 
             var camGo = new GameObject("BroadcastCamera");
             camGo.AddComponent<Camera>().backgroundColor = new Color(0.06f, 0.11f, 0.18f);
+            camGo.AddComponent<LookSettings>();   // M4: -lighting / -quality presets (no change without the flags)
             var bc = camGo.AddComponent<BroadcastCamera>();
 
             var match = new GameObject("Match");
@@ -138,6 +139,12 @@ namespace Hadaf.EditorTools
                 urp = UniversalRenderPipelineAsset.Create(rd);
                 urp.shadowDistance = 120f;
                 AssetDatabase.CreateAsset(urp, urpPath);
+            }
+            var rdata = urp.rendererDataList.Length > 0 ? urp.rendererDataList[0] as UniversalRendererData : null;
+            if (rdata && !rdata.postProcessData)   // M4: post-processing for the quality presets (URP's default data)
+            {
+                rdata.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>("Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+                EditorUtility.SetDirty(rdata);
             }
             GraphicsSettings.defaultRenderPipeline = urp;
             int current = QualitySettings.GetQualityLevel();
@@ -277,6 +284,7 @@ namespace Hadaf.EditorTools
 
             var camGo = new GameObject("BroadcastCamera");
             camGo.AddComponent<Camera>().backgroundColor = new Color(0.06f, 0.11f, 0.18f);
+            camGo.AddComponent<LookSettings>();   // M4: -lighting / -quality presets (no change without the flags)
             var bc = camGo.AddComponent<BroadcastCamera>();
 
             var match = new GameObject("Match");

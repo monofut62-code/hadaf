@@ -260,6 +260,43 @@ Date: 2026-12-14. Original work made in code; no asset downloaded or imported.
 - **Not checked by eye:** the ball up close. It is a few pixels wide in the broadcast camera.
 - **Later:** the CC0 ambientCG grass textures (D1) and the Fab ball (C1) were found earlier. Each needs your approval to download and import, if the procedural look is not enough.
 
+## Lighting and quality presets (first pass)
+
+Date: 2026-12-14. `LookSettings` (presentation only) sits on the camera in the match and benchmark scenes.
+
+- **Flags:**
+  - `-lighting day|evening|night` sets the sun, the ambient light and the sky colour.
+    - Night is one high, cool key light standing in for the floodlights, with a dark sky.
+  - `-quality low|medium|high`:
+
+    | Preset | Render scale | Shadows | Anti-aliasing | Post-processing |
+    |---|---|---|---|---|
+    | Low | 0.75 | 50 m, 1 cascade | none | off |
+    | Medium | 1.0 | 80 m, 2 cascades | FXAA | Neutral tonemapping, light bloom |
+    | High | 1.0 | 120 m, 4 cascades | MSAA 4× | ACES, bloom |
+
+- **No flag, no change.** The M2 look and the benchmark baseline stay as they were.
+- **The project's URP asset is never modified.** The preset changes a copy made at runtime.
+- **Renderer:** the renderer asset now references URP's default `PostProcessData`, which post-processing needs.
+- **Screenshots:** `captures/m4/look/day.png`, `evening.png`, `night.png` (medium quality, with characters).
+
+**Measured (benchmark player, 22 characters, 1920×1080 windowed, 20 s after 3 s warm-up, one run each, mains power, Iris Xe):**
+
+| Quality | Average FPS | p95 frame ms | 1% low FPS | GPU ms | CPU main ms |
+|---|---:|---:|---:|---:|---:|
+| No flag (current) | 130.1 | 9.61 | 91.6 | 5.01 | 7.03 |
+| Low | 149.0 | 8.54 | 97.4 | 3.72 | 6.43 |
+| Medium | 112.3 | 10.79 | 78.6 | 6.61 | 8.13 |
+| High | 95.6 | 12.61 | 65.4 | 9.29 | 8.48 |
+
+- **Determinism:** the headless replay matched in all 4 runs.
+- **Caution:** these are single runs, not the 3-run median of `run-benchmark.ps1`. They are good for comparing the presets, not as the official benchmark.
+- **Not yet:**
+  - real floodlight models and lights;
+  - a sky (HDRI) for day and evening;
+  - automatic preset choice from the hardware;
+  - a settings menu (M5).
+
 ## Problems found and fixed during the run
 
 - **Edit-mode PlayableGraph did not pose the joints.** It moved only the root and left the bones at rest. Shown by a probe on 2026-12-14. The tests use `AnimationClip.SampleAnimation` instead. The lab scene's `LabClipPlayer` runs in Play mode, where the graph works normally.

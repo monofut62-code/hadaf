@@ -4,7 +4,9 @@
     "references": [
         "Hadaf.Simulation",
         "Hadaf.Animation",
-        "Hadaf.CameraRig"
+        "Hadaf.CameraRig",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
