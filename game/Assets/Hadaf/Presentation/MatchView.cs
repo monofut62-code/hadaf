@@ -46,7 +46,9 @@ namespace Hadaf.Presentation
             new Kit { Shirt = new Color32(40, 150, 70, 255), Trim = new Color32(20, 22, 24, 255), Shorts = new Color32(20, 22, 24, 255), Socks = new Color32(40, 150, 70, 255) },      // home keeper
             new Kit { Shirt = new Color32(238, 238, 232, 255), Trim = new Color32(150, 24, 40, 255), Shorts = new Color32(150, 24, 40, 255), Socks = new Color32(238, 238, 232, 255) }, // away
             new Kit { Shirt = new Color32(245, 140, 20, 255), Trim = new Color32(20, 22, 24, 255), Shorts = new Color32(20, 22, 24, 255), Socks = new Color32(245, 140, 20, 255) },    // away keeper
+            new Kit { Shirt = new Color32(38, 38, 44, 255), Trim = new Color32(228, 186, 58, 255), Shorts = new Color32(24, 24, 28, 255), Socks = new Color32(24, 24, 28, 255) },      // referee
         };
+        const int RefereeKit = 4;
         Material[] _kits;   // [kit * 2 + slot], one material per kit and slot, shared by the players wearing it
 
         /// Kit texture from an original Hadaf mask (KitDesign): shirt R = trim; shorts R = trim, G = socks, B = under the shirt.
@@ -70,7 +72,8 @@ namespace Hadaf.Presentation
         }
 
         // ---- back numbers
-        const int AtlasCells = 11, CellW = 92, CellH = 160;   // digits 0-9, then a blank cell
+        const int AtlasCells = 37, CellW = 92, CellH = 160;   // digits 0-9, a blank cell, then A-Z
+        const int Blank = 10, LetterA = 11;
         static Texture2D _digits;
 
         /// Original Hadaf number font: thick strokes with round joins on a 0..1 box, drawn as a distance field into an
@@ -90,11 +93,38 @@ namespace Hadaf.Presentation
                 new[] { new[] { 0f,1, 1,1, 0.4f,0 } },
                 new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 }, new[] { 0f,0.52f, 1,0.52f } },
                 new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0.48f, 1,0.48f } },
+                // A-Z
+                new[] { new[] { 0f,0, 0.5f,1, 1,0 }, new[] { 0.22f,0.42f, 0.78f,0.42f } },
+                new[] { new[] { 0f,0, 0,1, 0.72f,1, 0.95f,0.86f, 0.95f,0.66f, 0.72f,0.52f, 0,0.52f }, new[] { 0.72f,0.52f, 1,0.38f, 1,0.14f, 0.78f,0, 0,0 } },
+                new[] { new[] { 1f,1, 0,1, 0,0, 1,0 } },
+                new[] { new[] { 0f,0, 0,1, 0.62f,1, 1,0.7f, 1,0.3f, 0.62f,0, 0,0 } },
+                new[] { new[] { 1f,1, 0,1, 0,0, 1,0 }, new[] { 0f,0.52f, 0.75f,0.52f } },
+                new[] { new[] { 1f,1, 0,1, 0,0 }, new[] { 0f,0.52f, 0.75f,0.52f } },
+                new[] { new[] { 1f,1, 0,1, 0,0, 1,0, 1,0.48f, 0.55f,0.48f } },
+                new[] { new[] { 0f,0, 0,1 }, new[] { 1f,0, 1,1 }, new[] { 0f,0.52f, 1,0.52f } },
+                new[] { new[] { 0.5f,0, 0.5f,1 }, new[] { 0.2f,1, 0.8f,1 }, new[] { 0.2f,0, 0.8f,0 } },
+                new[] { new[] { 1f,1, 1,0, 0,0, 0,0.3f } },
+                new[] { new[] { 0f,0, 0,1 }, new[] { 1f,1, 0,0.42f }, new[] { 0.32f,0.6f, 1,0 } },
+                new[] { new[] { 0f,1, 0,0, 1,0 } },
+                new[] { new[] { 0f,0, 0,1, 0.5f,0.45f, 1,1, 1,0 } },
+                new[] { new[] { 0f,0, 0,1, 1,0, 1,1 } },
+                new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 } },
+                new[] { new[] { 0f,0, 0,1, 1,1, 1,0.5f, 0,0.5f } },
+                new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 }, new[] { 0.6f,0.28f, 1,0 } },
+                new[] { new[] { 0f,0, 0,1, 1,1, 1,0.5f, 0,0.5f }, new[] { 0.45f,0.5f, 1,0 } },
+                new[] { new[] { 1f,1, 0,1, 0,0.52f, 1,0.52f, 1,0, 0,0 } },
+                new[] { new[] { 0f,1, 1,1 }, new[] { 0.5f,1, 0.5f,0 } },
+                new[] { new[] { 0f,1, 0,0, 1,0, 1,1 } },
+                new[] { new[] { 0f,1, 0.5f,0, 1,1 } },
+                new[] { new[] { 0f,1, 0.2f,0, 0.5f,0.6f, 0.8f,0, 1,1 } },
+                new[] { new[] { 0f,0, 1,1 }, new[] { 0f,1, 1,0 } },
+                new[] { new[] { 0f,1, 0.5f,0.5f, 1,1 }, new[] { 0.5f,0.5f, 0.5f,0 } },
+                new[] { new[] { 0f,1, 1,1, 0,0, 1,0 } },
             };
             int W = CellW * AtlasCells, H = CellH;
             var px = new Color32[W * H];
             const float mx = 16f, my = 18f, half = 10f;   // margins and half stroke width, texels
-            for (int d = 0; d < 10; d++)
+            for (int d = 0; d < font.Length; d++)
                 for (int y = 0; y < H; y++)
                     for (int x = 0; x < CellW; x++)
                     {
@@ -109,43 +139,60 @@ namespace Hadaf.Presentation
                                 best = Mathf.Min(best, (p - (a + ab * t)).magnitude);
                             }
                         byte al = (byte)(Mathf.Clamp01(half + 0.5f - best) * 255f);
-                        px[y * W + d * CellW + x] = new Color32(255, 255, 255, al);
+                        int cell = d < 10 ? d : d + 1;           // cell 10 stays blank
+                        px[y * W + cell * CellW + x] = new Color32(255, 255, 255, al);
                     }
             _digits = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "HadafDigits", wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
             _digits.SetPixels32(px); _digits.Apply(true, true);
             return _digits;
         }
 
-        /// A per-player copy of the back-number mesh with the digits' atlas UVs, skinned to the body's bones.
-        void AddNumber(GameObject c, CharacterSet set, Material mat, int number)
+        /// A per-player copy of the markings mesh (KitDesign: back, chest and shorts numbers, name) with each slot
+        /// pointed at its glyph in the atlas, skinned to the body's bones. Submesh 1 (shorts) has its own material.
+        void AddMarkings(GameObject c, CharacterSet set, Material onShirt, Material onShorts, int number, string name)
         {
             var body = c.GetComponentsInChildren<SkinnedMeshRenderer>().OrderByDescending(r => r.sharedMesh.vertexCount).First();
             var mesh = Instantiate(set.KitNumberMesh);
             var local = new System.Collections.Generic.List<Vector2>(); var slot = new System.Collections.Generic.List<Vector2>();
             mesh.GetUVs(0, local); mesh.GetUVs(1, slot);
-            int tens = number / 10, ones = number % 10;
-            var uv = new Vector2[local.Count];
-            for (int v = 0; v < uv.Length; v++)
+            // Slot layout (KitDesign.Slots): 0-2 back, 3-5 chest, 6-8 shorts (tens, ones, single); 9-16 name (8 slots),
+            // 17-25 name (9 slots).
+            var glyph = new int[26];
+            for (int k = 0; k < glyph.Length; k++) glyph[k] = Blank;
+            number = Mathf.Clamp(number, 0, 99);
+            for (int b = 0; b < 9; b += 3)
+                if (number >= 10) { glyph[b] = number / 10; glyph[b + 1] = number % 10; } else glyph[b + 2] = number;
+            name = (name ?? "").ToUpperInvariant();
+            if (name.Length > 9) name = name.Substring(0, 9);
+            if (name.Length > 0)
             {
-                int s = (int)slot[v].x;
-                int cell = number >= 10 ? (s == 0 ? tens : s == 1 ? ones : 10) : (s == 2 ? ones : 10);
-                uv[v] = new Vector2((cell + local[v].x) / AtlasCells, local[v].y);
+                int first = name.Length % 2 == 0 ? 9 + (8 - name.Length) / 2 : 17 + (9 - name.Length) / 2;
+                for (int k = 0; k < name.Length; k++) glyph[first + k] = name[k] >= 'A' && name[k] <= 'Z' ? LetterA + (name[k] - 'A') : Blank;
             }
+            var uv = new Vector2[local.Count];
+            for (int v = 0; v < uv.Length; v++) uv[v] = new Vector2((glyph[(int)slot[v].x] + local[v].x) / AtlasCells, local[v].y);
             mesh.uv = uv;
-            var go = new GameObject("Number");
+            var go = new GameObject("Markings");
             go.transform.SetParent(body.transform.parent, false);
             go.transform.localPosition = body.transform.localPosition; go.transform.localRotation = body.transform.localRotation; go.transform.localScale = body.transform.localScale;
             var r = go.AddComponent<SkinnedMeshRenderer>();
             r.sharedMesh = mesh; r.bones = body.bones; r.rootBone = body.rootBone; r.localBounds = body.localBounds;
-            r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.sharedMaterials = new[] { onShirt, onShorts }; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _numberMeshes.Add(mesh);
         }
+
+        /// Perceived-brightness distance, to pick a readable marking colour.
+        static float Contrast(Color32 a, Color32 b) => Mathf.Abs((0.3f * a.r + 0.59f * a.g + 0.11f * a.b) - (0.3f * b.r + 0.59f * b.g + 0.11f * b.b));
+
+        /// Shirt names, set by the mode before Bind (player index -> printed name); null = no names.
+        public Func<int, string> ShirtName;
+
         readonly System.Collections.Generic.List<Mesh> _numberMeshes = new System.Collections.Generic.List<Mesh>();
 
-        void ApplyKit(GameObject c, CharacterSet set, bool home, bool keeper, int number)
+        /// Kit materials: [kit * 2 + slot] for kits 0-4 (0-9), markings [10 + kit * 2 + slot] for kits 0-3 (10-17).
+        void ApplyKit(GameObject c, CharacterSet set, int kit, int number, string name)
         {
             if (!set.KitShirt || !set.KitShorts || !set.KitMaskShirt || !set.KitMaskShorts) return;   // older set: reference kit
-            int kit = (home ? 0 : 2) + (keeper ? 1 : 0);
             Material K(int slot)
             {
                 ref var m = ref _kits[kit * 2 + slot];
@@ -167,11 +214,18 @@ namespace Hadaf.Presentation
                     else if (mats[j] && mats[j].name.StartsWith("M4_ShortsSocks")) mats[j] = K(1);
                 r.sharedMaterials = mats;
             }
-            if (set.KitNumberMesh && set.KitNumber)
+            if (kit != RefereeKit && set.KitNumberMesh && set.KitNumber)
             {
-                ref var nm = ref _kits[8 + kit];
-                if (!nm) { nm = new Material(set.KitNumber) { name = $"Number{kit}" }; nm.SetTexture("_BaseMap", Digits()); nm.SetColor("_BaseColor", Kits[kit].Trim); }
-                AddNumber(c, set, nm, number);
+                Material N(int slot, Color32 col)
+                {
+                    ref var nm = ref _kits[10 + kit * 2 + slot];
+                    if (!nm) { nm = new Material(set.KitNumber) { name = $"Markings{kit}_{slot}" }; nm.SetTexture("_BaseMap", Digits()); nm.SetColor("_BaseColor", col); }
+                    return nm;
+                }
+                var k = Kits[kit];
+                // On the shirt: the trim colour. On the shorts: trim or shirt colour, whichever reads better.
+                var shortsCol = Contrast(k.Trim, k.Shorts) >= Contrast(k.Shirt, k.Shorts) ? k.Trim : k.Shirt;
+                AddMarkings(c, set, N(0, k.Trim), N(1, shortsCol), number, name);
             }
         }
 
@@ -205,7 +259,7 @@ namespace Hadaf.Presentation
             }
             if (set)
             {
-                _kits = new Material[12];
+                _kits = new Material[18];
                 _anim = new CharacterAnimator[_players.Length];
                 _bodyLift = 0f;
             }
@@ -215,7 +269,8 @@ namespace Hadaf.Presentation
                 {
                     var c = Instantiate(set.Model, transform, false);
                     c.name = "Player" + i;
-                    ApplyKit(c, set, sim.Players[i].Side == Sim.Events.TeamSide.Home, i % 11 == 0, i % 11 + 1);
+                    ApplyKit(c, set, (sim.Players[i].Side == Sim.Events.TeamSide.Home ? 0 : 2) + (i % 11 == 0 ? 1 : 0),
+                             sim.Teams.Players[i].Number > 0 ? sim.Teams.Players[i].Number : i % 11 + 1, ShirtName?.Invoke(i));
                     _anim[i] = c.AddComponent<CharacterAnimator>();
                     _anim[i].Init(set);
                     _players[i] = c.transform;
@@ -228,6 +283,17 @@ namespace Hadaf.Presentation
                 go.transform.localScale = new Vector3(0.5f, 0.9f, 0.5f);             // 1.8 m tall
                 go.GetComponent<Renderer>().sharedMaterial = sim.Players[i].Side == Sim.Events.TeamSide.Home ? HomeMaterial : AwayMaterial;
                 _players[i] = go.transform;
+            }
+            _referee = null; _refAnim = null;
+            if (set)
+            {
+                // The referee: the simulation moves it (Laws: RefereePos); here it is only drawn.
+                var rc = Instantiate(set.Model, transform, false);
+                rc.name = "Referee";
+                ApplyKit(rc, set, RefereeKit, 0, null);
+                _refAnim = rc.AddComponent<CharacterAnimator>();
+                _refAnim.Init(set);
+                _referee = rc.transform;
             }
             var b = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Destroy(b.GetComponent<Collider>());
@@ -270,6 +336,28 @@ namespace Hadaf.Presentation
             int bi = _players.Length;
             _prev[bi] = _cur[bi];
             _cur[bi] = ToUnity(_sim.Ball.Pos);
+            _refPrev = _refCur; _refCur = ToUnity(_sim.RefereePos); _refCur.y = 0f;
+        }
+
+        Transform _referee; CharacterAnimator _refAnim; Vector3 _refPrev, _refCur; float _refYaw;
+
+        /// Referee: interpolated position; faces the ball (turning at most 300 deg/s); the gait follows its travel,
+        /// so it walks, runs, backpedals or side-steps as it moves relative to where it looks.
+        void RenderReferee(float alpha)
+        {
+            if (!_referee) return;
+            var p = Vector3.LerpUnclamped(_refPrev, _refCur, alpha);
+            _referee.localPosition = p;
+            var toBall = _ball.localPosition - p; toBall.y = 0f;
+            if (toBall.sqrMagnitude > 0.01f)
+            {
+                float want = Mathf.Atan2(toBall.x, toBall.z) * Mathf.Rad2Deg;
+                _refYaw = Mathf.MoveTowardsAngle(_refYaw, want, 300f * FrameGameDt);
+            }
+            _referee.localRotation = Quaternion.Euler(0f, _refYaw, 0f);
+            var v = (_refCur - _refPrev) / (float)_sim.Config.Clock.GameplayDt;
+            _refAnim.SetVelocity(transform.TransformDirection(v));
+            _refAnim.Advance(FrameGameDt);
         }
 
         public void Render(float alpha)
@@ -299,6 +387,7 @@ namespace Hadaf.Presentation
                 float w = _ballOmega.magnitude;
                 if (w > 1e-3f) _ball.localRotation = Quaternion.AngleAxis(w * FrameGameDt * Mathf.Rad2Deg, _ballOmega / w) * _ball.localRotation;
             }
+            RenderReferee(alpha);
             if (_marker)
             {
                 _marker.gameObject.SetActive(_markerTarget >= 0);
@@ -313,7 +402,7 @@ namespace Hadaf.Presentation
         public void Clear()
         {
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
-            if (_kits != null) for (int k = 0; k < _kits.Length; k++) if (_kits[k]) { if (k < 8) Destroy(_kits[k].GetTexture("_BaseMap")); Destroy(_kits[k]); }
+            if (_kits != null) for (int k = 0; k < _kits.Length; k++) if (_kits[k]) { if (k < 10) Destroy(_kits[k].GetTexture("_BaseMap")); Destroy(_kits[k]); }
             foreach (var nmesh in _numberMeshes) Destroy(nmesh);
             _numberMeshes.Clear();
             _kits = null;

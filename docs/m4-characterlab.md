@@ -272,7 +272,34 @@ Date: 2026-12-14. Status: **done** (front numbers and the referee are not includ
   - 1% low 78.9 / 63.1 / 80.0.
   - GPU 6.2–7.0 ms.
   - The single medium run before the kits gave 112.3 FPS, so the kits cost nothing measurable.
-- **Not included:** numbers on the front and on the shorts, player names, and a referee figure.
+- **Not included in this step:** numbers on the front and on the shorts, player names, and a referee figure. They were added in the next step, below.
+
+### Front numbers, shorts numbers, names and the referee
+
+- **One markings mesh per player, one draw call per material:**
+  - 26 glyph slots: back number, chest number, shorts number (two-digit or centred one-digit), and the name in 8 or 9 slots (by name length).
+  - Each slot is a 4 × 6 grid projected onto the kit and skinned like it.
+  - Submesh 0 is on the shirt and uses the trim colour.
+  - Submesh 1 is on the shorts. Its colour is the trim or the shirt colour, whichever contrasts more with the shorts.
+- **Font:** the original stroke font now has A–Z, in one atlas of 37 glyphs.
+- **Names:** fictional surnames added to `data/loc/en.json` and `ar.json` (`player.atlas.01`…`player.wadi.11`). `MatchDirector` passes them to `MatchView.ShirtName`. The shirt prints the English form in capitals. The benchmark has no names: its slots stay blank, at the same cost.
+- **Numbers:** the squad numbers from the team data.
+- **Referee:**
+  - The simulation already moves the referee (`MatchSimulation.RefereePos`). `MatchView` only draws it.
+  - Same model and animation, in an original referee kit (charcoal, gold trim, no markings).
+  - It faces the ball (turning at most 300°/s); the gait follows its travel, so it walks, runs, backpedals or side-steps.
+  - Shown only with `-characters ref`; the capsule view is unchanged.
+- **Close-ups:** `captures/m4/look/closeups.png`.
+  - Seen and readable: names (SAMIRI, ZOUBARI, RAHMOUL), back and chest numbers, and the keeper's shorts number.
+  - Not visible in this frame: the home player's shorts number. His thigh is raised in the running pose, so this is not yet confirmed on a standing player.
+- **Checks:**
+  - Whole match: replay `MATCH` with capsules and with characters, final `0c02f286436b73ee`.
+  - `run-match.ps1`: PASS.
+  - Simulation 173 and EditMode 14 passed, 0 failed.
+- **Performance, not comparable:** Windows reported the laptop **on battery** during these 3 runs (risk R7).
+  - Average 108.5 / 103.1 / 96.4 FPS.
+  - GPU 8.3–8.5 ms, against 6.2–7.0 ms on mains before the markings.
+  - It is not known how much of the difference is the battery and how much the referee and markings. To be measured again on mains.
 
 ## Ball and pitch (procedural, original)
 

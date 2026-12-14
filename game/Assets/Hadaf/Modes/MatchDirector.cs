@@ -147,6 +147,9 @@ namespace Hadaf.Modes
             });
             Sim.Events.Subscribe<OffsideCalled>(e => Banner("hud.offside", 2.5f));
             Sim.Events.Subscribe<AdvantagePlayed>(e => Banner("hud.advantage", 1.5f));
+            // Shirt names: the players' fictional names from the English table (printed in Latin capitals).
+            var shirtNames = Hadaf.Localisation.StringTable.FromJson(ConfigSource.Read("loc/en.json"));
+            View.ShirtName = i => shirtNames.Strings.TryGetValue(Sim.Teams.Players[i].NameKey ?? "", out var n) ? n : null;
             View.Bind(Sim);
             if (BroadcastCamera) BroadcastCamera.Target = View.Ball;
             if (Hud) Hud.SetTeams(_teams.HomeClubKey, _teams.AwayClubKey);

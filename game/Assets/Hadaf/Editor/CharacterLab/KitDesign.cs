@@ -138,7 +138,7 @@ namespace Hadaf.EditorTools
                 Save(shirtMask, $"{Out}/Kit_1001_mask.png");
                 Save(shortsMask, $"{Out}/Kit_1002_mask.png");
                 var set = AssetDatabase.LoadAssetAtPath<CharacterSet>(CharacterLabSetup.SetPath);
-                set.KitNumberMesh = NumberMesh(mesh, baked.vertices.Select(v => m.MultiplyPoint3x4(v)).ToArray(), st);
+                set.KitNumberMesh = MarkingsMesh(mesh, pos, outerTris.ToArray(), mesh.GetTriangles(shorts));
                 set.KitFabricNormal = FabricNormal();
                 set.KitMaskShirt = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Out}/Kit_1001_mask.png");
                 set.KitMaskShorts = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Out}/Kit_1002_mask.png");
@@ -149,72 +149,99 @@ namespace Hadaf.EditorTools
             finally { UnityEngine.Object.DestroyImmediate(go); }
         }
 
-        // ------------------------------------------------------------------ shirt numbers
-        /// Number layout on the back, metres: digit 0.14 x 0.24, 2 cm apart, centred 1.27 m high.
-        public const float DigitW = 0.14f, DigitH = 0.24f, DigitGap = 0.02f, NumberY = 1.27f;
+        // ------------------------------------------------------------------ shirt markings
+        /// All markings of one player in one skinned mesh (one draw call): glyph slots projected onto the kit 5 mm
+        /// out, each a 4 x 6 grid with the bone weights of the nearest kit vertex. uv0 = position in the slot (0..1),
+        /// uv1.x = slot id. The match copies the mesh per player and points each slot at a glyph of its atlas.
+        ///   0-2   back number   (tens, ones, single), digit 0.14 x 0.24 m, centred 1.27 m high
+        ///   3-5   chest number  (tens, ones, single), digit 0.055 x 0.09 m, centred 1.37 m high
+        ///   6-8   shorts number (tens, ones, single), digit 0.045 x 0.075 m, front of the right leg, 0.80 m high
+        ///   9-16  name, 8 letter slots (even-length names); 17-25 name, 9 slots (odd lengths); letter 0.032 x 0.05 m
+        public const int SlotBack = 0, SlotChest = 3, SlotShorts = 6, SlotNameEven = 9, SlotNameOdd = 17, SlotCount = 26;
         const int GX = 4, GY = 6;
 
-        /// The back-number mesh, in the body mesh's bind space, skinned like the shirt under it: three digit slots
-        /// (left and right of a two-digit number, centre of a one-digit one), each a 4 x 6 grid projected onto the
-        /// back of the shirt 5 mm out, with the bone weights of the nearest shirt vertex. uv0 = position in the
-        /// slot (0..1), uv1.x = slot. The match copies it per player and sets the digits' atlas UVs.
-        static Mesh NumberMesh(Mesh body, Vector3[] world, int[] shirtTris)
+        struct Slot { public float X, Y, W, H; public bool Front, Shorts; }
+
+        static IEnumerable<Slot> Slots()
+        {
+            IEnumerable<Slot> Number(float y, float w, float h, float gap, float cx, bool front, bool shorts)
+            {
+                // Seen by the viewer: tens on the viewer's left. From behind that is -X; from the front it is +X.
+                float side = front ? 1f : -1f, off = (w + gap) * 0.5f;
+                yield return new Slot { X = cx + side * off, Y = y, W = w, H = h, Front = front, Shorts = shorts };
+                yield return new Slot { X = cx - side * off, Y = y, W = w, H = h, Front = front, Shorts = shorts };
+                yield return new Slot { X = cx, Y = y, W = w, H = h, Front = front, Shorts = shorts };
+            }
+            foreach (var x in Number(1.27f, 0.14f, 0.24f, 0.02f, 0f, false, false)) yield return x;
+            foreach (var x in Number(1.37f, 0.055f, 0.09f, 0.008f, 0f, true, false)) yield return x;
+            foreach (var x in Number(0.80f, 0.045f, 0.075f, 0.006f, 0.09f, true, true)) yield return x;
+            const float lw = 0.032f, pitch = 0.034f, ly = 1.445f;
+            for (int k = 0; k < 8; k++) yield return new Slot { X = (k - 3.5f) * pitch, Y = ly, W = lw, H = 0.05f };   // left to right as seen from behind = -X to +X
+            for (int k = 0; k < 9; k++) yield return new Slot { X = (k - 4f) * pitch, Y = ly, W = lw, H = 0.05f };
+        }
+
+        static Mesh MarkingsMesh(Mesh body, Vector3[] world, int[] shirtTris, int[] shortsTris)
         {
             var bv = body.vertices; var bn = body.normals; var bw = body.boneWeights;
             var verts = new List<Vector3>(); var norms = new List<Vector3>(); var uv0 = new List<Vector2>(); var uv1 = new List<Vector2>();
-            var weights = new List<BoneWeight>(); var tris = new List<int>();
-            float[] cx = { -(DigitW + DigitGap) * 0.5f, (DigitW + DigitGap) * 0.5f, 0f };
-            for (int slot = 0; slot < 3; slot++)
+            var weights = new List<BoneWeight>(); var tris = new List<int>(); var trisShorts = new List<int>();
+            int id = 0;
+            foreach (var sl in Slots())
             {
+                int[] surf = sl.Shorts ? shortsTris : shirtTris;
+                float dir = sl.Front ? -1f : 1f;                   // ray direction along Z: from behind (+Z) or from the front (-Z)
                 int start = verts.Count;
                 for (int j = 0; j <= GY; j++)
                     for (int i = 0; i <= GX; i++)
                     {
-                        float x = cx[slot] + (i / (float)GX - 0.5f) * DigitW, y = NumberY + (j / (float)GY - 0.5f) * DigitH;
-                        // Ray from behind (-Z) towards +Z: the first shirt triangle hit is the back surface.
+                        // u runs left to right as the viewer sees it: +X from behind, -X from the front.
+                                float x = sl.X + (sl.Front ? -1f : 1f) * (i / (float)GX - 0.5f) * sl.W;
+                        float y = sl.Y + (j / (float)GY - 0.5f) * sl.H;
                         float best = float.MaxValue; int bt = -1; Vector3 bb = default;
-                        var o = new Vector3(x, y, -1f);
-                        for (int t = 0; t < shirtTris.Length; t += 3)
+                        var o = new Vector3(x, y, -dir);
+                        for (int t = 0; t < surf.Length; t += 3)
                         {
-                            Vector3 a = world[shirtTris[t]], b = world[shirtTris[t + 1]], c = world[shirtTris[t + 2]];
-                            if (!RayZ(o, a, b, c, out float d, out Vector3 bary) || d >= best) continue;
+                            Vector3 a = world[surf[t]], b = world[surf[t + 1]], c = world[surf[t + 2]];
+                            if (!RayZ(o, dir, a, b, c, out float d, out Vector3 bary) || d >= best) continue;
                             best = d; bt = t; bb = bary;
                         }
-                        if (bt < 0) throw new Exception($"number grid point ({x:0.000}, {y:0.000}) misses the shirt");
-                        int ia = shirtTris[bt], ib = shirtTris[bt + 1], ic = shirtTris[bt + 2];
+                        if (bt < 0) throw new Exception($"marking slot {id} point ({x:0.000}, {y:0.000}) misses the kit");
+                        int ia = surf[bt], ib = surf[bt + 1], ic = surf[bt + 2];
                         Vector3 p = bv[ia] * bb.x + bv[ib] * bb.y + bv[ic] * bb.z;
                         Vector3 n = (bn[ia] * bb.x + bn[ib] * bb.y + bn[ic] * bb.z).normalized;
                         verts.Add(p + n * 0.005f); norms.Add(n);
-                        uv0.Add(new Vector2(i / (float)GX, j / (float)GY)); uv1.Add(new Vector2(slot, 0));
-                        int near = bb.x >= bb.y && bb.x >= bb.z ? ia : bb.y >= bb.z ? ib : ic;
-                        weights.Add(bw[near]);
+                        uv0.Add(new Vector2(i / (float)GX, j / (float)GY)); uv1.Add(new Vector2(id, 0));
+                        weights.Add(bw[bb.x >= bb.y && bb.x >= bb.z ? ia : bb.y >= bb.z ? ib : ic]);
                     }
+                var slotTris = new List<int>();
                 for (int j = 0; j < GY; j++)
                     for (int i = 0; i < GX; i++)
                     {
                         int k = start + j * (GX + 1) + i;
-                        // Faces point away from the body (towards -Z, the viewer behind the player).
-                        tris.AddRange(new[] { k, k + GX + 1, k + 1, k + 1, k + GX + 1, k + GX + 2 });
+                        slotTris.AddRange(new[] { k, k + GX + 1, k + 1, k + 1, k + GX + 1, k + GX + 2 });
                     }
+                // Faces must point away from the body: flip the slot if its first face points into it.
+                Vector3 fn = Vector3.Cross(verts[slotTris[1]] - verts[slotTris[0]], verts[slotTris[2]] - verts[slotTris[0]]);
+                if (Vector3.Dot(fn, norms[slotTris[0]]) < 0) for (int t = 0; t < slotTris.Count; t += 3) (slotTris[t + 1], slotTris[t + 2]) = (slotTris[t + 2], slotTris[t + 1]);
+                (sl.Shorts ? trisShorts : tris).AddRange(slotTris);
+                id++;
             }
-            var mesh = new Mesh { name = "Kit_Numbers" };
+            if (id != SlotCount) throw new Exception("slot count " + id);
+            var mesh = new Mesh { name = "Kit_Markings" };
             mesh.SetVertices(verts); mesh.SetNormals(norms); mesh.SetUVs(0, uv0); mesh.SetUVs(1, uv1);
             mesh.boneWeights = weights.ToArray(); mesh.bindposes = body.bindposes;
-            mesh.SetTriangles(tris, 0);
-            // Check the winding against the surface normal; flip if the faces point into the body.
-            var tri = mesh.triangles;
-            Vector3 fn = Vector3.Cross(verts[tri[1]] - verts[tri[0]], verts[tri[2]] - verts[tri[0]]);
-            if (Vector3.Dot(fn, norms[tri[0]]) < 0) { for (int t = 0; t < tri.Length; t += 3) (tri[t + 1], tri[t + 2]) = (tri[t + 2], tri[t + 1]); mesh.triangles = tri; }
+            mesh.subMeshCount = 2;                       // 0 = on the shirt, 1 = on the shorts (its own colour)
+            mesh.SetTriangles(tris, 0); mesh.SetTriangles(trisShorts, 1);
             mesh.RecalculateBounds();
             string path = CharacterLabSetup.Root + "/Kit_Numbers.asset";
             var old = AssetDatabase.LoadAssetAtPath<Mesh>(path); if (old) AssetDatabase.DeleteAsset(path);
             AssetDatabase.CreateAsset(mesh, path);
-            Debug.Log($"HADAF_KIT number mesh verts={verts.Count} tris={tris.Count / 3}");
+            Debug.Log($"HADAF_KIT markings mesh slots={id} verts={verts.Count} tris={tris.Count / 3}+{trisShorts.Count / 3}");
             return mesh;
         }
 
-        /// Ray along +Z from o; barycentric hit and distance.
-        static bool RayZ(Vector3 o, Vector3 a, Vector3 b, Vector3 c, out float d, out Vector3 bary)
+        /// Ray along dir * Z from o (dir = +1 or -1); barycentric hit and distance.
+        static bool RayZ(Vector3 o, float dir, Vector3 a, Vector3 b, Vector3 c, out float d, out Vector3 bary)
         {
             d = 0; bary = default;
             if (Mathf.Min(a.x, Mathf.Min(b.x, c.x)) > o.x || Mathf.Max(a.x, Mathf.Max(b.x, c.x)) < o.x ||
@@ -226,7 +253,7 @@ namespace Hadaf.EditorTools
             float w2 = 1 - w0 - w1;
             if (w0 < 0 || w1 < 0 || w2 < 0) return false;
             bary = new Vector3(w0, w1, w2);
-            d = a.z * w0 + b.z * w1 + c.z * w2 - o.z;
+            d = (a.z * w0 + b.z * w1 + c.z * w2 - o.z) * dir;
             return d > 0;
         }
 

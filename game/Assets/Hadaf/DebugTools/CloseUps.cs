@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Hadaf.DebugTools
 {
     /// M4 visual check: "-closeups <png>" renders a 3x2 sheet of close views 12 s of game time into the match
-    /// (back and front of a home player, front of an away player, a keeper, the ball, the grass at eye height).
+    /// (home back and front, away back, a keeper, the referee, the ball).
     /// A temporary camera is used; the broadcast view and the simulation are not touched.
     public sealed class CloseUps : MonoBehaviour
     {
@@ -49,13 +49,13 @@ namespace Hadaf.DebugTools
                 RenderTexture.active = null;
             }
             Vector3 Chest(Transform p) => p.position + Vector3.up * 1.25f;
-            var home = P(6); var away = P(17); var keeper = P(0); var ball = _view.Ball;
-            if (home) Shot(0, Chest(home) - home.forward * 2.2f + Vector3.up * 0.1f, Chest(home) - Vector3.up * 0.2f);          // home back
-            if (home) Shot(1, Chest(home) + home.forward * 2.2f + Vector3.up * 0.1f, Chest(home) - Vector3.up * 0.2f);          // home front
-            if (away) Shot(2, Chest(away) + away.forward * 2.6f, away.position + Vector3.up * 0.9f);                            // away, full body
+            var home = P(6); var away = P(17); var keeper = P(0); var ball = _view.Ball; var referee = _view.transform.Find("Referee");
+            if (home) Shot(0, Chest(home) - home.forward * 2.0f + Vector3.up * 0.1f, Chest(home) - Vector3.up * 0.15f);          // home back: name, number
+            if (home) Shot(1, home.position + Vector3.up * 1.1f + home.forward * 1.9f, home.position + Vector3.up * 1.0f);       // home front: chest, shorts
+            if (away) Shot(2, Chest(away) - away.forward * 2.0f + Vector3.up * 0.1f, Chest(away) - Vector3.up * 0.15f);          // away back
             if (keeper) Shot(3, Chest(keeper) + keeper.forward * 3.2f, keeper.position + Vector3.up * 0.9f);                   // keeper
-            if (ball) { var b = ball.position; Shot(4, b + new Vector3(0.9f, 0.35f, 0.5f), b); }                                // ball
-            if (home) { var g = home.position; Shot(5, new Vector3(g.x, 1.7f, g.z) - Vector3.forward * 6f, new Vector3(g.x, 0f, g.z) + Vector3.forward * 6f); }   // grass
+            if (referee) Shot(4, Chest(referee) + referee.forward * 3.4f, referee.position + Vector3.up * 0.9f);               // referee
+            if (ball) { var b = ball.position; Shot(5, b + new Vector3(0.9f, 0.35f, 0.5f), b); }                                // ball
             sheet.Apply();
             File.WriteAllBytes(_path, sheet.EncodeToPNG());
             Debug.Log("HADAF_CLOSEUPS " + _path);
