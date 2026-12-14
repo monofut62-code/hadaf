@@ -59,3 +59,9 @@ game/Assets/Hadaf/Scenes/Benchmark.unity
 game/Assets/Hadaf/Scenes/Benchmark.unity.meta
 game/Assets/Hadaf/Scenes/LocalisationTest.unity
 game/Assets/Hadaf/Scenes/LocalisationTest.unity.meta
+
+# M4 third-party originals: kept on this machine and in the backups only, never pushed.
+# README and checksums stay in git so the build can be checked and restored.
+third_party/m4/**
+!third_party/m4/README.md
+!third_party/m4/SHA256SUMS

@@ -1,0 +1,437 @@
+{
+ "body_height_as_imported_after_upright_m": 1.6512,
+ "body_uniform_scale": 1.08409,
+ "body_height_m": 1.79,
+ "body_min_z_m": 0.0,
+ "body_tris": 26576,
+ "eyes_tris": 172,
+ "cmu_joints": {
+  "Hips": [
+   0.0,
+   0.0619,
+   0.955
+  ],
+  "LHipJoint": [
+   0.0,
+   0.0619,
+   0.955
+  ],
+  "LeftUpLeg": [
+   0.1127,
+   0.0724,
+   0.9519
+  ],
+  "LeftLeg": [
+   0.1248,
+   0.0322,
+   0.519
+  ],
+  "LeftFoot": [
+   0.1409,
+   0.0503,
+   0.0742
+  ],
+  "LeftToeBase": [
+   0.1541,
+   -0.0942,
+   0.0285
+  ],
+  "LeftToeBase_end": [
+   0.1572,
+   -0.2453,
+   0.0107
+  ],
+  "LowerBack": [
+   0.0,
+   0.0947,
+   1.046
+  ],
+  "Spine": [
+   -0.0,
+   0.0926,
+   1.1812
+  ],
+  "Spine1": [
+   0.0,
+   0.1199,
+   1.3253
+  ],
+  "LeftShoulder": [
+   0.0236,
+   0.0433,
+   1.4578
+  ],
+  "LeftArm": [
+   0.1997,
+   0.0481,
+   1.4627
+  ],
+  "LeftForeArm": [
+   0.4557,
+   0.0588,
+   1.4537
+  ],
+  "LeftHand": [
+   0.718,
+   0.0393,
+   1.4675
+  ],
+  "LThumb": [
+   0.7553,
+   0.0059,
+   1.4661
+  ],
+  "LThumb_end": [
+   0.7681,
+   -0.0197,
+   1.4335
+  ],
+  "LeftFingerBase": [
+   0.7534,
+   0.03,
+   1.4667
+  ],
+  "LeftHandFinger1": [
+   0.827,
+   -0.0057,
+   1.4736
+  ],
+  "LeftHandFinger1_end": [
+   0.9087,
+   -0.009,
+   1.4653
+  ],
+  "Neck": [
+   0.0,
+   0.054,
+   1.5333
+  ],
+  "Neck1": [
+   0.0,
+   0.0359,
+   1.5822
+  ],
+  "Head": [
+   -0.0,
+   0.0178,
+   1.6311
+  ],
+  "Head_end": [
+   0.0,
+   0.0174,
+   1.6832
+  ],
+  "RightShoulder": [
+   -0.0236,
+   0.0433,
+   1.4578
+  ],
+  "RightArm": [
+   -0.1997,
+   0.0481,
+   1.4627
+  ],
+  "RightForeArm": [
+   -0.4557,
+   0.0588,
+   1.4537
+  ],
+  "RightHand": [
+   -0.718,
+   0.0393,
+   1.4675
+  ],
+  "RThumb": [
+   -0.7553,
+   0.0059,
+   1.4661
+  ],
+  "RThumb_end": [
+   -0.7681,
+   -0.0197,
+   1.4335
+  ],
+  "RightFingerBase": [
+   -0.7534,
+   0.03,
+   1.4667
+  ],
+  "RightHandFinger1": [
+   -0.827,
+   -0.0057,
+   1.4736
+  ],
+  "RightHandFinger1_end": [
+   -0.9087,
+   -0.009,
+   1.4653
+  ],
+  "RHipJoint": [
+   0.0,
+   0.0619,
+   0.955
+  ],
+  "RightUpLeg": [
+   -0.1127,
+   0.0724,
+   0.9519
+  ],
+  "RightLeg": [
+   -0.1248,
+   0.0322,
+   0.519
+  ],
+  "RightFoot": [
+   -0.1409,
+   0.0503,
+   0.0742
+  ],
+  "RightToeBase": [
+   -0.1541,
+   -0.0942,
+   0.0285
+  ],
+  "RightToeBase_end": [
+   -0.1572,
+   -0.2453,
+   0.0107
+  ]
+ },
+ "weights_before": {
+  "Body": {
+   "max_influences": 8,
+   "unweighted": 0,
+   "not_normalized": 0
+  },
+  "Eyes": {
+   "max_influences": 1,
+   "unweighted": 0,
+   "not_normalized": 0
+  }
+ },
+ "weights_limited_to_4": {
+  "Body": 680,
+  "Eyes": 0
+ },
+ "weights_after": {
+  "Body": {
+   "max_influences": 4,
+   "unweighted": 0,
+   "not_normalized": 0
+  },
+  "Eyes": {
+   "max_influences": 1,
+   "unweighted": 0,
+   "not_normalized": 0
+  }
+ },
+ "ybot_bones": 65,
+ "rig_bones": 65,
+ "kit_tris": {
+  "shirt": 12666,
+  "shorts_socks": 28952,
+  "mannequin_not_shipped": 6798
+ },
+ "kit_xy_shift_m": [
+  0.0,
+  0.0278
+ ],
+ "mannequin_upper_arm_deg_below_horizontal": 54.54,
+ "mannequin_forearm_deg_below_horizontal": 39.04,
+ "ankle_x_mannequin_vs_body_m": [
+  0.1108,
+  0.1437
+ ],
+ "leg_spread_adjust_deg": -2.23,
+ "surface_deform_bound": {
+  "Shirt": true,
+  "ShortsSocks": true
+ },
+ "kit_inside_body_after_cage_fit": {
+  "Shirt": [
+   170,
+   0.0138
+  ],
+  "ShortsSocks": [
+   448,
+   0.017
+  ]
+ },
+ "kit_outer_islands": {
+  "Shirt": 15,
+  "ShortsSocks": 33
+ },
+ "kit_outer_within_0_5mm_before_clearance": {
+  "Shirt": [
+   167,
+   0.0127
+  ],
+  "ShortsSocks": [
+   441,
+   0.0156
+  ]
+ },
+ "kit_clearance_moved": [
+  {
+   "Shirt": 3070,
+   "ShortsSocks": 12189
+  },
+  {
+   "Shirt": 2977,
+   "ShortsSocks": 12040
+  }
+ ],
+ "kit_outer_within_0_5mm_after_clearance": {
+  "Shirt": [
+   0,
+   0.0
+  ],
+  "ShortsSocks": [
+   12,
+   0.0025
+  ]
+ },
+ "skin_outside_kit_apose": [
+  549,
+  0.02
+ ],
+ "kit_inside_body_after_push_out": {
+  "Shirt": [
+   0,
+   0.0
+  ],
+  "ShortsSocks": [
+   1,
+   0.0025
+  ]
+ },
+ "unpose_roundtrip_max_error_m": 5.205285094591549e-07,
+ "kit_clearance_moved_rest": {
+  "Shirt": 1778,
+  "ShortsSocks": 9143
+ },
+ "skin_outside_kit_rest": [
+  592,
+  0.0199
+ ],
+ "shorts_uv_u_range_before": [
+  1.0043,
+  1.9954
+ ],
+ "eye_z_m": 1.6734,
+ "body_faces_removed": 3581,
+ "body_tris_after_hidden_removal": 19414,
+ "sock_faces_removed_inside_boots": 3864,
+ "boots_tris": 2400,
+ "hair_tris": 388,
+ "final": {
+  "tris": 56264,
+  "verts": 31558,
+  "materials": [
+   "Skin",
+   "Eyes",
+   "Shirt",
+   "ShortsSocks",
+   "Boots",
+   "Hair"
+  ],
+  "bones": 65,
+  "weights": {
+   "max_influences": 4,
+   "unweighted": 0,
+   "not_normalized": 0
+  },
+  "weights_trimmed_at_join": 0
+ },
+ "fbx_bytes": 2149276,
+ "pose_tests": {
+  "rest_tpose": {
+   "kit_verts": 20216,
+   "kit_inside_2mm": 0,
+   "kit_inside_pct": 0.0,
+   "kit_deepest_m": 0.0,
+   "boot_inside_2mm": 26,
+   "kit_outer_touching_full_body": 0,
+   "rendered_skin_in_front_of_kit": 46,
+   "rendered_skin_in_front_of_kit_max_m": 0.0169
+  },
+  "apose": {
+   "kit_verts": 20216,
+   "kit_inside_2mm": 0,
+   "kit_inside_pct": 0.0,
+   "kit_deepest_m": 0.0,
+   "boot_inside_2mm": 26,
+   "kit_outer_touching_full_body": 0,
+   "rendered_skin_in_front_of_kit": 48,
+   "rendered_skin_in_front_of_kit_max_m": 0.0182
+  },
+  "arms_up_60": {
+   "kit_verts": 20216,
+   "kit_inside_2mm": 0,
+   "kit_inside_pct": 0.0,
+   "kit_deepest_m": 0.0,
+   "boot_inside_2mm": 26,
+   "kit_outer_touching_full_body": 0,
+   "rendered_skin_in_front_of_kit": 49,
+   "rendered_skin_in_front_of_kit_max_m": 0.0169
+  },
+  "arms_down_75": {
+   "kit_verts": 20216,
+   "kit_inside_2mm": 30,
+   "kit_inside_pct": 0.148,
+   "kit_deepest_m": 0.0094,
+   "boot_inside_2mm": 26,
+   "kit_outer_touching_full_body": 41,
+   "rendered_skin_in_front_of_kit": 68,
+   "rendered_skin_in_front_of_kit_max_m": 0.0198
+  },
+  "run_stride": {
+   "kit_verts": 20216,
+   "kit_inside_2mm": 8,
+   "kit_inside_pct": 0.04,
+   "kit_deepest_m": 0.0133,
+   "boot_inside_2mm": 26,
+   "kit_outer_touching_full_body": 17,
+   "rendered_skin_in_front_of_kit": 96,
+   "rendered_skin_in_front_of_kit_max_m": 0.0187
+  },
+  "kick_high": {
+   "kit_verts": 20216,
+   "kit_inside_2mm": 140,
+   "kit_inside_pct": 0.693,
+   "kit_deepest_m": 0.0269,
+   "boot_inside_2mm": 26,
+   "kit_outer_touching_full_body": 146,
+   "rendered_skin_in_front_of_kit": 84,
+   "rendered_skin_in_front_of_kit_max_m": 0.0181
+  },
+  "crouch": {
+   "kit_verts": 20216,
+   "kit_inside_2mm": 245,
+   "kit_inside_pct": 1.212,
+   "kit_deepest_m": 0.0325,
+   "boot_inside_2mm": 26,
+   "kit_outer_touching_full_body": 346,
+   "rendered_skin_in_front_of_kit": 152,
+   "rendered_skin_in_front_of_kit_max_m": 0.0197
+  },
+  "twist_bend": {
+   "kit_verts": 20216,
+   "kit_inside_2mm": 1,
+   "kit_inside_pct": 0.005,
+   "kit_deepest_m": 0.0023,
+   "boot_inside_2mm": 26,
+   "kit_outer_touching_full_body": 8,
+   "rendered_skin_in_front_of_kit": 64,
+   "rendered_skin_in_front_of_kit_max_m": 0.0169
+  }
+ },
+ "fbx_reimport": {
+  "armatures": 1,
+  "bones": 65,
+  "meshes": 1,
+  "tris": 56264,
+  "height_m": 1.7935,
+  "groups": 28
+ }
+}
