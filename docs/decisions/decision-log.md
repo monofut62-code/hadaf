@@ -76,3 +76,4 @@ Golden hashes updated as an intended change: CoreCLR `2e9573f94e67206b`, Mono `3
 - B-015: the M1 debug overlay predicts every 6 frames (at once after a strike) and refreshes its text every 10 frames: 0.25 ms per frame, down from 0.7–0.8.
 
 Golden hashes updated as an intended change: CoreCLR `82558ccb0bc250aa`, Mono `39238ecba0777a99`. | AI Architecture §7 and §9.4; 50-match acceptance rerun after the change (all ranges pass) | M3 |
+| 2026-12-14 | M2 closed: the user play-tested the M2 build, reported that everything works, and signed off. Tag `m2` on `79b3678`. B-016 (the user's real pad) stays open because the report did not mention the pad. M4 asset strategy: hybrid (approved third-party assets plus original Hadaf assets) | User's written sign-off and decision, 2026-12-14 | M2/M4 |

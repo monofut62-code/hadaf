@@ -2,7 +2,7 @@
 
 Version 0.9 · Last reviewed 2026-12-12
 
-Status: **awaiting the user's play-test and sign-off.** Criteria 1–7, 9 and 10 have automated evidence below. Criterion 8 ("Playable") also needs the user's own play-test, so it is **not** claimed as met.
+Status: **closed 2026-12-14.** The user play-tested the M2 build and signed off in writing ("جرّبت نسخة M2 بنفسي، وتأكدت من أن كل شيء يعمل بشكل ممتاز"). Tag `m2` on `79b3678`, the last M2 commit. Criteria 1–7, 9 and 10 have automated evidence below; criterion 8 is met by that play-test.
 
 ## 1. Criteria and evidence
 
@@ -15,7 +15,7 @@ Status: **awaiting the user's play-test and sign-off.** Criteria 1–7, 9 and 10
 | 5 | Ball physics tests still pass; contacts come from player actions (B-014 closed) | Physics Specification tests green; one ShotTaken per kick | Full suite |
 | 6 | Goals and restarts: 0 misses in 10,000 randomised shots; restarts to the correct team at the Law-correct place (B-007); two halves to full time | `GoalDetectionHasNoMissesInTenThousandRandomisedShots` (0 disagreements with an independent oracle); `RestartAndKickTests`; `MatchRunsTwoHalvesChangesEndsAndStopsAtFullTime`; the player autoplay match reaches FullTime | .NET and player. Laws 9/10 run at every 120 Hz ball substep. That fixed 3 post-edge disagreements the oracle found |
 | 7 | 11v11 on a correct-size pitch from the rules data; 20 headless AI-vs-AI matches with no stalls | `AiMatchTests`: 20 matches, all reach full time; 20 goals (12 matches score); 254–325 passes per match; longest time without a touch 7.2 s (limit 10 s) | .NET |
-| 8 | Playable full match with keyboard or gamepad; recorded session plus the user's play-test | Build `game/Builds/Match/Hadaf.exe`. The player functional test checks control, switch, pass, shot, tackle, pause and goal through real key events. A full match was played by a keyboard bot through key presses only and recorded (`captures/match/autoplay.hadafreplay`) | **Partly.** The user's play-test is still due. Gamepad mapping is implemented but no gamepad was connected, so it is untested |
+| 8 | Playable full match with keyboard or gamepad; recorded session plus the user's play-test | Build `game/Builds/Match/Hadaf.exe`. The player functional test checks control, switch, pass, shot, tackle, pause and goal through real key events. A full match was played by a keyboard bot through key presses only and recorded (`captures/match/autoplay.hadafreplay`) | **Met** by the user's play-test (2026-12-14). The user's report did not single out the gamepad, so B-016 (the real pad) stays open |
 | 9 | A recorded human match replays to the same state hash at every tick, headless and in the player | Autoplay recording replayed with `-batchmode -nographics` and in the windowed player (`captures/match/replay.log`, `replay-windowed.log`): 7,200/7,200 tick hashes match. Changing one command makes it fail at tick 3001 (exit 3). `MatchReplayTests` (EditMode, Mono) checks save/load and a hash at every tick | Player runs and EditMode |
 | 10 | Full suite green; no open S1/S2 bugs; full-match graybox benchmark, mains power, 3 runs | See §2 | Suite and benchmark scripts |
 

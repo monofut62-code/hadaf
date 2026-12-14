@@ -13,7 +13,7 @@
 - AI cost: launch-speed table for pass rating, cached throw-in show points.
 - M1 debug overlay cost 0.7–0.8 → 0.25 ms per frame (B-015).
 
-## [M2] - 2026-12-12 (awaiting the user's play-test and sign-off)
+## [M2] - 2026-12-12 (play-tested and signed off by the user 2026-12-14; tag m2)
 
 ### Added
 - Player attributes with a documented mapping; attribute-driven locomotion; human control and switching.

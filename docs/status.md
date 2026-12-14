@@ -2,7 +2,7 @@
 
 Last updated 2026-12-12
 
-**Current milestone:** M3 Football brain: **evidence complete; awaiting the user's review** ([M3 report](reports/m3-report.md)); no `m3` tag yet. M2: evidence complete, awaiting the user's play-test and sign-off ([M2 report](reports/m2-report.md)). M1 closed (tag `m1`).
+**Current milestone:** M3 Football brain: **evidence complete; awaiting the user's review** ([M3 report](reports/m3-report.md)); no `m3` tag yet. M2 closed 2026-12-14 (user play-test and sign-off, tag `m2`). M1 closed (tag `m1`).
 
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.
@@ -12,11 +12,12 @@ Last updated 2026-12-12
 
 ## Next three tasks
 1. M4 plan and exit criteria (looks and feels like football), then M4 work.
-2. The user reviews M3 and plays M2 (sign-offs and tags `m2`, `m3`).
+2. The user reviews M3 (sign-off and tag `m3`).
 3. B-017: frames over 50 ms (M5 soak test).
 
 ## Blockers (need the user)
-- M2 criterion 8: the user's play-test; M2 and M3 sign-off.
+- M3 sign-off.
+- M4 assets: the user approves the list and downloads them (`docs/m4-asset-candidates.md`).
 - B-016: the user's real pad.
 - B-011: reference A3 is temporarily missing.
 
