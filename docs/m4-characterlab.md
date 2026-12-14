@@ -421,3 +421,27 @@ powershell -ExecutionPolicy Bypass -File tools/ci/run-characterlab.ps1
   - Turning off the terraces' shadow casting saved only about 0.2 ms (106.6–109.0 FPS), so the cost is shading the large stand surfaces, not shadows. That change was not kept.
 - **Known issue for the next step:** with `-lighting evening` the low sun puts the whole pitch in the stands' shadow (dark pitch). Floodlights, the next step, have to light it.
 
+### Floodlights and sky
+
+- **Sky** (`Presentation/Sky.cs`): original, painted in code onto an unlit dome 500 m out, from 10° below the horizon to the zenith. No skybox asset.
+  - Day: blue gradient, fair-weather clouds projected on a flat layer (they thin toward the horizon), sun glow.
+  - Evening: warm horizon brightest toward the low sun, pink-lit clouds, deep blue zenith.
+  - Night: near-black zenith, stars, the stadium's light haze low on the horizon.
+  - The sky's sun is placed where the scene's sun light comes from.
+- **Floodlights:** a ring of lamp panels hung below the roof's front edge, one about every 3 m, tilted 50° toward the pitch, in dark housings.
+  - Unlit. Switched on (HDR white, caught by the bloom) for evening and night; dull grey by day.
+  - A first placement behind the fascia hid them from the pitch; they were moved below its edge and checked again.
+- **Lighting** (`LookSettings`): extra directional lights without shadows (URP per-pixel additional lights). The sun stays the main shadow light (`RenderSettings.sun`).
+  - Evening: the floodlights (62° high, 0.85) light the pitch. Before this the low sun left the whole pitch in the stands' shadow; now it is lit, with the sun's warm light on the stands.
+  - Night: a fill from the opposite side (0.4) adds to the existing key light.
+- **Checked by eye:** `broadcast_day|evening|night.png` and `closeups_day|evening|night(_stadium).png` in `captures/m4/look/`.
+- **Checks:** replay `MATCH` with capsules and with characters (`141fe0399bf8bb49`, recorded with `-lighting night`), `run-match.ps1` PASS, Simulation 173 and EditMode 14 passed.
+- **Performance: not valid yet.** During the benchmark the laptop went from mains to battery (Windows: `PowerLineStatus Offline` at the end).
+
+  | Lighting | Average FPS (3 runs) | GPU ms |
+  |---|---|---|
+  | Day | 94.1 / 90.2 / 82.7, falling run to run | 10.0–10.7 |
+  | Night | 83.7 / 86.2 / 86.0 | 11.0–11.4 |
+
+  These are not compared with the 107.5 FPS measured on mains for the stadium. To be measured again on mains.
+

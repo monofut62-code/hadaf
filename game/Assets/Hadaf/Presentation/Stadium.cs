@@ -113,7 +113,7 @@ namespace Hadaf.Presentation
         }
 
         // ------------------------------------------------------------------ build
-        public static GameObject Build(Transform parent, float pitchLength, float pitchWidth, Shader lit)
+        public static GameObject Build(Transform parent, float pitchLength, float pitchWidth, Shader lit, Shader unlit, bool lampsOn)
         {
             var root = new GameObject("Stadium");
             root.transform.SetParent(parent, false);
@@ -186,6 +186,26 @@ namespace Hadaf.Presentation
                 fascia.Quad(At(i, RoofFront, RoofLow - 1.4f), At(i + 1, RoofFront, RoofLow - 1.4f), At(i + 1, RoofFront, RoofLow + 0.6f), At(i, RoofFront, RoofLow + 0.6f), -loop.Normal[i], 0.25f);
             }
 
+            // Floodlights: a ring of lamp panels hung below the roof's front edge, one per outline segment (about every
+            // 3 m), tilted 50 degrees down toward the pitch, each in a dark housing.
+            var lamps = new Builder();
+            for (int i = 0; i < N; i++)
+            {
+                var a = At(i, RoofFront - 0.5f, 0f); var b = At(i + 1, RoofFront - 0.5f, 0f);
+                var tan = b - a; float len = tan.magnitude; if (len < 0.5f) continue;
+                tan /= len;
+                var mid = (a + b) * 0.5f; mid.y = RoofLow - 2.0f;   // hung just below and in front of the fascia
+                var inward = Vector3.Cross(Vector3.up, tan).normalized;   // toward the pitch (the loop runs counter-clockwise)
+                if (Vector3.Dot(inward, -loop.Normal[i]) < 0) inward = -inward;
+                var face = (inward * Mathf.Cos(50f * Mathf.Deg2Rad) + Vector3.down * Mathf.Sin(50f * Mathf.Deg2Rad)).normalized;
+                var up = Vector3.Cross(tan, face).normalized; if (up.y < 0) up = -up;
+                float hw = Mathf.Min(0.9f, len * 0.35f), hh = 0.38f;
+                lamps.Quad(mid - tan * hw - up * hh, mid + tan * hw - up * hh, mid + tan * hw + up * hh, mid - tan * hw + up * hh, face);
+                var back = -face * 0.12f; float m = 0.12f;
+                dark.Quad(mid - tan * (hw + m) - up * (hh + m) + back, mid + tan * (hw + m) - up * (hh + m) + back, mid + tan * (hw + m) + up * (hh + m) + back, mid - tan * (hw + m) + up * (hh + m) + back, face);
+                dark.Quad(mid - tan * (hw + m) - up * (hh + m) + back, mid + tan * (hw + m) - up * (hh + m) + back, mid + tan * (hw + m) + up * (hh + m) + back, mid - tan * (hw + m) + up * (hh + m) + back, -face);
+            }
+
             // Tunnel (near side, x -3..3): a dark passage under the lower tier and a short covered walkway.
             float zw = -(pitchWidth * 0.5f + WallOffset);
             dark.Quad(new Vector3(-TunnelHalfWidth, 0.01f, zw - 6f), new Vector3(TunnelHalfWidth, 0.01f, zw - 6f), new Vector3(TunnelHalfWidth, WallHeight, zw - 6f), new Vector3(-TunnelHalfWidth, WallHeight, zw - 6f), Vector3.forward);
@@ -251,6 +271,11 @@ namespace Hadaf.Presentation
             Add(root, "BoardBacks", boardBack.Build("BoardBacks"), Lit("BoardBack", concrete, new Color(0.08f, 0.09f, 0.1f), 0.2f));
             Add(root, "Ground", ground.Build("Ground"), Lit("Ground", Noise(128, 0.5f, 0.12f, 5), new Color(0.22f, 0.34f, 0.19f), 0.05f));
             Add(root, "Boards", boards.Build("Boards"), Lit("Boards", BoardTexture(), Color.white, 0.45f)).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            // Lamps: unlit; switched on (HDR white, so the bloom catches them) for evening and night, a dull grey by day.
+            var lampMat = new Material(unlit) { name = "Lamps" }; owned.Objects.Add(lampMat);
+            lampMat.SetColor("_BaseColor", lampsOn ? new Color(4.2f, 4.0f, 3.7f) : new Color(0.62f, 0.64f, 0.66f));
+            var lr = Add(root, "Lamps", lamps.Build("Lamps"), lampMat).GetComponent<MeshRenderer>();
+            lr.shadowCastingMode = ShadowCastingMode.Off;
             foreach (var mf in root.GetComponentsInChildren<MeshFilter>()) owned.Objects.Add(mf.sharedMesh);
             Debug.Log($"HADAF_STADIUM built loop={N} tris={(tread.T.Count + riser.T.Count + seats.T.Count + wall.T.Count + roof.T.Count + fascia.T.Count + shell.T.Count + dark.T.Count + boards.T.Count + boardBack.T.Count) / 3}");
             return root;

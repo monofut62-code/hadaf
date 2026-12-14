@@ -32,11 +32,15 @@ namespace Hadaf.Presentation
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) { sun = l; break; }
             var cam = Camera.main ? Camera.main : FindFirstObjectByType<Camera>();
             RenderSettings.ambientMode = AmbientMode.Trilight;
+            if (sun) RenderSettings.sun = sun;   // stays URP's main (shadow) light when floodlights are added
             if (cam) cam.clearFlags = CameraClearFlags.SolidColor;   // the preset's sky colour, not the default skybox
             switch (preset)
             {
                 case "evening":   // low warm sun, long shadows, warm sky
-                    if (sun) { sun.transform.rotation = Quaternion.Euler(16f, -60f, 0f); sun.color = new Color(1f, 0.72f, 0.48f); sun.intensity = 1.05f; }
+                    if (sun) { sun.transform.rotation = Quaternion.Euler(16f, -60f, 0f); sun.color = new Color(1f, 0.72f, 0.48f); sun.intensity = 0.95f; }
+                    // Dusk: the floodlights are on. The low sun puts most of the pitch in the stands' shadow, so the
+                    // floodlights (no shadows: there are many of them, their shadows are faint) light it from above.
+                    Floodlight("Floodlights", Quaternion.Euler(62f, 10f, 0f), new Color(0.94f, 0.96f, 1f), 0.85f);
                     RenderSettings.ambientSkyColor = new Color(0.55f, 0.48f, 0.55f);
                     RenderSettings.ambientEquatorColor = new Color(0.48f, 0.36f, 0.30f);
                     RenderSettings.ambientGroundColor = new Color(0.16f, 0.14f, 0.12f);
@@ -44,6 +48,8 @@ namespace Hadaf.Presentation
                     break;
                 case "night":     // floodlights: a high, cool white key light over the pitch, dark sky
                     if (sun) { sun.transform.rotation = Quaternion.Euler(68f, 20f, 0f); sun.color = new Color(0.93f, 0.96f, 1f); sun.intensity = 1.15f; }
+                    // The key light stands for the floodlights on one side; this fill is the opposite side's banks.
+                    Floodlight("FloodlightsFill", Quaternion.Euler(55f, 200f, 0f), new Color(0.93f, 0.96f, 1f), 0.4f);
                     RenderSettings.ambientSkyColor = new Color(0.16f, 0.19f, 0.26f);
                     RenderSettings.ambientEquatorColor = new Color(0.14f, 0.15f, 0.17f);
                     RenderSettings.ambientGroundColor = new Color(0.07f, 0.08f, 0.07f);
@@ -57,6 +63,14 @@ namespace Hadaf.Presentation
                     if (cam) cam.backgroundColor = new Color(0.45f, 0.58f, 0.75f);
                     break;
             }
+        }
+
+        /// An extra directional light without shadows (URP additional light, per pixel).
+        static void Floodlight(string name, Quaternion rotation, Color colour, float intensity)
+        {
+            var l = new GameObject(name).AddComponent<Light>();
+            l.type = LightType.Directional; l.shadows = LightShadows.None;
+            l.transform.rotation = rotation; l.color = colour; l.intensity = intensity;
         }
 
         static void ApplyQuality(string preset)

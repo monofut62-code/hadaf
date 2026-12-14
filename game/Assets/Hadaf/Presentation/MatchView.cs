@@ -250,7 +250,16 @@ namespace Hadaf.Presentation
             var rules = sim.Config.Rules;
             BuildPitch(rules);
             BuildGoals(sim);
-            if (!Stadium.Disabled()) Stadium.Build(transform, rules.PitchLength, rules.PitchWidth, PitchMaterial.shader);
+            var unlit = MarkerMaterial ? MarkerMaterial.shader : Shader.Find("Universal Render Pipeline/Unlit");
+            string look = LookSettings.Lighting == "" ? "day" : LookSettings.Lighting;
+            if (!Stadium.Disabled() && unlit)
+            {
+                Stadium.Build(transform, rules.PitchLength, rules.PitchWidth, PitchMaterial.shader, unlit, look == "evening" || look == "night");
+                Light sun = null;
+                foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional && l.shadows != LightShadows.None) { sun = l; break; }
+                // The sky's sun sits where the scene's sun light comes from (at night: the moonless sky, sun unused).
+                Sky.Build(transform, look, sun ? -sun.transform.forward : new Vector3(0.3f, 0.6f, 0.7f), unlit);
+            }
             _players = new Transform[sim.Players.Length];
             _anim = null; _bodyLift = 0.9f;
             CharacterSet set = null;

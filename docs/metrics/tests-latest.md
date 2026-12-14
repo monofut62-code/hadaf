@@ -1,8 +1,8 @@
 ﻿# Latest test run
 
-2026-12-14 23:57 - commit e39de7c
+2026-12-15 00:24 - commit a4ce9aa
 
 | Suite | Result | Time | Status |
 |---|---|---|---|
-| Simulation (.NET 10.0.405) | 173 passed, 0 failed, 24 skipped (explicit diagnostics) | 27 s | PASS |
-| Unity EditMode (6000.6.12f1) | 14 passed, 0 failed, 1 skipped (explicit diagnostics) | 20 s | PASS |
+| Simulation (.NET 10.0.405) | 173 passed, 0 failed, 24 skipped (explicit diagnostics) | 56 s | PASS |
+| Unity EditMode (6000.6.12f1) | 14 passed, 0 failed, 1 skipped (explicit diagnostics) | 28 s | PASS |
