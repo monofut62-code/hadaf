@@ -1,3 +1,5 @@
+using System;
+using Hadaf.Animation;
 using Hadaf.Sim;
 using Hadaf.Sim.Data;
 using Hadaf.Sim.Match;
@@ -8,6 +10,8 @@ namespace Hadaf.Presentation
     /// Graybox view of a MatchSimulation: pitch, goal frames, 22 players, ball.
     /// Reads simulation state only. Capture() after each simulation tick; Render(alpha)
     /// each frame interpolates between the last two ticks (Fix Your Timestep).
+    /// Players are capsules, or with "-characters ref" the M4 reference character (CharacterSet, a local asset;
+    /// when it is missing the view falls back to capsules and says so in the log).
     public sealed class MatchView : MonoBehaviour
     {
         public Material PitchMaterial, BallMaterial, HomeMaterial, AwayMaterial, FrameMaterial;
@@ -21,6 +25,25 @@ namespace Hadaf.Presentation
         Transform[] _players;
         Vector3[] _prev, _cur;          // index 0..21 players, 22 ball
         float[] _hPrev, _hCur;
+        Vector3[] _vPrev, _vCur;        // player velocities (animated characters only)
+        CharacterAnimator[] _anim;      // null with capsules
+        float _bodyLift = 0.9f;         // capsule centre above the ground; 0 for characters (origin at the feet)
+
+        double _lastViewTime = -1;
+        /// Game time that passed between the last two Render calls (s); drives the character animation.
+        public float FrameGameDt { get; private set; }
+
+        /// True when the players are drawn as the reference character.
+        public bool Characters => _anim != null;
+
+        /// "-characters ref" on the command line.
+        public static bool CharactersRequested()
+        {
+            var a = Environment.GetCommandLineArgs();
+            for (int i = 0; i + 1 < a.Length; i++)
+                if (string.Equals(a[i], "-characters", StringComparison.OrdinalIgnoreCase)) return string.Equals(a[i + 1], "ref", StringComparison.OrdinalIgnoreCase);
+            return false;
+        }
 
         public Transform Ball => _ball;
         public MatchSimulation Simulation => _sim;        // read-only access for debug overlays
@@ -34,8 +57,30 @@ namespace Hadaf.Presentation
             BuildPitch(rules);
             BuildGoals(sim);
             _players = new Transform[sim.Players.Length];
+            _anim = null; _bodyLift = 0.9f;
+            CharacterSet set = null;
+            if (CharactersRequested())
+            {
+                set = CharacterSet.LoadRef();
+                Debug.Log(set ? $"HADAF_CHARACTERS mode=ref model={set.Model.name} clips={set.Forward.Length + 3}"
+                              : "HADAF_CHARACTERS mode=ref missing: no CharacterSet in Resources (run tools/ci/run-characterlab.ps1); using capsules");
+            }
+            if (set)
+            {
+                _anim = new CharacterAnimator[_players.Length];
+                _bodyLift = 0f;
+            }
             for (int i = 0; i < _players.Length; i++)
             {
+                if (set)
+                {
+                    var c = Instantiate(set.Model, transform, false);
+                    c.name = "Player" + i;
+                    _anim[i] = c.AddComponent<CharacterAnimator>();
+                    _anim[i].Init(set);
+                    _players[i] = c.transform;
+                    continue;
+                }
                 var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
                 Destroy(go.GetComponent<Collider>());
                 go.name = "Player" + i;
@@ -66,6 +111,7 @@ namespace Hadaf.Presentation
 
             int n = _players.Length + 1;
             _prev = new Vector3[n]; _cur = new Vector3[n]; _hPrev = new float[n]; _hCur = new float[n];
+            _vPrev = new Vector3[n]; _vCur = new Vector3[n];
             Capture(); Capture();
             Render(1f);
         }
@@ -75,8 +121,9 @@ namespace Hadaf.Presentation
             for (int i = 0; i < _players.Length; i++)
             {
                 _prev[i] = _cur[i]; _hPrev[i] = _hCur[i];
-                _cur[i] = ToUnity(_sim.Players[i].Pos) + Vector3.up * 0.9f;
+                _cur[i] = ToUnity(_sim.Players[i].Pos) + Vector3.up * _bodyLift;
                 _hCur[i] = _sim.Players[i].Heading;
+                _vPrev[i] = _vCur[i]; _vCur[i] = ToUnity(_sim.Players[i].Vel);
             }
             int bi = _players.Length;
             _prev[bi] = _cur[bi];
@@ -85,11 +132,19 @@ namespace Hadaf.Presentation
 
         public void Render(float alpha)
         {
+            double viewTime = (_sim.Tick - 1 + alpha) * (double)_sim.Config.Clock.GameplayDt;   // time of the interpolated state
+            FrameGameDt = _lastViewTime < 0 ? 0f : Mathf.Max(0f, (float)(viewTime - _lastViewTime));
+            _lastViewTime = viewTime;
             for (int i = 0; i < _players.Length; i++)
             {
                 _players[i].localPosition = Vector3.LerpUnclamped(_prev[i], _cur[i], alpha);
                 float h = Mathf.LerpAngle(_hPrev[i] * Mathf.Rad2Deg, _hCur[i] * Mathf.Rad2Deg, alpha);
                 _players[i].localRotation = Quaternion.Euler(0f, 90f - h, 0f);    // heading 0 = +X
+                if (_anim != null)
+                {
+                    _anim[i].SetVelocity(transform.TransformDirection(Vector3.LerpUnclamped(_vPrev[i], _vCur[i], alpha)));
+                    _anim[i].Advance(FrameGameDt);
+                }
             }
             int bi = _players.Length;
             _ball.localPosition = Vector3.LerpUnclamped(_prev[bi], _cur[bi], alpha);
@@ -107,7 +162,7 @@ namespace Hadaf.Presentation
         public void Clear()
         {
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
-            _marker = null; _markerTarget = -1;
+            _marker = null; _markerTarget = -1; _anim = null; _lastViewTime = -1;
         }
 
         void BuildGoals(MatchSimulation sim)

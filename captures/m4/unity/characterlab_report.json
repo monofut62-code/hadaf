@@ -1,5 +1,5 @@
 {
-    "date": "2026-12-14 15:38",
+    "date": "2026-12-14 16:23",
     "unity": "6000.6.12f1",
     "t1": {
         "playerAvatarValid": true,
@@ -607,7 +607,7 @@
             "rawYBotMS": 0.21431590616703033,
             "inPlaceMS": 0.21152107417583466,
             "footLockMS": 0.00005256794975139201,
-            "footLockP95MS": 0.00016567630518693477,
+            "footLockP95MS": 0.00015065072511788458,
             "maxCorrectionM": 0.11769033968448639,
             "p95CorrectionM": 0.0705108568072319,
             "samples": 26,
@@ -622,7 +622,7 @@
             "rawYBotMS": 0.2207358181476593,
             "inPlaceMS": 0.18858449161052704,
             "footLockMS": 0.00007974779873620719,
-            "footLockP95MS": 0.0002595240075606853,
+            "footLockP95MS": 0.0002580641594249755,
             "maxCorrectionM": 0.030270997434854507,
             "p95CorrectionM": 0.028601842001080513,
             "samples": 25,
@@ -636,8 +636,8 @@
             "rawPlayerMS": 0.22373181581497192,
             "rawYBotMS": 0.0945754423737526,
             "inPlaceMS": 0.18444335460662842,
-            "footLockMS": 0.00010013579594669864,
-            "footLockP95MS": 0.22397232055664063,
+            "footLockMS": 0.00007161491521401331,
+            "footLockP95MS": 0.0009329671156592667,
             "maxCorrectionM": 0.1231522262096405,
             "p95CorrectionM": 0.1115739643573761,
             "samples": 50,
@@ -651,12 +651,12 @@
             "rawPlayerMS": 0.2456008344888687,
             "rawYBotMS": 0.29058411717414856,
             "inPlaceMS": 0.16852129995822906,
-            "footLockMS": 0.0001228101464221254,
+            "footLockMS": 0.00008612819510744885,
             "footLockP95MS": 0.06004937365651131,
-            "maxCorrectionM": 0.1304960995912552,
-            "p95CorrectionM": 0.12347026914358139,
+            "maxCorrectionM": 0.160878986120224,
+            "p95CorrectionM": 0.12570789456367493,
             "samples": 51,
-            "unreached": 3,
+            "unreached": 4,
             "pass": true
         },
         {
@@ -666,8 +666,8 @@
             "rawPlayerMS": 2.1271982192993164,
             "rawYBotMS": 0.36511653661727905,
             "inPlaceMS": 1.0799304246902466,
-            "footLockMS": 0.0000729639723431319,
-            "footLockP95MS": 0.30104899406433105,
+            "footLockMS": 0.00004470347994356416,
+            "footLockP95MS": 0.00008764732774579898,
             "maxCorrectionM": 0.10811732709407806,
             "p95CorrectionM": 0.104911208152771,
             "samples": 10,
@@ -698,8 +698,8 @@
             "inPlaceMS": 0.1055012196302414,
             "footLockMS": 0.00006943877087906003,
             "footLockP95MS": 0.00034961922210641205,
-            "maxCorrectionM": 0.1757860630750656,
-            "p95CorrectionM": 0.1583203375339508,
+            "maxCorrectionM": 0.2835260033607483,
+            "p95CorrectionM": 0.25000038743019104,
             "samples": 34,
             "unreached": 0,
             "pass": true
@@ -731,7 +731,8 @@
         "throw in 65%",
         "Chip 35%",
         "Chip 65%",
+        "foot lock sheet not saved: Access to the path \"C:\\Users\\ayoub\\Documents\\Claude\\Football-Game\\captures\\m4\\unity\\characterlab_footlock.png\" is denied.",
         "foot lock: walking, run, sprint (side, 6 frames each)"
     ],
-    "seconds": 52.66053771972656
+    "seconds": 44.1678466796875
 }

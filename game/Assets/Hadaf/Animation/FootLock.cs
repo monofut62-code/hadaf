@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Hadaf.Animation
 {
@@ -20,11 +20,12 @@ namespace Hadaf.Animation
             public float LockSpeed = 2.5f;
             /// Release when the animated ankle rises above its rest height plus this.
             public float ReleaseAbove = 0.06f;
-            /// Release when the pin is farther than this from the animated contact point (m).
+            /// The pin may lag the animated contact point by at most this (m); beyond it the pin is dragged along
+            /// (a slow, continuous slide of the excess only, instead of a release that snaps the foot back).
             /// Defaults chosen on the CharacterLab grid of 2026-12-14 (drift 0.08-0.25, speed 1.2-2.5; docs/m4-characterlab.md).
-            public float MaxDrift = 0.15f;
-            /// Blend times (s).
-            public float BlendIn = 0.04f, BlendOut = 0.10f;
+            public float MaxDrift = 0.25f;
+            /// Blend times (s). No blend-in: the pin starts exactly at the contact point, so locking makes no jump.
+            public float BlendIn = 0f, BlendOut = 0.10f;
             /// Never straighten the leg beyond this fraction of thigh + shin.
             public float MaxReach = 0.995f;
         }
@@ -62,6 +63,9 @@ namespace Hadaf.Animation
         }
 
         public bool IsLocked(int leg) => _legs[leg].Locked;
+        /// Since construction: releases (the foot lifted) and frames where the pin was dragged (drift limit).
+        public int ReleasesLift { get; private set; }
+        public int ReleasesDrift { get; private set; }
         public float LockWeight(int leg) => _legs[leg].Weight;
         /// How far the IK moved the ankle away from the animated pose on the last step (m).
         public float Correction(int leg) => _legs[leg].LastCorrection.magnitude;
@@ -74,9 +78,11 @@ namespace Hadaf.Animation
             foreach (var l in _legs) { l.Locked = false; l.Weight = 0; l.LastCorrection = Vector3.zero; l.HasPrev = false; }
         }
 
-        /// Call once per frame after the animation has posed the skeleton.
-        public void Step(float dt)
+        /// Call once per frame after the animation has posed the skeleton. rate = the gait's playback rate
+        /// (feet move that much faster than in the clip, so the lock speed threshold scales with it).
+        public void Step(float dt, float rate = 1f)
         {
+            float lockSpeed = Config.LockSpeed * Mathf.Max(1f, rate);
             float ground = _root.position.y;
             foreach (var leg in _legs)
             {
@@ -87,7 +93,7 @@ namespace Hadaf.Animation
                 Vector3 contact = onToes ? toes : animated;
                 float speed = leg.HasPrev && dt > 0 ? Flat(contact - (onToes ? leg.PrevToes : leg.PrevAnkle)) / dt : 0f;
                 leg.PrevAnkle = animated; leg.PrevToes = toes; leg.HasPrev = true;
-                if (!leg.Locked && h < Config.LockAbove && speed < Config.LockSpeed && leg.Weight <= 0f)
+                if (!leg.Locked && h < Config.LockAbove && speed < lockSpeed && leg.Weight <= 0f)
                 {
                     leg.Locked = true; leg.Pin = contact; leg.PinOnToes = onToes;
                 }
@@ -98,9 +104,15 @@ namespace Hadaf.Animation
                         Vector3 oldContact = leg.PinOnToes ? toes : animated;
                         leg.Pin = contact + (leg.Pin - oldContact); leg.PinOnToes = onToes;
                     }
-                    if (h > Config.ReleaseAbove || Flat(leg.Pin - contact) > Config.MaxDrift) leg.Locked = false;
+                    if (h > Config.ReleaseAbove) { leg.Locked = false; ReleasesLift++; }
+                    else
+                    {
+                        Vector3 lag = leg.Pin - contact; lag.y = 0;
+                        if (lag.magnitude > Config.MaxDrift) { leg.Pin = contact + lag.normalized * Config.MaxDrift; ReleasesDrift++; }
+                    }
                 }
-                leg.Weight = Mathf.MoveTowards(leg.Weight, leg.Locked ? 1f : 0f, dt / (leg.Locked ? Config.BlendIn : Config.BlendOut));
+                float blend = leg.Locked ? Config.BlendIn : Config.BlendOut;
+                leg.Weight = blend <= 0f ? (leg.Locked ? 1f : 0f) : Mathf.MoveTowards(leg.Weight, leg.Locked ? 1f : 0f, dt / blend);
                 leg.LastCorrection = Vector3.zero; leg.LastMiss = 0;
                 if (leg.Weight <= 0f) continue;
                 // pin only the ground plane (heights follow the animation); move the ankle by the contact's offset

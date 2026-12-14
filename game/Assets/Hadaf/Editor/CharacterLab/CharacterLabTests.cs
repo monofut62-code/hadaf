@@ -300,6 +300,17 @@ namespace Hadaf.EditorTools
             return (PlantedFrom(tracks, dt).Select(v => v.magnitude).ToList(), maxCorr, unreached, corr);
         }
 
+        /// The model's own ground speed for a cyclic clip (m/s): the clip's travel speed minus the median forward
+        /// creep of its planted contact point. Shared by T6 and the CharacterSet built at setup.
+        public static float GroundSpeed(GameObject go, Animator anim, AnimationClip clip)
+        {
+            var c = new Contact(anim);   // call in the rest pose
+            var travel = Travel(go, anim, clip);
+            var dir = travel.normalized;
+            float creep = Median(PlantedVelocities(go, anim, clip, c).Select(v => Vector3.Dot(v, dir)).ToList());
+            return travel.magnitude / clip.length - creep;
+        }
+
         static Slide FootSlide(GameObject go, Animator anim, GameObject ybot, Animator ya, AnimationClip clip, Report rep, (Transform, Vector3, Quaternion, Vector3)[] rest)
         {
             RestPose(go, rest);

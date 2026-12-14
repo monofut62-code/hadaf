@@ -21,6 +21,8 @@ namespace Hadaf.EditorTools
         public const string TexDir = Root + "/Textures";
         public const string MatDir = Root + "/Materials";
         public const string ScenePath = Root + "/CharacterLab.unity";
+        /// Runtime character set for the match (-characters ref): a Resources folder inside the local, git-ignored root.
+        public const string SetPath = Root + "/Resources/" + CharacterSet.ResourceName + ".asset";
 
         /// Cyclic clips (loop time on). Everything else plays once.
         public static readonly string[] Loops =
@@ -49,9 +51,12 @@ namespace Hadaf.EditorTools
             if (!avatar || !avatar.isValid || !avatar.isHuman) throw new Exception("Y Bot humanoid avatar is not valid");
             int clips = ConfigureClips(avatar);
             ConfigurePlayer(mats);
+            var set = BuildCharacterSet();
             BuildScene();
             AssetDatabase.SaveAssets();
-            Debug.Log($"HADAF_LAB setup ok clips={clips} materials={mats.Length}");
+            Debug.Log($"HADAF_LAB setup ok clips={clips} materials={mats.Length} set={SetPath}");
+            foreach (var c in set.Forward) Debug.Log($"HADAF_LAB ground speed {c.Motion.name} = {c.GroundSpeed:0.000} m/s");
+            foreach (var c in new[] { set.Backward, set.StrafeLeft, set.StrafeRight }) Debug.Log($"HADAF_LAB ground speed {c.Motion.name} = {c.GroundSpeed:0.000} m/s");
         }
 
         // ------------------------------------------------------------------ textures and materials
@@ -195,6 +200,38 @@ namespace Hadaf.EditorTools
                 .Select(p => AssetDatabase.LoadAllAssetsAtPath(p.Replace('\\', '/')).OfType<AnimationClip>()
                     .First(c => !c.name.StartsWith("__preview__")))
                 .ToArray();
+
+        // ------------------------------------------------------------------ runtime character set
+        /// The match's reference character: model plus locomotion clips with ground speeds measured on this model.
+        static CharacterSet BuildCharacterSet()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var clips = LoadClips();
+            AnimationClip C(string n) => clips.First(c => c.name == n);
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerFbx);
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            var anim = go.GetComponent<Animator>();
+            var rest = go.GetComponentsInChildren<Transform>().Select(t => (t, t.localPosition, t.localRotation)).ToArray();
+            CharacterSet.Clip Measure(string n, bool idle = false)
+            {
+                foreach (var r in rest) { r.t.localPosition = r.Item2; r.t.localRotation = r.Item3; }
+                var c = C(n);
+                return new CharacterSet.Clip { Motion = c, GroundSpeed = idle ? 0f : CharacterLabTests.GroundSpeed(go, anim, c) };
+            }
+            var set = AssetDatabase.LoadAssetAtPath<CharacterSet>(SetPath);
+            bool create = !set;
+            if (create) set = ScriptableObject.CreateInstance<CharacterSet>();
+            set.Model = model;
+            set.Forward = new[] { Measure("offensive idle", true), Measure("Walking"), Measure("jog forward"), Measure("Standard Run"), Measure("Sprint") };
+            set.Backward = Measure("jog backward"); set.StrafeLeft = Measure("jog strafe left"); set.StrafeRight = Measure("jog strafe right");
+            UnityEngine.Object.DestroyImmediate(go);
+            for (int i = 2; i < set.Forward.Length; i++)
+                if (set.Forward[i].GroundSpeed <= set.Forward[i - 1].GroundSpeed) throw new Exception("forward ground speeds are not increasing: " + set.Forward[i].Motion.name);
+            if (create) { Directory.CreateDirectory(Path.GetDirectoryName(SetPath)); AssetDatabase.CreateAsset(set, SetPath); }
+            EditorUtility.SetDirty(set);
+            AssetDatabase.SaveAssets();
+            return set;
+        }
 
         // ------------------------------------------------------------------ scene
         /// A line-up: the player at rest, then one copy per clip (Play mode plays them; root motion discarded).

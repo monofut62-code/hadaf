@@ -1,6 +1,6 @@
 # M4: first player in Unity (CharacterLab)
 
-Date: 2026-12-14. Unity 6000.6.12f1, URP. Status: imported and tested in a separate lab. **Not** in the match.
+Date: 2026-12-14. Unity 6000.6.12f1, URP. Status: imported and tested in a separate lab; in the match behind `-characters ref` since T7 (off by default).
 
 ## What was done
 
@@ -115,8 +115,10 @@ Date: 2026-12-14. Unity 6000.6.12f1, URP. Status: imported and tested in a separ
    - **What is pinned:** the contact point, which is the ankle or the toes, whichever is lower relative to its rest height. The toes matter for forefoot strikes in the sprint.
    - **When it locks:** contact within 3.5 cm of rest height, and moving slower than 2.5 m/s.
    - **How it holds:** an analytic two-bone IK on thigh, shin and foot pins the foot on the ground plane. Heights follow the animation, and the foot keeps its animated rotation.
-   - **When it releases:** when the foot lifts 6 cm, or drifts 15 cm from the animated foot.
-   - **Blending:** 0.04 s in, 0.10 s out.
+   - **When it releases:** only when the foot lifts 6 cm. If the animated foot gets more than 25 cm from the pin, the pin is **dragged** along so that it never lags further. The foot then slides slowly, only by the excess, instead of snapping back.
+   - **Blending:** no blend-in, because the pin starts exactly at the contact point and locking makes no jump. 0.10 s blend-out after lift.
+   - **Lock speed:** the 2.5 m/s limit is multiplied by the playback rate when the gait plays faster than the clip (match speeds).
+   - These three points were changed during T7, after measuring the match (see "T7" below). The lab grid that follows chose the first version (15 cm release, 0.04 s blend-in).
    - **Heel–toe roll:** when contact rolls from heel to toes, the correction carries over, so there is no jump.
    - It never touches the simulation or the character's root.
 
@@ -130,7 +132,7 @@ Date: 2026-12-14. Unity 6000.6.12f1, URP. Status: imported and tested in a separ
 | 0.18 | none | All pass |
 | 0.25 | none | All pass, walking correction p95 0.209 |
 | 0.25 | 1.2 | Sprint fails (0.88) |
-| **0.15** | **2.5** | **All pass, smallest corrections. Kept.** |
+| **0.15** | **2.5** | **All pass, smallest corrections. Kept for the lab; replaced in T7 (below).** |
 
 **Measure (second run).**
 - **Runtime model:** the clip's travel is removed (root motion discarded), the character moves at the player's ground speed, over two cycles at 60 fps.
@@ -139,16 +141,18 @@ Date: 2026-12-14. Unity 6000.6.12f1, URP. Status: imported and tested in a separ
 - **IK correction:** how far the IK moved the ankle from the animated pose.
 - **Out of reach:** frames where the pin could not be reached and the leg stopped at 99.5% of full length.
 
+Re-run with the final T7 settings (25 cm drag, no blend-in, release on lift only). T6 still passes on all 8 clips. The only notable change is the walking correction, which grew from 0.18 to 0.28 m max. On the side-view sheet it still reads as a natural stance.
+
 | Clip | Clip speed | Player ground speed | Raw player | Raw Y Bot | In place, no lock | **Foot lock** median / p95 | IK correction p95 / max m | Out of reach frames |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Dribble | 2.68 | 2.42 | 0.41 | 0.27 | 0.24 | **0.000** / 0.00 | 0.072 / 0.087 | 0 |
 | jog backward | 2.28 | 2.02 | 0.34 | 0.21 | 0.21 | **0.000** / 0.00 | 0.071 / 0.118 | 0 |
 | jog forward | 2.48 | 2.42 | 0.18 | 0.22 | 0.19 | **0.000** / 0.00 | 0.029 / 0.030 | 0 |
-| jog strafe left | 2.89 | 2.92 | 0.22 | 0.09 | 0.18 | **0.000** / 0.22 | 0.112 / 0.123 | 3 |
-| jog strafe right | 2.30 | 2.37 | 0.25 | 0.29 | 0.17 | **0.000** / 0.06 | 0.123 / 0.130 | 3 |
-| Sprint | 5.92 | 3.96 | 2.13 | 0.37 | 1.08 | **0.000** / 0.30 | 0.105 / 0.108 | 0 |
+| jog strafe left | 2.89 | 2.92 | 0.22 | 0.09 | 0.18 | **0.000** / 0.00 | 0.112 / 0.123 | 3 |
+| jog strafe right | 2.30 | 2.37 | 0.25 | 0.29 | 0.17 | **0.000** / 0.06 | 0.126 / 0.161 | 4 |
+| Sprint | 5.92 | 3.96 | 2.13 | 0.37 | 1.08 | **0.000** / 0.00 | 0.105 / 0.108 | 0 |
 | Standard Run | 4.24 | 3.46 | 1.25 | 0.23 | 1.08 | **0.000** / 0.00 | 0.121 / 0.134 | 0 |
-| Walking | 1.71 | 1.78 | 0.16 | 0.08 | 0.11 | **0.000** / 0.00 | 0.158 / 0.176 | 0 |
+| Walking | 1.71 | 1.78 | 0.16 | 0.08 | 0.11 | **0.000** / 0.00 | 0.250 / 0.284 | 0 |
 
 **Visual check.** `captures/m4/unity/characterlab_footlock.png` shows walking, run and sprint from the side, 6 frames each, foot lock on, over a ground plane. In every frame:
 - no knee is over-straightened;
@@ -158,7 +162,70 @@ Date: 2026-12-14. Unity 6000.6.12f1, URP. Status: imported and tested in a separ
 **Limits.**
 - **The slide is zero while a foot is locked, by design.** The quality cost shows instead as the IK correction, up to 0.18 m in walking. On the contact sheet it reads as a natural stance.
 - **Ground speed vs the simulation's sprint.** The player's own sprint ground speed (3.96 m/s) is well below the simulation's sprint range (`LocomotionModel` 6.8–9.6 m/s). At top speed the clip would play at about 2.4×. This has to be judged when the animation layer drives the match (T7). Faster sprint clips, or a stride-scaling step, may be needed.
-- **Not yet driven by the match.** The ground speeds are measured in the test, not stored for runtime yet. `FootLock` is not yet wired into a character controller in the match.
+- **Driven by the match since T7.** The ground speeds are stored in `CharacterSet` at setup, and `FootLock` runs in `CharacterAnimator` (see T7).
+
+## T7: the reference character in the match (`-characters ref`)
+
+Date: 2026-12-14. Status: **done**. The flag is off by default, and capsules stay the default.
+
+### How it is built
+
+- **`CharacterSet`** (`Hadaf.Animation`): the model plus the locomotion clips, each with its ground speed measured on this model (the same measure as T6).
+  - Forward clips: offensive idle, Walking 1.78, jog forward 2.42, Standard Run 3.46, Sprint 3.96 m/s.
+  - Other directions: jog backward 2.02, strafe left 2.92, strafe right 2.37 m/s.
+  - `CharacterLabSetup` writes it to `Assets/HadafLocal/M4Player/Resources/HadafCharacterRef.asset`. That folder is local and git-ignored, so `main` stays buildable without the third-party assets.
+- **`MatchView`:** with `-characters ref` it loads the set.
+  - If the set is missing, it logs `HADAF_CHARACTERS ... missing ... using capsules` and draws capsules.
+  - It reads only what it read before (position, velocity, heading) and writes nothing back to the simulation.
+- **`CharacterAnimator`** (`Hadaf.Animation`): one PlayableGraph per player, evaluated manually.
+  - **Forward speed:** the two clips around the speed are blended so the feet match the body. Above the sprint clip (3.96 m/s) the playback rate rises, capped at 2.5×.
+  - **Other directions:** backward and strafe are chosen from the direction of travel against the facing, with a 0.2 s cross-fade.
+  - **Phase:** all moving clips share one gait phase.
+  - **Foot lock:** runs after each evaluation.
+  - **Time is game time.** `MatchView` passes the simulation time elapsed since the last frame. The first version used `Time.deltaTime`, and in autoplay (faster than real time) the gait fell far behind the body. The in-match check measured a median slide of 2.5 m/s before this fix.
+- **`CharacterCheck`** (`Hadaf.DebugTools`, `-charcheck <report>`): an in-match measurement for all 22 players.
+  - Planted-foot slide, using the contact point and the same joint in both frames.
+  - Lock share, releases and drags.
+  - Speed, and how often the playback rate hits its cap.
+  - `-charshot <png>` adds 6 side close-ups of the fastest player, spaced by game time.
+- **Reproduce:** `tools/ci/run-match-characters.ps1`.
+
+### Results (whole match: 2 × 60 s, autoplay bot, 22 players)
+
+| Check | Result |
+|---|---|
+| Match with characters | Completed: 7,200 ticks, log `HADAF_CHARACTERS mode=ref model=Hadaf_Player_Ref clips=8`. Player build 216.7 MB, against 102.5 MB with capsules only. The difference is the 4K textures and the clips, not yet optimised. |
+| Simulation untouched | The recording made **with characters** replays headless with every tick's hash identical: `mismatches=0`, `result=MATCH`, final `838d01a8b1df60d1`. Same result replayed with capsules and with characters. |
+| Existing checks (capsules, the default) | `tools/ci/run-match.ps1`: functest PASS, autoplay done, replay MATCH, padtest PASS. |
+| Test suites | Simulation 173 passed, 0 failed. Unity EditMode 14 passed, 0 failed. CharacterLab T1–T6 pass. |
+| Foot slide in the match (moving) | **Median 0.000 m/s.** p90 2.54, p95 3.87, p99 5.88 m/s (84,294 planted samples). Feet locked 53% of the time. 10,812 lift releases; 24,418 frames where the pin was dragged at the 25 cm limit. |
+| Speeds in the match | Median 4.73, p90 7.12, max 8.96 m/s. Players move 99.9% of the time. The 2.5× rate cap was never reached. |
+| Visual | `captures/m4/match/match_ref.png` (broadcast camera). `charshot.png`: one stride at 8.5 m/s, playback rate 2.15, natural poses. |
+
+**Foot-lock tuning in the match** (40 s match, same seed). The in-match measure drove each change; each row is cumulative:
+
+| Change | Moving slide median | p90 |
+|---|---:|---:|
+| First version (`Time.deltaTime`) | 4.34 | 11.35 |
+| Game time | 0.388 | 4.36 |
+| Lock speed × playback rate | 0.272 | 3.44 |
+| Drift limit 0.25 m (release) | 0.000 | 3.29 |
+| No blend-in, drag the pin instead of releasing | 0.000 | 2.73 |
+
+**What the tail is.** Most of the p90–p99 tail comes from sprint speeds:
+- The sprint clip covers only 3.96 m/s on this body.
+- Match speeds run up to 9 m/s, so it plays at 1.3–2.3×.
+- Its in-place foot is not still even at its own ground speed (1.08 m/s before the lock, T6).
+- So the pin is dragged during the stance.
+
+A better fix needs content, not more tuning: faster sprint clips, or stride scaling (lengthening the step at high speed). This was already flagged at T6.
+
+**One unexplained early exit.** One autoplay run closed by itself after 17 s (554 ticks), with no error in the log. The next run, with identical arguments, completed. The cause was not found, and it did not happen in the other 6 runs. Its recording, cut short, still replayed `MATCH`.
+
+**Not in T7:**
+- Team colours (both teams wear the same kit; T8).
+- Action clips (kick, pass, tackle, header, goalkeeper; the clips are imported but not yet driven).
+- The 25-character benchmark C0 vs C1.
 
 ## Problems found and fixed during the run
 
@@ -167,10 +234,9 @@ Date: 2026-12-14. Unity 6000.6.12f1, URP. Status: imported and tested in a separ
 
 ## Not done / next
 
-- **T7:** the player in the match behind `-characters ref`, with the golden hashes checked.
 - **T8:** team materials.
 - **Benchmark:** 25 characters, C0 (capsules) vs C1.
-- **Store each clip's ground speed** at import, and drive the playback rate from the simulation speed in the animation layer. Wire `FootLock` there (T7).
+- **Action clips** in the match (kick, pass, tackle, header, goalkeeper) driven by simulation events.
 - **Sprint at the simulation's top speeds:** decide between faster clips and stride scaling (see the T6 limits).
 - **Frame-by-frame visual check** of the T4 hot spots (tackle, strike, Walking).
 
