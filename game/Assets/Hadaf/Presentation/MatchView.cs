@@ -18,6 +18,7 @@ namespace Hadaf.Presentation
         public Material PitchMaterial, BallMaterial, HomeMaterial, AwayMaterial, FrameMaterial;
         /// Ring under the human-controlled player (M2 P8); optional.
         public Material MarkerMaterial;
+        public Material CrowdMaterial;   // URP Lit, alpha-tested (PlayerBuild: Mat_Crowd); the crowd is skipped without it
         Transform _marker;
         int _markerTarget = -1;
 
@@ -254,7 +255,7 @@ namespace Hadaf.Presentation
             string look = LookSettings.Lighting == "" ? "day" : LookSettings.Lighting;
             if (!Stadium.Disabled() && unlit)
             {
-                Stadium.Build(transform, rules.PitchLength, rules.PitchWidth, PitchMaterial.shader, unlit, look == "evening" || look == "night");
+                Stadium.Build(transform, rules.PitchLength, rules.PitchWidth, PitchMaterial.shader, unlit, look == "evening" || look == "night", CrowdMaterial);
                 Light sun = null;
                 foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional && l.shadows != LightShadows.None) { sun = l; break; }
                 // The sky's sun sits where the scene's sun light comes from (at night: the moonless sky, sun unused).

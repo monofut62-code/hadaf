@@ -95,6 +95,7 @@ namespace Hadaf.EditorTools
             var match = new GameObject("Match");
             var view = match.AddComponent<MatchView>();
             view.PitchMaterial = pitch; view.BallMaterial = ball; view.HomeMaterial = home; view.AwayMaterial = away; view.FrameMaterial = frame;
+            view.CrowdMaterial = CrowdMat();   // M4 crowd: alpha-tested Lit (the variant ships because the scene uses it)
             view.MarkerMaterial = marker;
 
             var hudGo = new GameObject("MatchHud");
@@ -247,6 +248,16 @@ namespace Hadaf.EditorTools
             return m;
         }
 
+        /// URP Lit with alpha clipping, for the crowd's cut-out figures. Kept in step with this code every build.
+        static Material CrowdMat()
+        {
+            var m = Mat("Mat_Crowd", Color.white, 0.1f);
+            m.SetFloat("_AlphaClip", 1f); m.SetFloat("_Cutoff", 0.5f); m.EnableKeyword("_ALPHATEST_ON");
+            m.SetFloat("_Smoothness", 0.1f); m.SetFloat("_SpecularHighlights", 0f); m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            EditorUtility.SetDirty(m); AssetDatabase.SaveAssets();
+            return m;
+        }
+
         static Material Mat(string name, Color c, float smooth = 0.2f)
         {
             string path = $"{MatDir}/{name}.mat";
@@ -290,6 +301,7 @@ namespace Hadaf.EditorTools
             var match = new GameObject("Match");
             var view = match.AddComponent<MatchView>();
             view.PitchMaterial = pitch; view.BallMaterial = ball; view.HomeMaterial = home; view.AwayMaterial = away; view.FrameMaterial = frame;
+            view.CrowdMaterial = CrowdMat();   // M4 crowd: alpha-tested Lit (the variant ships because the scene uses it)
             var harness = match.AddComponent<BenchmarkHarness>();
             harness.View = view; harness.BroadcastCamera = bc;
 

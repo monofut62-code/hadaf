@@ -436,12 +436,45 @@ powershell -ExecutionPolicy Bypass -File tools/ci/run-characterlab.ps1
   - Night: a fill from the opposite side (0.4) adds to the existing key light.
 - **Checked by eye:** `broadcast_day|evening|night.png` and `closeups_day|evening|night(_stadium).png` in `captures/m4/look/`.
 - **Checks:** replay `MATCH` with capsules and with characters (`141fe0399bf8bb49`, recorded with `-lighting night`), `run-match.ps1` PASS, Simulation 173 and EditMode 14 passed.
-- **Performance: not valid yet.** During the benchmark the laptop went from mains to battery (Windows: `PowerLineStatus Offline` at the end).
+- **Performance** (measured again on mains; characters, medium, 1920×1080, 3 × 20 s each). The first measurement went partly on battery and was replaced.
 
-  | Lighting | Average FPS (3 runs) | GPU ms |
+  | Case | Average FPS | GPU ms |
   |---|---|---|
-  | Day | 94.1 / 90.2 / 82.7, falling run to run | 10.0–10.7 |
-  | Night | 83.7 / 86.2 / 86.0 | 11.0–11.4 |
+  | Day: sky, lamps off | 106.0 / 105.7 / 105.0 | 8.68–8.74 |
+  | Night: sky, lamps on, fill light | 106.4 / 105.1 / 106.0 | 8.89 |
+  | Stadium off | 119.4 / 121.2 / 122.8 | 6.54–6.65 |
 
-  These are not compared with the 107.5 FPS measured on mains for the stadium. To be measured again on mains.
+  The sky and floodlights cost about 0.1–0.3 ms on top of the stadium (105.7 against 107.5 FPS median).
 
+### Crowd
+
+- **Original, painted in code** (`Presentation/Crowd.cs`). Fans sit on the seats, about 78 % of 36,355 (28,508 people).
+  - Lower tier 92 %, upper tier 82 % and thinning toward the back, corners 20 % emptier.
+  - None in the aisles.
+- **Figures:** one alpha-tested quad per person, facing the pitch, cut from an atlas: 24 people × 4 poses.
+  - People vary in shirt, skin, hair and cap.
+  - Poses: arms down, clapping, arms up, scarf held up.
+  - The atlas's mipmaps are built in code with an alpha boost, so the far stands keep their people.
+- **Sections:**
+  - Behind the left goal: 82 % home colours.
+  - Behind the right goal: 80 % away colours.
+  - Sides: 55 % home, 25 % away, the rest neutral clothes.
+- **Life:** the stands are cut into 30 chunks (10 outline segments × tier), each one mesh and one draw call.
+  - Each chunk switches between two idle pose sets every 0.6–1.8 s of game time: people clap, raise an arm, settle.
+  - After a goal, the scoring side's fans stand with arms and scarves up for 9 s, and some neutrals clap.
+  - The crowd reads only the score (`HomeGoals`, `AwayGoals`); it never touches the simulation. A pose change rewrites only that chunk's UVs.
+- **Material:** `Mat_Crowd`, URP Lit with alpha clip. `PlayerBuild` creates it and assigns it in both scenes, so the shader variant ships. `-crowd off` empties the stands.
+- **Checked by eye:**
+  - `closeups_stadium.png`: the last cell is the crowd up close (faces, hair, caps, clapping).
+  - `broadcast.png`.
+  - `cheer_stadium.png`: night, with the home goal celebration forced by the debug flag `-crowdcheer`. No goal happened in the 14 s test run.
+  - The crowd was first too bright in the broadcast view; it is now darkened to 84 %.
+- **Checks:** replay `MATCH` with capsules and with characters (`141fe0399bf8bb49`), `run-match.ps1` PASS, Simulation 173 and EditMode 14 passed.
+- **Performance** (on mains, characters, medium, 1920×1080, 3 × 20 s):
+
+  | Crowd | Average FPS | 1% low FPS | GPU ms |
+  |---|---|---|---|
+  | On | 101.8 / 101.6 / 102.8 | 81.6 / 80.0 / 83.5 | 9.20–9.25 |
+  | Off | 107.0 / 106.0 / 105.0 | 83.9 / 81.2 / 81.5 | 8.71–8.91 |
+
+  The crowd costs about 0.4–0.5 GPU ms (median 101.8 against 106.0 FPS).

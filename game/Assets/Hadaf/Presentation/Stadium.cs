@@ -31,6 +31,14 @@ namespace Hadaf.Presentation
             return false;
         }
 
+        /// "-crowd off" leaves the stands empty.
+        public static bool CrowdDisabled()
+        {
+            var a = Environment.GetCommandLineArgs();
+            for (int i = 0; i + 1 < a.Length; i++) if (a[i] == "-crowd" && a[i + 1] == "off") return true;
+            return false;
+        }
+
         // ------------------------------------------------------------------ outline
         /// Closed loop around the pitch rectangle: points on the rectangle with their outward normals. A point at
         /// offset d is Base + Normal * d, so every offset is the same loop with rounded corners of radius d, and
@@ -113,7 +121,7 @@ namespace Hadaf.Presentation
         }
 
         // ------------------------------------------------------------------ build
-        public static GameObject Build(Transform parent, float pitchLength, float pitchWidth, Shader lit, Shader unlit, bool lampsOn)
+        public static GameObject Build(Transform parent, float pitchLength, float pitchWidth, Shader lit, Shader unlit, bool lampsOn, Material crowd = null)
         {
             var root = new GameObject("Stadium");
             root.transform.SetParent(parent, false);
@@ -134,8 +142,10 @@ namespace Hadaf.Presentation
             }
             const float SeatBlock = 9.2f;
 
+            var seatList = new List<Crowd.Seat>();
             void Tier(float front, float baseY, float floorY, int rows, float tr, float rs, bool tunnelUnder)
             {
+                bool upper = !tunnelUnder;
                 // Front wall of the tier from floorY to baseY (the tunnel mouth is left open in the lower one).
                 for (int i = 0; i < N; i++)
                     if (!(tunnelUnder && loop.Tunnel[i]))
@@ -153,6 +163,18 @@ namespace Hadaf.Presentation
                         float u0 = arc[i] / SeatBlock, u1 = arc[i + 1] / SeatBlock;
                         seats.Quad(At(i, so, y), At(i + 1, so, y), At(i + 1, so, y + 0.45f), At(i, so, y + 0.45f),
                                    new Vector2(u0, 0), new Vector2(u1, 0), new Vector2(u1, 1), new Vector2(u0, 1), inward);
+                        // Seats for the crowd: every 0.5 m of this row's arc, skipping the aisles (as painted).
+                        for (float sa = Mathf.Ceil((arc[i] - 0.25f) / 0.5f) * 0.5f + 0.25f; sa < arc[i + 1]; sa += 0.5f)
+                        {
+                            if (Mathf.Repeat(sa, SeatBlock) >= 8f) continue;
+                            float f = (sa - arc[i]) / Mathf.Max(arc[i + 1] - arc[i], 1e-4f);
+                            var pos = Vector3.Lerp(At(i, so, y), At(i + 1, so, y), f);
+                            var nrm = loop.Normal[i];
+                            int section = nrm.x < -0.7f ? 0 : nrm.x > 0.7f ? 1 : 2;
+                            bool corner = Mathf.Abs(nrm.x) > 0.2f && Mathf.Abs(nrm.z) > 0.2f;
+                            float fill = (upper ? 0.82f : 0.92f) - (corner ? 0.2f : 0f) - (upper ? r * 0.008f : 0f);
+                            seatList.Add(new Crowd.Seat { Pos = pos, Inward = -nrm, Segment = i, Upper = upper, Fill = fill, Section = section });
+                        }
                     }
                 }
                 // Last riser up to the back of the tier.
@@ -277,6 +299,7 @@ namespace Hadaf.Presentation
             var lr = Add(root, "Lamps", lamps.Build("Lamps"), lampMat).GetComponent<MeshRenderer>();
             lr.shadowCastingMode = ShadowCastingMode.Off;
             foreach (var mf in root.GetComponentsInChildren<MeshFilter>()) owned.Objects.Add(mf.sharedMesh);
+            if (crowd && !CrowdDisabled()) Crowd.Build(root.transform, seatList, crowd, owned);
             Debug.Log($"HADAF_STADIUM built loop={N} tris={(tread.T.Count + riser.T.Count + seats.T.Count + wall.T.Count + roof.T.Count + fascia.T.Count + shell.T.Count + dark.T.Count + boards.T.Count + boardBack.T.Count) / 3}");
             return root;
         }
