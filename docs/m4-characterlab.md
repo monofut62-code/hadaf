@@ -243,6 +243,23 @@ Date: 2026-12-14. Status: **colours done; numbers not yet.**
 - Referee: no referee figure in the match yet.
 - Frame Debugger batching check.
 
+## Ball and pitch (first pass, procedural)
+
+Date: 2026-12-14. Original work made in code; no asset downloaded or imported.
+
+- **Pitch:**
+  - The existing line and stripe texture now has low-frequency colour patches and finer variation (Perlin noise).
+  - A tiling grass detail map (256², random blade strokes, fixed seed, one tile per 1.5 m) through URP Lit's detail map (`_DETAIL_MULX2`, switched on in `Mat_Pitch` so the variant is in builds).
+- **Ball:**
+  - Original panel texture: the 32 panels of a truncated icosahedron, with blue pentagons, white hexagons and grey seams.
+  - Visual roll: on the ground it rolls without slipping along its travel; in the air it keeps its last spin. Presentation only.
+- **Checks:**
+  - Match with characters (20 s halves, seed 7): the final hash `195a348f9f7b4445` is the same as before this change, and the replay gives `MATCH`.
+  - `run-match.ps1` (capsules): all PASS, replay `MATCH`.
+  - Screenshot: `captures/m4/match/match_pitch.png`.
+- **Not checked by eye:** the ball up close. It is a few pixels wide in the broadcast camera.
+- **Later:** the CC0 ambientCG grass textures (D1) and the Fab ball (C1) were found earlier. Each needs your approval to download and import, if the procedural look is not enough.
+
 ## Problems found and fixed during the run
 
 - **Edit-mode PlayableGraph did not pose the joints.** It moved only the root and left the bones at rest. Shown by a probe on 2026-12-14. The tests use `AnimationClip.SampleAnimation` instead. The lab scene's `LabClipPlayer` runs in Play mode, where the graph works normally.

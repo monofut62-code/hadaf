@@ -71,6 +71,7 @@ namespace Hadaf.EditorTools
             EnsurePanelSettings();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var pitch = Mat("Mat_Pitch", Color.white, 0.1f);
+            pitch.EnableKeyword("_DETAIL_MULX2"); EditorUtility.SetDirty(pitch);   // M4: grass detail map (set at runtime)
             var ball = Mat("Mat_Ball", new Color(0.95f, 0.95f, 0.95f), 0.5f);
             var home = Mat("Mat_Home", new Color(0.17f, 0.84f, 0.48f));
             var away = Mat("Mat_Away", new Color(1.0f, 0.70f, 0.25f));
@@ -259,6 +260,7 @@ namespace Hadaf.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var pitch = Mat("Mat_Pitch", Color.white, 0.1f);
+            pitch.EnableKeyword("_DETAIL_MULX2"); EditorUtility.SetDirty(pitch);   // M4: grass detail map (set at runtime)
             var ball = Mat("Mat_Ball", new Color(0.95f, 0.95f, 0.95f), 0.5f);
             var home = Mat("Mat_Home", new Color(0.17f, 0.84f, 0.48f));      // Hadaf green (Art Bible §3)
             var away = Mat("Mat_Away", new Color(1.0f, 0.70f, 0.25f));       // Signal amber

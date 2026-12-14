@@ -23,7 +23,7 @@ Direct3D:
     VRAM:     8013 MB
     Driver:   32.0.101.7076
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.020 seconds
+- Finished resetting the current domain, in  0.008 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -33,7 +33,8 @@ Begin MonoManager ReloadAssembly
 <RI> Initializing input.
 Using Windows.Gaming.Input
 <RI> Input initialized.
-UnloadTime: 2.999000 ms
+UnloadTime: 2.121100 ms
+Direct3D: detected that IDXGISwapChain::GetFrameStatistics is broken (it does not return proper timestamps). Delta time will now be calculated using cpu-side time stampling until the game window is moved.
 HADAF_MATCH seed=11 half=300 difficulty=3
 HADAF_PAD found 'HadafTestPad' layout=HadafTestPad mapping=none
 HADAF_PAD setup device='HadafTestPad' layout=HadafTestPad interface= buttons=[trigger,button2,button3,button4,button5,button6,button7,button8,button9,button10,button11,button12,z] moves=[stick]
@@ -61,11 +62,11 @@ HADAF_PADTEST PASS shot (left button, hold and release): shooter 5, speed 20,4 m
 HADAF_PADTEST PASS tackle (bottom button without the ball): carrier -1, tackler 5, won True
 HADAF_PADTEST PASS switch (left shoulder): 5 -> 10
 HADAF_PADTEST PASS pause (Start): paused True, ticks while paused 0
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=249 final=2df06a959bb5328a
-HADAF_MATCH seed=639328588367776379 half=300 difficulty=3
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=249 final=f076a486f7aa4b12
+HADAF_MATCH seed=639328810913200795 half=300 difficulty=3
 HADAF_PADTEST PASS new match (Select) from pause: new sim True, tick 0
 HADAF_PADTEST done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.txt
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=5 final=38ec064315327e58
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=5 final=f611b639be4d1d2e
 [Physics::Module] Cleanup current backend.
 [Physics::Module] Id: 0xf2b8ea05
 Input System module state changed to: ShutdownInProgress.

@@ -125,7 +125,9 @@ namespace Hadaf.Presentation
             b.name = "Ball";
             b.transform.SetParent(transform, false);
             b.transform.localScale = Vector3.one * rules.BallRadius * 2f;
-            b.GetComponent<Renderer>().sharedMaterial = BallMaterial;
+            var bm = new Material(BallMaterial); bm.SetColor("_BaseColor", Color.white); bm.SetTexture("_BaseMap", BallTexture());
+            b.GetComponent<Renderer>().sharedMaterial = bm;
+            _ballR = rules.BallRadius; _ballOmega = Vector3.zero;
             _ball = b.transform;
 
             if (MarkerMaterial)
@@ -179,6 +181,15 @@ namespace Hadaf.Presentation
             }
             int bi = _players.Length;
             _ball.localPosition = Vector3.LerpUnclamped(_prev[bi], _cur[bi], alpha);
+            // Visual roll only: on the ground the ball rolls without slipping along its travel; in the air it keeps
+            // its last spin. Nothing is read back by the simulation.
+            if (FrameGameDt > 0f)
+            {
+                Vector3 v = (_cur[bi] - _prev[bi]) / (float)_sim.Config.Clock.GameplayDt; v.y = 0f;
+                if (_ball.localPosition.y < _ballR + 0.05f) _ballOmega = Vector3.Cross(Vector3.up, v) / _ballR;
+                float w = _ballOmega.magnitude;
+                if (w > 1e-3f) _ball.localRotation = Quaternion.AngleAxis(w * FrameGameDt * Mathf.Rad2Deg, _ballOmega / w) * _ball.localRotation;
+            }
             if (_marker)
             {
                 _marker.gameObject.SetActive(_markerTarget >= 0);
@@ -214,6 +225,69 @@ namespace Hadaf.Presentation
             }
         }
 
+        float _ballR; Vector3 _ballOmega;
+
+        /// Original Hadaf ball: 32 panels (12 pentagons, 20 hexagons) of a truncated icosahedron on the sphere's
+        /// longitude/latitude UVs. Pentagons in the Hadaf blue, hexagons white, thin grey seams.
+        static Texture2D BallTexture()
+        {
+            const int W = 512, H = 256;
+            float t = (1f + Mathf.Sqrt(5f)) * 0.5f;
+            var c = new System.Collections.Generic.List<Vector3>();
+            foreach (var v in new[] { new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0),
+                                      new Vector3(0, -1, t), new Vector3(0, 1, t), new Vector3(0, -1, -t), new Vector3(0, 1, -t),
+                                      new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1) })
+                c.Add(v.normalized);
+            int nPent = c.Count;
+            for (int a = 0; a < nPent; a++) for (int b2 = a + 1; b2 < nPent; b2++) for (int d = b2 + 1; d < nPent; d++)
+                    if (Vector3.Dot(c[a], c[b2]) > 0.4f && Vector3.Dot(c[a], c[d]) > 0.4f && Vector3.Dot(c[b2], c[d]) > 0.4f)
+                        c.Add((c[a] + c[b2] + c[d]).normalized);                     // the 20 face centres
+            var px = new Color32[W * H];
+            Color32 white = new Color32(242, 242, 238, 255), blue = new Color32(24, 52, 120, 255), seam = new Color32(120, 120, 125, 255);
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float lon = (x + 0.5f) / W * 2f * Mathf.PI, lat = ((y + 0.5f) / H - 0.5f) * Mathf.PI;
+                    var dir = new Vector3(Mathf.Cos(lat) * Mathf.Cos(lon), Mathf.Sin(lat), Mathf.Cos(lat) * Mathf.Sin(lon));
+                    // Weighted nearest centre: pentagons are smaller than hexagons on a truncated icosahedron.
+                    float best = -9f, second = -9f; int bi = 0;
+                    for (int k = 0; k < c.Count; k++)
+                    {
+                        float s = Vector3.Dot(dir, c[k]) + (k < nPent ? -0.045f : 0f);
+                        if (s > best) { second = best; best = s; bi = k; } else if (s > second) second = s;
+                    }
+                    px[y * W + x] = best - second < 0.006f ? seam : (bi < nPent ? blue : white);
+                }
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { anisoLevel = 2, wrapMode = TextureWrapMode.Clamp, name = "HadafBall" };
+            tex.SetPixels32(px); tex.Apply(true, true);
+            return tex;
+        }
+
+        /// Tiling grass detail (grey around 0.5, multiplied x2 by URP Lit's detail map): short random blade strokes,
+        /// drawn with wrap-around so the tile repeats without seams.
+        static Texture2D GrassDetail()
+        {
+            const int N = 256;
+            var v = new float[N * N];
+            for (int i = 0; i < v.Length; i++) v[i] = 0.5f;
+            var rnd = new System.Random(1234);                                   // fixed: the same pitch every run
+            for (int n = 0; n < 9000; n++)
+            {
+                float x0 = (float)rnd.NextDouble() * N, y0 = (float)rnd.NextDouble() * N, ang = (float)rnd.NextDouble() * Mathf.PI;
+                float len = 3f + (float)rnd.NextDouble() * 7f, d = ((float)rnd.NextDouble() - 0.5f) * 0.28f;
+                for (float s = 0; s < len; s += 0.7f)
+                {
+                    int x = ((int)(x0 + Mathf.Cos(ang) * s) % N + N) % N, y = ((int)(y0 + Mathf.Sin(ang) * s) % N + N) % N;
+                    v[y * N + x] += d * (1f - s / len);
+                }
+            }
+            var px = new Color32[N * N];
+            for (int i = 0; i < px.Length; i++) { byte g = (byte)Mathf.Clamp(v[i] * 255f, 60f, 200f); px[i] = new Color32(g, g, g, 255); }
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, true, true) { anisoLevel = 8, wrapMode = TextureWrapMode.Repeat, name = "HadafGrassDetail" };
+            tex.SetPixels32(px); tex.Apply(true, true);
+            return tex;
+        }
+
         void BuildPitch(RulesConfig r)
         {
             float halfL = r.PitchLength * 0.5f, halfW = r.PitchWidth * 0.5f, margin = 5f;
@@ -229,7 +303,11 @@ namespace Hadaf.Presentation
                 {
                     float mx = x / tpm - sizeX * 0.5f, mz = y / tpm - sizeZ * 0.5f;
                     bool stripe = ((int)Mathf.Floor((mx + halfL) / (r.PitchLength / 20f)) & 1) == 1;
-                    px[y * w + x] = OnLine(mx, mz, lw, halfL, halfW) ? line : (stripe ? b : a);
+                    if (OnLine(mx, mz, lw, halfL, halfW)) { px[y * w + x] = line; continue; }
+                    float n = (Mathf.PerlinNoise(mx * 0.07f + 13f, mz * 0.07f + 7f) - 0.5f) * 0.12f
+                            + (Mathf.PerlinNoise(mx * 0.6f + 3f, mz * 0.6f + 29f) - 0.5f) * 0.05f;   // patches, then finer
+                    Color32 g = stripe ? b : a;
+                    px[y * w + x] = new Color32((byte)Mathf.Clamp(g.r * (1f + n), 0, 255), (byte)Mathf.Clamp(g.g * (1f + n), 0, 255), (byte)Mathf.Clamp(g.b * (1f + n), 0, 255), 255);
                 }
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { anisoLevel = 4, wrapMode = TextureWrapMode.Clamp };
             tex.SetPixels32(px); tex.Apply(true, true);
@@ -241,6 +319,11 @@ namespace Hadaf.Presentation
             go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);             // texture u along +X
             var mat = new Material(PitchMaterial);
             mat.SetTexture("_BaseMap", tex);
+            // Grass detail: one tile per 1.5 m (the material asset has _DETAIL_MULX2 on, so the variant is in builds).
+            mat.SetTexture("_DetailAlbedoMap", GrassDetail());
+            mat.SetTextureScale("_DetailAlbedoMap", new Vector2(sizeX / 1.5f, sizeZ / 1.5f));
+            mat.SetFloat("_DetailAlbedoMapScale", 1f);
+            mat.EnableKeyword("_DETAIL_MULX2");
             go.GetComponent<Renderer>().sharedMaterial = mat;
         }
 
