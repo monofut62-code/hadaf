@@ -34,7 +34,7 @@ Date: 2026-12-14. Unity 6000.6.12f1, URP. Status: imported and tested in a separ
      - That component is a small PlayableGraph player with root motion discarded. It reads nothing from the simulation and writes nothing back.
 3. **Tests T1–T6.**
    - Run as `-executeMethod Hadaf.EditorTools.CharacterLabTests.RunAll` (`CharacterLabTests.cs`), or the whole chain with `tools/ci/run-characterlab.ps1`.
-   - Output: `captures/m4/unity/characterlab_report.json` and `characterlab_sheet.png`. One run takes 50 s.
+   - Output: `captures/m4/unity/characterlab_report.json`, `characterlab_sheet.png` and `characterlab_footlock.png`. One run takes 50 s.
 
 ## Results (measured, run of 2026-12-14)
 
@@ -45,7 +45,7 @@ Date: 2026-12-14. Unity 6000.6.12f1, URP. Status: imported and tested in a separ
 | T3 Clip sweep | **PASS** | 26 clips at 30 fps. No NaN. Largest bone length change 0.001% (limit 1%). |
 | T4 Skin through kit | Measured, no threshold | Rest: 32 skin vertices in front of the kit's outer layer (Blender rest: 46). Per-clip values are in the table below. |
 | T5 Triangle area | Measured, no threshold | Collapsed (< 25% of rest area): skin 0.20–0.72%, kit 0.32–3.46%. Worst: the goalkeeper dive (kit) and the tackle (skin). |
-| T6 Foot sliding | **FAIL** (target < 0.1 m/s) | See below. Walking is 0.105. The run and sprint are clearly worse on the player than on Y Bot. |
+| T6 Foot sliding | **PASS** with the foot lock (since the 2nd run of 2026-12-14) | Planted-foot slide median 0.000 m/s on all 8 locomotion clips. IK correction p95 between 0.03 and 0.16 m. See below. |
 
 ### T3, T4 and T5 per clip
 
@@ -90,28 +90,75 @@ Date: 2026-12-14. Unity 6000.6.12f1, URP. Status: imported and tested in a separ
 
 ### T6 foot sliding
 
-- **Measure:** horizontal speed of a planted joint, as a median in m/s. A joint counts as planted when it is within 2 cm of its lowest height over the cycle.
-- **Sampling:** one cycle at 60 fps, with the clip's own travel kept, so a well-planted foot reads 0.
-- **Sampling path:** `AnimationClip.SampleAnimation`, without foot IK.
-- **Reference:** the same measure on Y Bot, the skeleton the clips were made for.
+**First run (no IK): failed.** Planted ankle slide went from 0.10 (walking) to 1.59 m/s (sprint). On Y Bot, the skeleton the clips were made for, the same measure gave 0.08 to 0.44.
 
-| Clip | Speed m/s | Player ankle | Player toes | Y Bot ankle | Y Bot toes |
-|---|---:|---:|---:|---:|---:|
-| Dribble | 2.49 | 0.24 | 0.40 | 0.28 | 0.22 |
-| jog backward | 2.18 | 0.30 | 0.33 | 0.20 | 0.19 |
-| jog forward | 2.30 | 0.25 | 0.17 | 0.27 | 0.14 |
-| jog strafe left | 2.78 | 0.15 | 0.20 | 0.08 | 0.19 |
-| jog strafe right | 2.22 | 0.31 | 0.24 | 0.37 | 0.15 |
-| Sprint | 4.89 | 1.59 | 1.73 | 0.44 | 1.00 |
-| Standard Run | 3.47 | 0.75 | 1.40 | 0.22 | 0.18 |
-| Walking | 1.65 | 0.10 | 0.16 | 0.08 | 0.07 |
+**Cause (measured, not assumed).**
+- Both bodies travel exactly the same distance per cycle, because they have the same `humanScale` (1.035).
+- But in the run and the sprint, the player's planted foot keeps moving **forward** during contact. The median is +0.44 and +1.20 m/s, against +0.13 and +0.29 on Y Bot. So the player's foot sweeps back more slowly than the body travels.
+- The player's leg proportions differ from Y Bot's:
 
-**Reading T6:**
-- Even Y Bot misses 0.1 m/s with this measure and without IK. The plan's target can only be reached with foot IK or foot locking in the animation layer, which is planned and not built yet.
-- For walking and the jogs, the player is close to Y Bot.
-- The **run and sprint are 3–4× worse on the player**. This is a retargeting difference at the feet: the player's foot and toe joints sit on the CMU body's pivots, not Y Bot's.
-- Next check: compare foot and toe joint placement and the foot length against Y Bot, and fix the joints in the Blender build if they are off.
-- A reading of the clips' foot-IK goal curves was tried and then dropped. Their space and scale could not be confirmed, so no number from it is reported.
+  | | Player | Y Bot |
+  |---|---:|---:|
+  | Ankle height | 0.074 m | 0.105 m |
+  | Hip to ankle | 0.878 m | 0.826 m |
+  | Knee bend at rest | ≈ 7.6° | ≈ 2° |
+  | Feet outside the hip joints | 2.8 cm | 0 |
+
+- None of these is a wrong joint. They are the CMU body's real proportions, so the Blender build was **not** changed. The fix sits in the presentation layer, which is the usual place for it.
+
+**Fix, in two parts (presentation only, `Hadaf.Animation`).**
+1. **The player's own ground speed per clip:** the clip speed minus the median forward creep of the planted foot, measured on the player. The animation layer will play a clip at `sim speed / ground speed`, not `sim speed / clip.averageSpeed`.
+   - Sprint: 3.96 m/s on the player against 5.92 for the clip.
+   - Standard Run: 3.46 against 4.24.
+   - Walk and jogs: within ±0.3.
+2. **`FootLock`** (`game/Assets/Hadaf/Animation/FootLock.cs`), applied after the pose is evaluated:
+   - **What is pinned:** the contact point, which is the ankle or the toes, whichever is lower relative to its rest height. The toes matter for forefoot strikes in the sprint.
+   - **When it locks:** contact within 3.5 cm of rest height, and moving slower than 2.5 m/s.
+   - **How it holds:** an analytic two-bone IK on thigh, shin and foot pins the foot on the ground plane. Heights follow the animation, and the foot keeps its animated rotation.
+   - **When it releases:** when the foot lifts 6 cm, or drifts 15 cm from the animated foot.
+   - **Blending:** 0.04 s in, 0.10 s out.
+   - **Heel–toe roll:** when contact rolls from heel to toes, the correction carries over, so there is no jump.
+   - It never touches the simulation or the character's root.
+
+**How the parameters were chosen.** Grid run on 2026-12-14:
+
+| Drift limit m | Lock speed m/s | Result |
+|---:|---:|---|
+| 0.08 | none | Run and sprint fail (0.90 and 1.28) |
+| 0.12 | none | Sprint fails (0.35) |
+| 0.15 | none | All pass, walking correction p95 0.158 |
+| 0.18 | none | All pass |
+| 0.25 | none | All pass, walking correction p95 0.209 |
+| 0.25 | 1.2 | Sprint fails (0.88) |
+| **0.15** | **2.5** | **All pass, smallest corrections. Kept.** |
+
+**Measure (second run).**
+- **Runtime model:** the clip's travel is removed (root motion discarded), the character moves at the player's ground speed, over two cycles at 60 fps.
+- **Slide:** the speed of the contact point (ankle or toes) while within 2 cm of its rest height, always on the same joint in both frames.
+- **Raw columns:** the clip with its own travel kept, on the player and on Y Bot, so a perfectly planted foot reads 0.
+- **IK correction:** how far the IK moved the ankle from the animated pose.
+- **Out of reach:** frames where the pin could not be reached and the leg stopped at 99.5% of full length.
+
+| Clip | Clip speed | Player ground speed | Raw player | Raw Y Bot | In place, no lock | **Foot lock** median / p95 | IK correction p95 / max m | Out of reach frames |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Dribble | 2.68 | 2.42 | 0.41 | 0.27 | 0.24 | **0.000** / 0.00 | 0.072 / 0.087 | 0 |
+| jog backward | 2.28 | 2.02 | 0.34 | 0.21 | 0.21 | **0.000** / 0.00 | 0.071 / 0.118 | 0 |
+| jog forward | 2.48 | 2.42 | 0.18 | 0.22 | 0.19 | **0.000** / 0.00 | 0.029 / 0.030 | 0 |
+| jog strafe left | 2.89 | 2.92 | 0.22 | 0.09 | 0.18 | **0.000** / 0.22 | 0.112 / 0.123 | 3 |
+| jog strafe right | 2.30 | 2.37 | 0.25 | 0.29 | 0.17 | **0.000** / 0.06 | 0.123 / 0.130 | 3 |
+| Sprint | 5.92 | 3.96 | 2.13 | 0.37 | 1.08 | **0.000** / 0.30 | 0.105 / 0.108 | 0 |
+| Standard Run | 4.24 | 3.46 | 1.25 | 0.23 | 1.08 | **0.000** / 0.00 | 0.121 / 0.134 | 0 |
+| Walking | 1.71 | 1.78 | 0.16 | 0.08 | 0.11 | **0.000** / 0.00 | 0.158 / 0.176 | 0 |
+
+**Visual check.** `captures/m4/unity/characterlab_footlock.png` shows walking, run and sprint from the side, 6 frames each, foot lock on, over a ground plane. In every frame:
+- no knee is over-straightened;
+- no leg is broken;
+- the planted feet sit on the ground.
+
+**Limits.**
+- **The slide is zero while a foot is locked, by design.** The quality cost shows instead as the IK correction, up to 0.18 m in walking. On the contact sheet it reads as a natural stance.
+- **Ground speed vs the simulation's sprint.** The player's own sprint ground speed (3.96 m/s) is well below the simulation's sprint range (`LocomotionModel` 6.8–9.6 m/s). At top speed the clip would play at about 2.4×. This has to be judged when the animation layer drives the match (T7). Faster sprint clips, or a stride-scaling step, may be needed.
+- **Not yet driven by the match.** The ground speeds are measured in the test, not stored for runtime yet. `FootLock` is not yet wired into a character controller in the match.
 
 ## Problems found and fixed during the run
 
@@ -123,8 +170,8 @@ Date: 2026-12-14. Unity 6000.6.12f1, URP. Status: imported and tested in a separ
 - **T7:** the player in the match behind `-characters ref`, with the golden hashes checked.
 - **T8:** team materials.
 - **Benchmark:** 25 characters, C0 (capsules) vs C1.
-- **Foot IK / foot locking** in `Hadaf.Animation` (needed for T6).
-- **Foot joint placement check** against Y Bot (run and sprint slide).
+- **Store each clip's ground speed** at import, and drive the playback rate from the simulation speed in the animation layer. Wire `FootLock` there (T7).
+- **Sprint at the simulation's top speeds:** decide between faster clips and stride scaling (see the T6 limits).
 - **Frame-by-frame visual check** of the T4 hot spots (tackle, strike, Walking).
 
 ## Re-running
@@ -135,8 +182,9 @@ powershell -ExecutionPolicy Bypass -File tools/ci/run-characterlab.ps1
 ```
 
 - Unity must be closed.
-- Exit codes: 0 = all criteria met, 3 = criteria failed (currently T6), 1 = crash.
+- Exit codes: 0 = all criteria met (the current state), 3 = criteria failed, 1 = crash.
 - The full suite was checked after this work with `tools/ci/run-tests.ps1`:
   - Simulation: 173 passed, 0 failed.
   - Unity EditMode: 14 passed, 0 failed.
+  - Re-run after the foot lock, same result.
 - No simulation, physics, control, AI or match file was changed.

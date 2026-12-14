@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Hadaf.Animation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -28,10 +29,17 @@ namespace Hadaf.EditorTools
             public float skinCollapsePct, skinStretchPct, kitCollapsePct, kitStretchPct, minSkinAreaRatio, maxSkinAreaRatio;
             public int maxSkinInFrontOfKit; public float meanSkinInFrontOfKit, maxSkinInFrontDepthM;
         }
-        /// Foot slide while planted (m/s, median over contact frames; contact = the joint within 2 cm of its lowest height),
-        /// sampled without foot IK, on the player and on Y Bot (the skeleton the clip was made for) as the reference.
-        /// Pass (plan T6): the player's planted-ankle median under 0.1 m/s.
-        [Serializable] public class Slide { public string clip; public float speedMS, playerAnkleMedMS, playerToesMedMS, ybotAnkleMedMS, ybotToesMedMS; public int playerSamples; public bool pass; }
+        /// Foot slide while planted (m/s, median over contact frames; contact = the ankle within 2 cm of its lowest height).
+        ///  raw*:       pose as sampled, clip travel kept (a perfectly planted foot reads 0), player and Y Bot.
+        ///  inPlace*:   runtime model: the clip's travel removed (root motion discarded) and the character moved at the
+        ///              player's own ground speed (clip speed minus the forward creep of the planted foot, measured).
+        ///  footLock*:  inPlace plus Hadaf.Animation.FootLock. Pass (plan T6): footLock median under 0.1 m/s.
+        /// correction: how far the IK moved the ankle from the animated pose (max, m); unreached: frames the pin was out of reach.
+        [Serializable] public class Slide
+        {
+            public string clip; public float clipSpeedMS, groundSpeedMS;
+            public float rawPlayerMS, rawYBotMS, inPlaceMS, footLockMS, footLockP95MS, maxCorrectionM, p95CorrectionM; public int samples, unreached; public bool pass;
+        }
         [Serializable] public class Report
         {
             public string date, unity; public T1 t1; public T2 t2; public int restSkinInFrontOfKit; public float restSkinInFrontDepthM;
@@ -177,12 +185,14 @@ namespace Hadaf.EditorTools
                 yb.transform.position = new Vector3(5, 0, 0);
                 var ya = yb.GetComponent<Animator>(); ya.applyRootMotion = false;
                 foreach (var clip in clips.Where(c => Locomotion.Contains(c.name)))
-                { rep.t6.Add(FootSlide(go, anim, yb, ya, clip, rep)); RestPose(go, rest); }
+                { RestPose(go, rest); rep.t6.Add(FootSlide(go, anim, yb, ya, clip, rep, rest)); RestPose(go, rest); }
                 UnityEngine.Object.DestroyImmediate(yb);
             }
 
             // ---------------------------------------------------------------- contact sheet
             try { Renders(go, anim, clips, rep, rest); }
+            catch (Exception e) { rep.renders.Add("render failed: " + e.Message); }
+            try { FootLockSheet(go, anim, clips, rep, rest); }
             catch (Exception e) { rep.renders.Add("render failed: " + e.Message); }
 
             rep.seconds = (float)sw.Elapsed.TotalSeconds;
@@ -194,46 +204,127 @@ namespace Hadaf.EditorTools
         }
 
         static float Median(List<float> a) { if (a.Count == 0) return float.NaN; a.Sort(); return a[a.Count / 2]; }
+        static float P95(List<float> a) { if (a.Count == 0) return float.NaN; a.Sort(); return a[(int)(0.95f * (a.Count - 1))]; }
 
-        /// Planted-joint horizontal speeds over one cycle at 60 fps, with the clip's own travel left in (a planted foot
-        /// should then stand still). The runtime discards that travel and moves the character at the same average speed.
-        static (List<float> ankle, List<float> toes) PlantedSpeeds(GameObject go, Animator anim, AnimationClip clip)
+        /// Contact point of each foot: ankle and toes, and their rest heights (taken in the rest pose).
+        sealed class Contact
         {
-            var ids = new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.LeftToes, HumanBodyBones.RightToes };
-            int n = Mathf.RoundToInt(clip.length * 60f);
-            var p = new Vector3[4, n + 1];
+            readonly Transform[] _ankle, _toes; readonly float[] _restA, _restT;
+            public Contact(Animator a)
+            {
+                _ankle = new[] { a.GetBoneTransform(HumanBodyBones.LeftFoot), a.GetBoneTransform(HumanBodyBones.RightFoot) };
+                _toes = new[] { a.GetBoneTransform(HumanBodyBones.LeftToes), a.GetBoneTransform(HumanBodyBones.RightToes) };
+                _restA = _ankle.Select(t => t.position.y).ToArray(); _restT = _toes.Select(t => t.position.y).ToArray();
+            }
+            /// (point, height above its rest, which joint) for foot k.
+            public (Vector3 p, float h, bool toes) Get(int k)
+            {
+                float ha = _ankle[k].position.y - _restA[k], ht = _toes[k].position.y - _restT[k];
+                return ht < ha ? (_toes[k].position, ht, true) : (_ankle[k].position, ha, false);
+            }
+            public Vector3 Joint(int k, bool toes) => toes ? _toes[k].position : _ankle[k].position;
+        }
+
+        /// Planted contact-point speeds from per-frame samples: planted = contact within 2 cm of its rest height
+        /// (relative to the lowest it gets); velocity always taken on the same joint in both frames.
+        static List<Vector3> PlantedFrom(List<(Vector3 p, float h, bool toes, Vector3 prevSame)>[] tracks, float dt)
+        {
+            var v = new List<Vector3>();
+            foreach (var tr in tracks)
+            {
+                if (tr.Count == 0) continue;
+                float minH = tr.Min(x => x.h);
+                for (int i = 1; i < tr.Count; i++)
+                    if (tr[i].h < minH + 0.02f && tr[i - 1].h < minH + 0.02f) { var d = (tr[i].p - tr[i].prevSame) / dt; d.y = 0; v.Add(d); }
+            }
+            return v;
+        }
+
+        /// Planted contact-point horizontal velocities, one cycle at 120 fps, clip travel kept.
+        static List<Vector3> PlantedVelocities(GameObject go, Animator anim, AnimationClip clip, Contact c)
+        {
+            int n = Mathf.RoundToInt(clip.length * 120f); float dt = clip.length / n;
+            var tracks = new[] { new List<(Vector3, float, bool, Vector3)>(), new List<(Vector3, float, bool, Vector3)>() };
+            var prev = new Vector3[2, 2];
             for (int i = 0; i <= n; i++)
             {
-                clip.SampleAnimation(go, clip.length * i / n);
-                for (int k = 0; k < 4; k++) p[k, i] = anim.GetBoneTransform(ids[k]).position;
+                clip.SampleAnimation(go, i * dt);
+                for (int k = 0; k < 2; k++)
+                {
+                    var g = c.Get(k);
+                    tracks[k].Add((g.p, g.h, g.toes, i == 0 ? g.p : prev[k, g.toes ? 1 : 0]));
+                    prev[k, 0] = c.Joint(k, false); prev[k, 1] = c.Joint(k, true);
+                }
             }
-            var ankle = new List<float>(); var toes = new List<float>();
-            for (int k = 0; k < 4; k++) (k < 2 ? ankle : toes).AddRange(Planted(i => p[k, i], n, clip.length / n));
-            return (ankle, toes);
+            return PlantedFrom(tracks, dt);
         }
 
-        static IEnumerable<float> Planted(Func<int, Vector3> at, int n, float dt)
+        static Vector3 Travel(GameObject go, Animator anim, AnimationClip clip)
         {
-            float minY = float.MaxValue;
-            for (int i = 0; i <= n; i++) minY = Mathf.Min(minY, at(i).y);
-            for (int i = 1; i <= n; i++)
+            var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            clip.SampleAnimation(go, 0); var h0 = hips.position;
+            clip.SampleAnimation(go, clip.length); var h1 = hips.position;
+            var d = h1 - h0; d.y = 0; return d;
+        }
+
+        /// Runtime model over two cycles at 60 fps: in-place pose, character moved at groundSpeed, optional foot lock.
+        static (List<float> slide, float maxCorr, int unreached, List<float> corr) RunInPlace(GameObject go, Animator anim, AnimationClip clip, Vector3 travel, Vector3 groundVel, FootLock lockOrNull, Contact contact)
+        {
+            var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            const float dt = 1f / 60f; int n = Mathf.CeilToInt(2f * clip.length / dt);
+            var tracks = new[] { new List<(Vector3, float, bool, Vector3)>(), new List<(Vector3, float, bool, Vector3)>() };
+            var prev = new Vector3[2, 2]; float maxCorr = 0; int unreached = 0; var corr = new List<float>();
+            lockOrNull?.Reset();
+            for (int i = 0; i < n; i++)
             {
-                Vector3 a = at(i), b = at(i - 1);
-                if (a.y < minY + 0.02f && b.y < minY + 0.02f) yield return new Vector2(a.x - b.x, a.z - b.z).magnitude / dt;
+                float t = i * dt, tc = t % clip.length;
+                clip.SampleAnimation(go, tc);
+                hips.position += -travel * (tc / clip.length) + groundVel * t;
+                if (lockOrNull != null)
+                {
+                    lockOrNull.Step(dt);
+                    for (int k = 0; k < 2; k++)
+                    {
+                        maxCorr = Mathf.Max(maxCorr, lockOrNull.Correction(k));
+                        if (lockOrNull.LockWeight(k) > 0) corr.Add(lockOrNull.Correction(k));
+                        if (lockOrNull.LockWeight(k) >= 1f && lockOrNull.IsLocked(k) && lockOrNull.Correction(k) > 0 && lockOrNull.Unreached(k) > 0.01f) unreached++;
+                    }
+                }
+                for (int k = 0; k < 2; k++)
+                {
+                    var g = contact.Get(k);
+                    tracks[k].Add((g.p, g.h, g.toes, i == 0 ? g.p : prev[k, g.toes ? 1 : 0]));
+                    prev[k, 0] = contact.Joint(k, false); prev[k, 1] = contact.Joint(k, true);
+                }
             }
+            return (PlantedFrom(tracks, dt).Select(v => v.magnitude).ToList(), maxCorr, unreached, corr);
         }
 
-        static Slide FootSlide(GameObject go, Animator anim, GameObject ybot, Animator ya, AnimationClip clip, Report rep)
+        static Slide FootSlide(GameObject go, Animator anim, GameObject ybot, Animator ya, AnimationClip clip, Report rep, (Transform, Vector3, Quaternion, Vector3)[] rest)
         {
-            var pl = PlantedSpeeds(go, anim, clip); var yb = PlantedSpeeds(ybot, ya, clip);
+            RestPose(go, rest);
+            var pc = new Contact(anim); var yc = new Contact(ya);   // rest heights, both in their rest pose
+            var travel = Travel(go, anim, clip);
+            var dir = travel.normalized;
+            var pv = PlantedVelocities(go, anim, clip, pc); var yv = PlantedVelocities(ybot, ya, clip, yc);
+            // the player's own ground speed: clip speed minus the median forward creep of his planted foot
+            float creep = Median(pv.Select(v => Vector3.Dot(v, dir)).ToList());
+            float clipSpeed = travel.magnitude / clip.length, ground = clipSpeed - creep;
+            var groundVel = dir * ground;
+            var inPlace = RunInPlace(go, anim, clip, travel, groundVel, null, pc);
+            RestPose(go, rest);
+            var fl = new FootLock(anim);   // built in the rest pose (rest ankle height)
+            var locked = RunInPlace(go, anim, clip, travel, groundVel, fl, pc);
             var s = new Slide
             {
-                clip = clip.name, speedMS = clip.averageSpeed.magnitude, playerSamples = pl.ankle.Count + pl.toes.Count,
-                playerAnkleMedMS = Median(pl.ankle), playerToesMedMS = Median(pl.toes), ybotAnkleMedMS = Median(yb.ankle), ybotToesMedMS = Median(yb.toes)
+                clip = clip.name, clipSpeedMS = clipSpeed, groundSpeedMS = ground,
+                rawPlayerMS = Median(pv.Select(v => v.magnitude).ToList()), rawYBotMS = Median(yv.Select(v => v.magnitude).ToList()),
+                inPlaceMS = Median(inPlace.slide), footLockMS = Median(locked.slide), footLockP95MS = P95(locked.slide),
+                maxCorrectionM = locked.maxCorr, p95CorrectionM = P95(locked.corr), samples = locked.slide.Count, unreached = locked.unreached
             };
-            s.pass = pl.ankle.Count > 0 && s.playerAnkleMedMS < 0.1f;
-            if (!s.pass) rep.failures.Add($"T6 {clip.name}: planted ankle slide {s.playerAnkleMedMS:0.000} m/s (target < 0.1; Y Bot {s.ybotAnkleMedMS:0.000})");
-            Debug.Log($"HADAF_LAB T6 {clip.name} player ankle/toes={s.playerAnkleMedMS:0.00}/{s.playerToesMedMS:0.00} ybot={s.ybotAnkleMedMS:0.00}/{s.ybotToesMedMS:0.00}");
+            s.pass = s.samples > 0 && s.footLockMS < 0.1f;
+            if (!s.pass) rep.failures.Add($"T6 {clip.name}: planted ankle slide with foot lock {s.footLockMS:0.000} m/s (target < 0.1)");
+            Debug.Log($"HADAF_LAB T6 {clip.name} clip={clipSpeed:0.00} ground={ground:0.00} raw player/ybot={s.rawPlayerMS:0.00}/{s.rawYBotMS:0.00} inPlace={s.inPlaceMS:0.00} footLock med/p95={s.footLockMS:0.000}/{s.footLockP95MS:0.00} corr p95/max={s.p95CorrectionM:0.000}/{s.maxCorrectionM:0.000} unreached={s.unreached} n={s.samples}");
             return s;
         }
 
@@ -283,7 +374,8 @@ namespace Hadaf.EditorTools
                 rep.renders.Add(label);
             }
             sheet.Apply();
-            File.WriteAllBytes(Path.Combine(OutDir, "characterlab_sheet.png"), sheet.EncodeToPNG());
+            try { File.WriteAllBytes(Path.Combine(OutDir, "characterlab_sheet.png"), sheet.EncodeToPNG()); }
+            catch (Exception e) { rep.renders.Add("sheet not saved: " + e.Message); }   // keep going: cleanup below must run
             RestPose(go, rest);
             smr.enabled = true; UnityEngine.Object.DestroyImmediate(shown); UnityEngine.Object.DestroyImmediate(bakedMesh);
             UnityEngine.Object.DestroyImmediate(cam.gameObject); UnityEngine.Object.DestroyImmediate(light.gameObject);
@@ -293,6 +385,64 @@ namespace Hadaf.EditorTools
         static void RestPose(GameObject go, (Transform t, Vector3 p, Quaternion r, Vector3 s)[] rest)
         {
             foreach (var x in rest) { x.t.localPosition = x.p; x.t.localRotation = x.r; x.t.localScale = x.s; }
+        }
+
+        /// Side views of the runtime model (in place, moved at the player's ground speed) with the foot lock on,
+        /// over a ground plane: 6 frames of the second cycle each for walking, run and sprint.
+        static void FootLockSheet(GameObject go, Animator anim, AnimationClip[] clips, Report rep, (Transform, Vector3, Quaternion, Vector3)[] rest)
+        {
+            var names = new[] { "Walking", "Standard Run", "Sprint" };
+            const int W = 300, H = 420, perRow = 6;
+            var sheet = new Texture2D(W * perRow, H * names.Length, TextureFormat.RGB24, false);
+            var tile = new Texture2D(W, H, TextureFormat.RGB24, false);
+            var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            var light = new GameObject("Key").AddComponent<Light>();
+            light.type = LightType.Directional; light.intensity = 1.6f; light.transform.rotation = Quaternion.Euler(35, -60, 0);
+            var cam = new GameObject("LabCam").AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.16f, 0.17f, 0.2f);
+            cam.fieldOfView = 30; cam.nearClipPlane = 0.1f; cam.farClipPlane = 80; cam.targetTexture = rt;
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane); ground.transform.localScale = new Vector3(10, 1, 10);
+            var smr = go.GetComponentInChildren<SkinnedMeshRenderer>();
+            var shown = new GameObject("LabBaked"); var bakedMesh = new Mesh();
+            shown.AddComponent<MeshFilter>().sharedMesh = bakedMesh;
+            shown.AddComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials;
+            smr.enabled = false;
+            var hips = anim.GetBoneTransform(HumanBodyBones.Hips);
+            for (int r = 0; r < names.Length; r++)
+            {
+                var clip = clips.FirstOrDefault(c => c.name == names[r]); if (!clip) continue;
+                var slide = rep.t6.FirstOrDefault(x => x.clip == clip.name); if (slide == null) continue;
+                RestPose(go, rest);
+                var fl = new FootLock(anim);
+                var travel = Travel(go, anim, clip); var groundVel = travel.normalized * slide.groundSpeedMS;
+                const float dt = 1f / 60f; int n = Mathf.CeilToInt(2f * clip.length / dt), first = n / 2;
+                int shot = 0;
+                for (int i = 0; i < n && shot < perRow; i++)
+                {
+                    float t = i * dt, tc = t % clip.length;
+                    clip.SampleAnimation(go, tc);
+                    hips.position += -travel * (tc / clip.length) + groundVel * t;
+                    fl.Step(dt);
+                    if (i < first || (i - first) % Mathf.Max(1, (n - first) / perRow) != 0) continue;
+                    smr.BakeMesh(bakedMesh, true); bakedMesh.RecalculateBounds();
+                    shown.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+                    var target = new Vector3(hips.position.x, 0.8f, hips.position.z);
+                    cam.transform.position = target + new Vector3(4.2f, 0.1f, 0f);
+                    cam.transform.LookAt(target);
+                    if (r == 0 && shot == 0) cam.Render();
+                    cam.Render();
+                    RenderTexture.active = rt; tile.ReadPixels(new Rect(0, 0, W, H), 0, 0); tile.Apply(); RenderTexture.active = null;
+                    sheet.SetPixels(W * shot, H * (names.Length - 1 - r), W, H, tile.GetPixels());
+                    shot++;
+                }
+            }
+            sheet.Apply();
+            try { File.WriteAllBytes(Path.Combine(OutDir, "characterlab_footlock.png"), sheet.EncodeToPNG()); }
+            catch (Exception e) { rep.renders.Add("foot lock sheet not saved: " + e.Message); }
+            rep.renders.Add("foot lock: walking, run, sprint (side, 6 frames each)");
+            smr.enabled = true; RestPose(go, rest);
+            foreach (var o in new UnityEngine.Object[] { shown, bakedMesh, cam.gameObject, light.gameObject, ground }) UnityEngine.Object.DestroyImmediate(o);
+            rt.Release();
         }
 
         // ---------------------------------------------------------------- geometry helpers

@@ -1,0 +1,145 @@
+using UnityEngine;
+
+namespace Hadaf.Animation
+{
+    /// Foot locking for a humanoid, applied after the pose is evaluated (LateUpdate at runtime, or directly in tests).
+    /// A foot that comes down near the ground is pinned where it landed; a two-bone IK on thigh-shin-foot keeps it
+    /// there until the foot lifts, the leg would over-stretch, or the pin drifts too far from the animated foot.
+    /// The pinned point is the foot's contact point: the ankle or the toes, whichever is lower relative to its rest
+    /// height (heel strike vs forefoot strike). When contact rolls from one to the other, the current correction
+    /// carries over, so the switch makes no jump.
+    /// Presentation only: reads transforms, writes bone rotations; never touches the simulation or the character's root.
+    public sealed class FootLock
+    {
+        public sealed class Settings
+        {
+            /// Lock when the ankle is lower than its rest height plus this (metres above the character's ground).
+            public float LockAbove = 0.035f;
+            /// Lock only when the contact point moves slower than this over the ground (m/s): a foot still swinging
+            /// forward is not pinned early.
+            public float LockSpeed = 2.5f;
+            /// Release when the animated ankle rises above its rest height plus this.
+            public float ReleaseAbove = 0.06f;
+            /// Release when the pin is farther than this from the animated contact point (m).
+            /// Defaults chosen on the CharacterLab grid of 2026-12-14 (drift 0.08-0.25, speed 1.2-2.5; docs/m4-characterlab.md).
+            public float MaxDrift = 0.15f;
+            /// Blend times (s).
+            public float BlendIn = 0.04f, BlendOut = 0.10f;
+            /// Never straighten the leg beyond this fraction of thigh + shin.
+            public float MaxReach = 0.995f;
+        }
+
+        sealed class Leg
+        {
+            public Transform Upper, Lower, Foot, Toes;
+            public float LenUpper, LenLower, RestAnkle, RestToes;
+            public bool Locked; public Vector3 Pin; public float Weight; public bool PinOnToes;
+            public Vector3 PrevAnkle, PrevToes; public bool HasPrev;
+            public Vector3 LastCorrection; public float LastMiss;
+        }
+
+        readonly Leg[] _legs = new Leg[2];
+        readonly Transform _root;
+        public readonly Settings Config;
+
+        public FootLock(Animator animator, Settings settings = null)
+        {
+            Config = settings ?? new Settings();
+            _root = animator.transform;
+            _legs[0] = MakeLeg(animator, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes);
+            _legs[1] = MakeLeg(animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes);
+        }
+
+        Leg MakeLeg(Animator a, HumanBodyBones u, HumanBodyBones l, HumanBodyBones f, HumanBodyBones toes)
+        {
+            var leg = new Leg { Upper = a.GetBoneTransform(u), Lower = a.GetBoneTransform(l), Foot = a.GetBoneTransform(f), Toes = a.GetBoneTransform(toes) };
+            if (!leg.Toes) leg.Toes = leg.Foot;
+            leg.LenUpper = Vector3.Distance(leg.Upper.position, leg.Lower.position);
+            leg.LenLower = Vector3.Distance(leg.Lower.position, leg.Foot.position);
+            leg.RestAnkle = leg.Foot.position.y - _root.position.y;   // built in the rest pose
+            leg.RestToes = leg.Toes.position.y - _root.position.y;
+            return leg;
+        }
+
+        public bool IsLocked(int leg) => _legs[leg].Locked;
+        public float LockWeight(int leg) => _legs[leg].Weight;
+        /// How far the IK moved the ankle away from the animated pose on the last step (m).
+        public float Correction(int leg) => _legs[leg].LastCorrection.magnitude;
+
+        /// Distance left between the ankle and its IK target on the last step (out of reach), m.
+        public float Unreached(int leg) => _legs[leg].LastMiss;
+
+        public void Reset()
+        {
+            foreach (var l in _legs) { l.Locked = false; l.Weight = 0; l.LastCorrection = Vector3.zero; l.HasPrev = false; }
+        }
+
+        /// Call once per frame after the animation has posed the skeleton.
+        public void Step(float dt)
+        {
+            float ground = _root.position.y;
+            foreach (var leg in _legs)
+            {
+                Vector3 animated = leg.Foot.position, toes = leg.Toes.position;
+                float hAnkle = animated.y - ground - leg.RestAnkle, hToes = toes.y - ground - leg.RestToes;
+                bool onToes = hToes < hAnkle;
+                float h = Mathf.Min(hAnkle, hToes);
+                Vector3 contact = onToes ? toes : animated;
+                float speed = leg.HasPrev && dt > 0 ? Flat(contact - (onToes ? leg.PrevToes : leg.PrevAnkle)) / dt : 0f;
+                leg.PrevAnkle = animated; leg.PrevToes = toes; leg.HasPrev = true;
+                if (!leg.Locked && h < Config.LockAbove && speed < Config.LockSpeed && leg.Weight <= 0f)
+                {
+                    leg.Locked = true; leg.Pin = contact; leg.PinOnToes = onToes;
+                }
+                else if (leg.Locked)
+                {
+                    if (onToes != leg.PinOnToes)
+                    {   // contact rolled heel <-> toes: keep the same correction on the new contact point
+                        Vector3 oldContact = leg.PinOnToes ? toes : animated;
+                        leg.Pin = contact + (leg.Pin - oldContact); leg.PinOnToes = onToes;
+                    }
+                    if (h > Config.ReleaseAbove || Flat(leg.Pin - contact) > Config.MaxDrift) leg.Locked = false;
+                }
+                leg.Weight = Mathf.MoveTowards(leg.Weight, leg.Locked ? 1f : 0f, dt / (leg.Locked ? Config.BlendIn : Config.BlendOut));
+                leg.LastCorrection = Vector3.zero; leg.LastMiss = 0;
+                if (leg.Weight <= 0f) continue;
+                // pin only the ground plane (heights follow the animation); move the ankle by the contact's offset
+                Vector3 offset = leg.Pin - contact; offset.y = 0;
+                var target = animated + offset * leg.Weight;
+                Solve(leg, target);
+                leg.LastCorrection = leg.Foot.position - animated;
+                leg.LastMiss = (leg.Foot.position - target).magnitude;
+            }
+        }
+
+        static float Flat(Vector3 v) { v.y = 0; return v.magnitude; }
+
+        /// Analytic two-bone IK: rotates thigh and shin so the ankle reaches the target, keeping the knee in the
+        /// plane it already bends in, and the foot's world rotation as animated.
+        void Solve(Leg leg, Vector3 target)
+        {
+            Quaternion footRot = leg.Foot.rotation;
+            Vector3 a = leg.Upper.position, b = leg.Lower.position, c = leg.Foot.position;
+            float lab = leg.LenUpper, lcb = leg.LenLower;
+            float lat = Mathf.Clamp((target - a).magnitude, 0.01f, (lab + lcb) * Config.MaxReach);
+
+            float acab0 = Angle(c - a, b - a), babc0 = Angle(a - b, c - b), acat0 = Angle(c - a, target - a);
+            float acab1 = Mathf.Acos(Mathf.Clamp((lcb * lcb - lab * lab - lat * lat) / (-2f * lab * lat), -1f, 1f));
+            float babc1 = Mathf.Acos(Mathf.Clamp((lat * lat - lab * lab - lcb * lcb) / (-2f * lab * lcb), -1f, 1f));
+
+            Vector3 axis0 = Vector3.Cross(c - a, b - a);
+            if (axis0.sqrMagnitude < 1e-10f) axis0 = Vector3.Cross(c - a, _root.forward);   // straight leg: bend forward
+            axis0.Normalize();
+            Vector3 axis1 = Vector3.Cross(c - a, target - a);
+            Quaternion r2 = axis1.sqrMagnitude < 1e-12f ? Quaternion.identity : Quaternion.AngleAxis(acat0 * Mathf.Rad2Deg, axis1.normalized);
+            Quaternion r0 = Quaternion.AngleAxis((acab1 - acab0) * Mathf.Rad2Deg, axis0);
+            Quaternion r1 = Quaternion.AngleAxis((babc1 - babc0) * Mathf.Rad2Deg, axis0);
+
+            leg.Lower.rotation = r1 * leg.Lower.rotation;
+            leg.Upper.rotation = r2 * r0 * leg.Upper.rotation;
+            leg.Foot.rotation = footRot;
+        }
+
+        static float Angle(Vector3 u, Vector3 v) => Mathf.Acos(Mathf.Clamp(Vector3.Dot(u.normalized, v.normalized), -1f, 1f));
+    }
+}
