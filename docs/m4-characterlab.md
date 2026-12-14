@@ -227,6 +227,22 @@ A better fix needs content, not more tuning: faster sprint clips, or stride scal
 - Action clips (kick, pass, tackle, header, goalkeeper; the clips are imported but not yet driven).
 - The 25-character benchmark C0 vs C1.
 
+## T8 (first pass): team kits
+
+Date: 2026-12-14. Status: **colours done; numbers not yet.**
+
+- `CharacterLabSetup.SetupKits` makes grey copies of the two kit maps (brightness = max of R, G, B) and one template material per slot (`M4_KitShirt`, `M4_KitShortsSocks`). They are local files, in HadafLocal.
+- `MatchView` makes **one material per kit and slot** (4 kits × 2 = 8 materials), shared by every player in that kit, and tints `_BaseColor`. There are no per-player materials.
+- Fictional colours: home blue, away white, home keeper green, away keeper orange.
+- Check (20 s halves, seed 7): match completed, 2,400 ticks. Replay with characters `result=MATCH`, 0 mismatches. Screenshot: `captures/m4/match/match_kits.png`; the teams and the keeper are clearly told apart.
+- Player build: 238.0 MB (+21 MB for the two grey 4K maps).
+
+**Not yet (left from the T8 plan):**
+- Shirt numbers: they need a custom shader with a digits atlas.
+- Original kit mask (the kit's own print still shows, in grey).
+- Referee: no referee figure in the match yet.
+- Frame Debugger batching check.
+
 ## Problems found and fixed during the run
 
 - **Edit-mode PlayableGraph did not pose the joints.** It moved only the root and left the bones at rest. Shown by a probe on 2026-12-14. The tests use `AnimationClip.SampleAnimation` instead. The lab scene's `LabClipPlayer` runs in Play mode, where the graph works normally.
@@ -234,7 +250,7 @@ A better fix needs content, not more tuning: faster sprint clips, or stride scal
 
 ## Not done / next
 
-- **T8:** team materials.
+- **T8 (rest):** shirt numbers, original kit mask, referee.
 - **Benchmark:** 25 characters, C0 (capsules) vs C1.
 - **Action clips** in the match (kick, pass, tackle, header, goalkeeper) driven by simulation events.
 - **Sprint at the simulation's top speeds:** decide between faster clips and stride scaling (see the T6 limits).

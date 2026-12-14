@@ -37,6 +37,35 @@ namespace Hadaf.Presentation
         public bool Characters => _anim != null;
 
         /// "-characters ref" on the command line.
+        /// T8 kit colours (fictional Hadaf sides): home outfield, home keeper, away outfield, away keeper.
+        /// The coloured areas of the kit take the colour; the black trim and the shorts stay dark.
+        public static readonly Color[] KitColors =
+        {
+            new Color(0.10f, 0.28f, 0.80f), new Color(0.15f, 0.65f, 0.25f),
+            new Color(0.95f, 0.95f, 0.92f), new Color(1.00f, 0.55f, 0.08f),
+        };
+        Material[] _kits;   // [kit * 2 + slot], one material per kit and slot, shared by the players wearing it
+
+        void ApplyKit(GameObject c, CharacterSet set, bool home, bool keeper)
+        {
+            if (!set.KitShirt || !set.KitShorts) return;                    // older set: keep the reference kit
+            int kit = (home ? 0 : 2) + (keeper ? 1 : 0);
+            Material K(int slot)
+            {
+                ref var m = ref _kits[kit * 2 + slot];
+                if (!m) { m = new Material(slot == 0 ? set.KitShirt : set.KitShorts); m.name = $"Kit{kit}_{slot}"; m.SetColor("_BaseColor", KitColors[kit]); }
+                return m;
+            }
+            foreach (var r in c.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int j = 0; j < mats.Length; j++)
+                    if (mats[j] && mats[j].name.StartsWith("M4_Shirt")) mats[j] = K(0);
+                    else if (mats[j] && mats[j].name.StartsWith("M4_ShortsSocks")) mats[j] = K(1);
+                r.sharedMaterials = mats;
+            }
+        }
+
         public static bool CharactersRequested()
         {
             var a = Environment.GetCommandLineArgs();
@@ -67,6 +96,7 @@ namespace Hadaf.Presentation
             }
             if (set)
             {
+                _kits = new Material[8];
                 _anim = new CharacterAnimator[_players.Length];
                 _bodyLift = 0f;
             }
@@ -76,6 +106,7 @@ namespace Hadaf.Presentation
                 {
                     var c = Instantiate(set.Model, transform, false);
                     c.name = "Player" + i;
+                    ApplyKit(c, set, sim.Players[i].Side == Sim.Events.TeamSide.Home, i % 11 == 0);
                     _anim[i] = c.AddComponent<CharacterAnimator>();
                     _anim[i].Init(set);
                     _players[i] = c.transform;
@@ -162,6 +193,8 @@ namespace Hadaf.Presentation
         public void Clear()
         {
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
+            if (_kits != null) foreach (var m in _kits) if (m) Destroy(m);
+            _kits = null;
             _marker = null; _markerTarget = -1; _anim = null; _lastViewTime = -1;
         }
 

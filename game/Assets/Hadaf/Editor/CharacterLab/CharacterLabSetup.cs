@@ -203,6 +203,53 @@ namespace Hadaf.EditorTools
 
         // ------------------------------------------------------------------ runtime character set
         /// The match's reference character: model plus locomotion clips with ground speeds measured on this model.
+        /// T8 only: add the kit templates to an existing CharacterSet without re-running the whole setup.
+        public static void SetupKits()
+        {
+            try
+            {
+                var set = AssetDatabase.LoadAssetAtPath<CharacterSet>(SetPath);
+                if (!set) throw new Exception("no CharacterSet; run the full setup first");
+                AddKits(set);
+                AssetDatabase.SaveAssets();
+                Debug.Log($"HADAF_LAB kits ok shirt={set.KitShirt.name} shorts={set.KitShorts.name}");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception e) { Debug.LogError("HADAF_LAB kits FAILED " + e); EditorApplication.Exit(1); }
+        }
+
+        /// Grey copies of the two kit maps (brightness = max of R, G, B, so the coloured areas become near white and
+        /// the black trim stays black), and one template material per slot. Local files only (HadafLocal).
+        static void AddKits(CharacterSet set)
+        {
+            Material Kit(string slot, string tile)
+            {
+                string src = $"{TexDir}/Soccer_Outfit_Kit_01_{tile}_bcolor.png", dst = $"{TexDir}/Kit_{tile}_grey.png";
+                var t = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                t.LoadImage(File.ReadAllBytes(src));
+                var px = t.GetPixels32();
+                for (int i = 0; i < px.Length; i++) { byte v = Math.Max(px[i].r, Math.Max(px[i].g, px[i].b)); px[i] = new Color32(v, v, v, px[i].a); }
+                t.SetPixels32(px);
+                File.WriteAllBytes(dst, t.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(t);
+                AssetDatabase.ImportAsset(dst);
+                var ti = (TextureImporter)AssetImporter.GetAtPath(dst);
+                ti.sRGBTexture = true; ti.maxTextureSize = 4096; ti.mipmapEnabled = true; ti.SaveAndReimport();
+                var baseMat = AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/M4_{slot}.mat");
+                string path = $"{MatDir}/M4_Kit{slot}.mat";
+                var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (!m) { m = new Material(baseMat); AssetDatabase.CreateAsset(m, path); }
+                else m.CopyPropertiesFromMaterial(baseMat);
+                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(dst));
+                m.SetColor("_BaseColor", Color.white);
+                EditorUtility.SetDirty(m);
+                return m;
+            }
+            set.KitShirt = Kit("Shirt", "1001");
+            set.KitShorts = Kit("ShortsSocks", "1002");
+            EditorUtility.SetDirty(set);
+        }
+
         static CharacterSet BuildCharacterSet()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -228,6 +275,7 @@ namespace Hadaf.EditorTools
             for (int i = 2; i < set.Forward.Length; i++)
                 if (set.Forward[i].GroundSpeed <= set.Forward[i - 1].GroundSpeed) throw new Exception("forward ground speeds are not increasing: " + set.Forward[i].Motion.name);
             if (create) { Directory.CreateDirectory(Path.GetDirectoryName(SetPath)); AssetDatabase.CreateAsset(set, SetPath); }
+            AddKits(set);
             EditorUtility.SetDirty(set);
             AssetDatabase.SaveAssets();
             return set;

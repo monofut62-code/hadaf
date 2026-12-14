@@ -23,6 +23,9 @@ namespace Hadaf.Animation
         public Clip Backward, StrafeLeft, StrafeRight;
         /// Upper limit on the playback rate when the simulation runs faster than the fastest clip.
         public float MaxRate = 2.5f;
+        /// Kit templates (T8): the kit maps with colour removed (brightness kept), tinted per team by _BaseColor.
+        /// The match makes one material per kit and slot, shared by every player wearing that kit.
+        public Material KitShirt, KitShorts;
 
         public static CharacterSet LoadRef() => Resources.Load<CharacterSet>(ResourceName);
     }
