@@ -11,7 +11,8 @@
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime",
         "Hadaf.Modes",
-        "Hadaf.InputBridge"
+        "Hadaf.InputBridge",
+        "Hadaf.Animation"
     ],
     "includePlatforms": [
         "Editor"

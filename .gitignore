@@ -65,3 +65,11 @@ game/Assets/Hadaf/Scenes/LocalisationTest.unity.meta
 third_party/m4/**
 !third_party/m4/README.md
 !third_party/m4/SHA256SUMS
+
+# M4 CharacterLab inputs staged into Unity from third_party/m4 and art/m4-player
+# (tools/unity/m4_stage_characterlab.py). Local only, like third_party/m4.
+game/Assets/HadafLocal/
+game/Assets/HadafLocal.meta
+
+# CharacterLab batch logs (machine paths inside); the report JSON and contact sheet are tracked.
+captures/m4/unity/*.log

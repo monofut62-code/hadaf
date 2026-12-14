@@ -343,7 +343,18 @@
   },
   "weights_trimmed_at_join": 0
  },
- "fbx_bytes": 2149276,
+ "vertex_tag": {
+  "outer_kit_vertices": 10139,
+  "materials_order": [
+   "Skin",
+   "Eyes",
+   "Shirt",
+   "ShortsSocks",
+   "Boots",
+   "Hair"
+  ]
+ },
+ "fbx_bytes": 2152284,
  "pose_tests": {
   "rest_tpose": {
    "kit_verts": 20216,

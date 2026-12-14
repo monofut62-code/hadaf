@@ -1,0 +1,225 @@
+using System;
+using System.IO;
+using System.Linq;
+using Hadaf.Animation;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Hadaf.EditorTools
+{
+    /// M4 CharacterLab: import settings, materials and the lab scene for the first player.
+    /// Inputs are staged (local only, git-ignored) by tools/unity/m4_stage_characterlab.py into Assets/HadafLocal/M4Player.
+    ///   Unity -batchmode -quit -projectPath game -executeMethod Hadaf.EditorTools.CharacterLabSetup.Setup
+    /// Touches nothing outside Assets/HadafLocal. Match, simulation and existing scenes are not involved.
+    public static class CharacterLabSetup
+    {
+        public const string Root = "Assets/HadafLocal/M4Player";
+        public const string PlayerFbx = Root + "/Model/Hadaf_Player_Ref.fbx";
+        public const string YBotFbx = Root + "/YBot/Y Bot.fbx";
+        public const string ClipDir = Root + "/Clips";
+        public const string TexDir = Root + "/Textures";
+        public const string MatDir = Root + "/Materials";
+        public const string ScenePath = Root + "/CharacterLab.unity";
+
+        /// Cyclic clips (loop time on). Everything else plays once.
+        public static readonly string[] Loops =
+        {
+            "offensive idle", "goalkeeper idle", "jog forward", "jog backward", "jog strafe left", "jog strafe right",
+            "Walking", "Standard Run", "Sprint", "Dribble"
+        };
+
+        public static void Setup()
+        {
+            int code = 1;
+            try { DoSetup(); code = 0; }
+            catch (Exception e) { Debug.LogException(e); }
+            if (Application.isBatchMode) EditorApplication.Exit(code);
+        }
+
+        public static void DoSetup()
+        {
+            if (!File.Exists(PlayerFbx)) throw new FileNotFoundException("Stage the inputs first: python -I tools/unity/m4_stage_characterlab.py", PlayerFbx);
+            AssetDatabase.Refresh();
+            ConfigureTextures();
+            AssetDatabase.Refresh();
+            var mats = CreateMaterials();
+            ConfigureYBot();
+            var avatar = AssetDatabase.LoadAllAssetsAtPath(YBotFbx).OfType<Avatar>().FirstOrDefault();
+            if (!avatar || !avatar.isValid || !avatar.isHuman) throw new Exception("Y Bot humanoid avatar is not valid");
+            int clips = ConfigureClips(avatar);
+            ConfigurePlayer(mats);
+            BuildScene();
+            AssetDatabase.SaveAssets();
+            Debug.Log($"HADAF_LAB setup ok clips={clips} materials={mats.Length}");
+        }
+
+        // ------------------------------------------------------------------ textures and materials
+        static void ConfigureTextures()
+        {
+            foreach (var path in Directory.GetFiles(TexDir, "*.png").Select(p => p.Replace('\\', '/')))
+            {
+                var ti = (TextureImporter)AssetImporter.GetAtPath(path);
+                if (ti == null) continue;
+                string n = Path.GetFileNameWithoutExtension(path);
+                ti.textureType = n.EndsWith("_norm") ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                ti.sRGBTexture = !(n.EndsWith("_rough") || n.EndsWith("_matal") || n.EndsWith("_MetalSmooth") || n.EndsWith("_norm"));
+                ti.maxTextureSize = 4096;               // reference build: no reduction before the comparison
+                ti.mipmapEnabled = true;
+                ti.SaveAndReimport();
+            }
+            foreach (var tile in new[] { "1001", "1002" })
+            {
+                string outPath = $"{TexDir}/Kit_{tile}_MetalSmooth.png";
+                if (File.Exists(outPath)) continue;
+                // URP Lit reads metallic from R and smoothness from A of one map: combine the kit's two maps
+                var metal = LoadRaw($"{TexDir}/Soccer_Outfit_Kit_01_{tile}_matal.png");
+                var rough = LoadRaw($"{TexDir}/Soccer_Outfit_Kit_01_{tile}_rough.png");
+                var m = metal.GetPixels32(); var r = rough.GetPixels32();
+                var o = new Color32[m.Length];
+                for (int i = 0; i < m.Length; i++) o[i] = new Color32(m[i].r, 0, 0, (byte)(255 - r[i].r));
+                var tex = new Texture2D(metal.width, metal.height, TextureFormat.RGBA32, false);
+                tex.SetPixels32(o); tex.Apply();
+                File.WriteAllBytes(outPath, tex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tex); UnityEngine.Object.DestroyImmediate(metal); UnityEngine.Object.DestroyImmediate(rough);
+                AssetDatabase.ImportAsset(outPath);
+                var ti = (TextureImporter)AssetImporter.GetAtPath(outPath);
+                ti.sRGBTexture = false; ti.maxTextureSize = 4096; ti.SaveAndReimport();
+            }
+        }
+
+        static Texture2D LoadRaw(string path)
+        {
+            var t = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            t.LoadImage(File.ReadAllBytes(path));
+            return t;
+        }
+
+        static Texture2D Tex(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/{name}.png");
+
+        /// One URP Lit material per slot (team tint comes in the team-materials step, through a property block).
+        static Material[] CreateMaterials()
+        {
+            Directory.CreateDirectory(MatDir);
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (!lit) throw new Exception("URP Lit shader not found");
+            Material Make(string name, string baseMap, string normal, string metalSmooth, float smooth)
+            {
+                string path = $"{MatDir}/M4_{name}.mat";
+                var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (!m) { m = new Material(lit); AssetDatabase.CreateAsset(m, path); }
+                m.shader = lit;
+                m.SetColor("_BaseColor", Color.white);
+                m.SetTexture("_BaseMap", Tex(baseMap));
+                m.SetFloat("_Smoothness", smooth);
+                m.SetFloat("_Metallic", 0f);
+                if (normal != null) { m.SetTexture("_BumpMap", Tex(normal)); m.EnableKeyword("_NORMALMAP"); }
+                if (metalSmooth != null)
+                {
+                    m.SetTexture("_MetallicGlossMap", Tex(metalSmooth)); m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                    m.SetFloat("_Smoothness", 1f);   // scale of the map's alpha
+                }
+                EditorUtility.SetDirty(m);
+                return m;
+            }
+            return new[]
+            {
+                Make("Skin", "young_lightskinned_male_diffuse", null, null, 0.35f),
+                Make("Eyes", "brown_eye", null, null, 0.8f),
+                Make("Shirt", "Soccer_Outfit_Kit_01_1001_bcolor", "Soccer_Outfit_Kit_01_1001_norm", "Kit_1001_MetalSmooth", 1f),
+                Make("ShortsSocks", "Soccer_Outfit_Kit_01_1002_bcolor", "Soccer_Outfit_Kit_01_1002_norm", "Kit_1002_MetalSmooth", 1f),
+                Make("Boots", "boots_basecolor", null, null, 0.6f),
+                Make("Hair", "hair_basecolor", null, null, 0.2f),
+            };
+        }
+
+        // ------------------------------------------------------------------ models
+        static void ConfigureYBot()
+        {
+            var mi = (ModelImporter)AssetImporter.GetAtPath(YBotFbx);
+            mi.animationType = ModelImporterAnimationType.Human;
+            mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            mi.materialImportMode = ModelImporterMaterialImportMode.None;
+            mi.importAnimation = false;
+            mi.importCameras = false; mi.importLights = false;
+            mi.SaveAndReimport();
+        }
+
+        static int ConfigureClips(Avatar source)
+        {
+            int n = 0;
+            foreach (var path in Directory.GetFiles(ClipDir, "*.fbx").Select(p => p.Replace('\\', '/')))
+            {
+                var mi = (ModelImporter)AssetImporter.GetAtPath(path);
+                mi.animationType = ModelImporterAnimationType.Human;
+                mi.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;   // one humanoid definition for every clip
+                mi.sourceAvatar = source;
+                mi.materialImportMode = ModelImporterMaterialImportMode.None;
+                mi.importCameras = false; mi.importLights = false;
+                mi.importAnimation = true;
+                mi.clipAnimations = Array.Empty<ModelImporterClipAnimation>();
+                mi.SaveAndReimport();
+                var def = mi.defaultClipAnimations;
+                if (def.Length == 0) throw new Exception("no take in " + path);
+                var c = def[0];
+                string name = Path.GetFileNameWithoutExtension(path);
+                c.name = name;
+                c.loopTime = Loops.Contains(name);
+                // Root motion: rotation and height stay in the pose; horizontal travel is left on the root and
+                // discarded at runtime (applyRootMotion = false): the simulation owns the position.
+                c.lockRootRotation = true; c.keepOriginalOrientation = true;
+                c.lockRootHeightY = true; c.keepOriginalPositionY = true; c.heightFromFeet = false;
+                c.lockRootPositionXZ = false; c.keepOriginalPositionXZ = false;
+                mi.clipAnimations = new[] { c };
+                mi.SaveAndReimport();
+                n++;
+            }
+            return n;
+        }
+
+        static void ConfigurePlayer(Material[] mats)
+        {
+            var mi = (ModelImporter)AssetImporter.GetAtPath(PlayerFbx);
+            mi.animationType = ModelImporterAnimationType.Human;
+            mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            mi.importAnimation = false;
+            mi.importCameras = false; mi.importLights = false;
+            mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+            foreach (var m in mats)
+                mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), m.name.Substring(3)), m);
+            mi.SaveAndReimport();
+        }
+
+        public static AnimationClip[] LoadClips() =>
+            Directory.GetFiles(ClipDir, "*.fbx").OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+                .Select(p => AssetDatabase.LoadAllAssetsAtPath(p.Replace('\\', '/')).OfType<AnimationClip>()
+                    .First(c => !c.name.StartsWith("__preview__")))
+                .ToArray();
+
+        // ------------------------------------------------------------------ scene
+        /// A line-up: the player at rest, then one copy per clip (Play mode plays them; root motion discarded).
+        static void BuildScene()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerFbx);
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.name = "Ground"; ground.transform.localScale = new Vector3(8, 1, 4);
+            var clips = LoadClips();
+            const float gap = 2.2f;
+            for (int i = -1; i < clips.Length; i++)
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                int col = (i + 1) % 9, row = (i + 1) / 9;
+                go.transform.position = new Vector3((col - 4) * gap, 0, row * gap * 1.6f);
+                if (i < 0) { go.name = "Player_Rest"; continue; }
+                go.name = "Player_" + clips[i].name;
+                var p = go.AddComponent<LabClipPlayer>();
+                p.Clip = clips[i];
+            }
+            var cam = Camera.main;
+            cam.transform.position = new Vector3(0, 4.5f, -12f);
+            cam.transform.rotation = Quaternion.Euler(14, 0, 0);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+        }
+    }
+}

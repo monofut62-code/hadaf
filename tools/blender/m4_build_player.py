@@ -929,6 +929,19 @@ R["final"] = {"tris": tri_count(player), "verts": len(player.data.vertices),
               "weights": weight_stats(player), "weights_trimmed_at_join": over}
 for p in player.data.polygons:
     p.use_smooth = True
+# vertex colour tag for engine-side tests (no shader reads it):
+#   R = 1 on the clothes' outer layer, G = part id / 8 (0 skin, 1 eyes, 2 shirt, 3 shorts+socks, 4 boots, 5 hair)
+part_of = [0] * len(player.data.vertices)
+for poly in player.data.polygons:
+    for vi in poly.vertices:
+        part_of[vi] = poly.material_index
+kit_outer_attr = player.data.attributes["kit_outer"].data
+tag = player.data.color_attributes.new("HadafTag", 'BYTE_COLOR', 'POINT')
+for i, d in enumerate(tag.data):
+    d.color = (float(kit_outer_attr[i].value), part_of[i] / 8.0, 0.0, 1.0)
+player.data.color_attributes.active_color = tag
+player.data.color_attributes.render_color_index = player.data.color_attributes.find("HadafTag")
+R["vertex_tag"] = {"outer_kit_vertices": sum(a.value for a in kit_outer_attr), "materials_order": [m.name for m in player.data.materials]}
 log("F final", R["final"])
 
 shot("F_rest_front.png", [player])
@@ -949,7 +962,7 @@ fbx = os.path.join(OUT, "export", "Hadaf_Player_Ref.fbx")
 bpy.ops.export_scene.fbx(filepath=fbx, use_selection=True, object_types={'ARMATURE', 'MESH'},
                          use_mesh_modifiers=False, mesh_smooth_type='FACE', add_leaf_bones=False,
                          bake_anim=False, apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y',
-                         path_mode='RELATIVE', use_armature_deform_only=False)
+                         path_mode='RELATIVE', use_armature_deform_only=False, colors_type='LINEAR')
 R["fbx_bytes"] = os.path.getsize(fbx)
 
 # pose tests: kit vertices behind the full (uncut) body surface
