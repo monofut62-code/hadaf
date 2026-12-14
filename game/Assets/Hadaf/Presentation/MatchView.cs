@@ -74,6 +74,47 @@ namespace Hadaf.Presentation
         // ---- back numbers
         const int AtlasCells = 37, CellW = 92, CellH = 160;   // digits 0-9, a blank cell, then A-Z
         const int Blank = 10, LetterA = 11;
+        /// Original Hadaf stroke font (digits 0-9, then A-Z): polylines on a 0..1 box. Also used by the stadium boards.
+        internal static readonly float[][][] FontStrokes =
+        {
+            new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 } },
+            new[] { new[] { 0.6f,0, 0.6f,1 }, new[] { 0.25f,0.75f, 0.6f,1 } },
+            new[] { new[] { 0f,1, 1,1, 1,0.5f, 0,0.5f, 0,0, 1,0 } },
+            new[] { new[] { 0f,1, 1,1, 1,0, 0,0 }, new[] { 0.2f,0.5f, 1,0.5f } },
+            new[] { new[] { 0f,1, 0,0.42f, 1,0.42f }, new[] { 0.78f,1, 0.78f,0 } },
+            new[] { new[] { 1f,1, 0,1, 0,0.52f, 1,0.52f, 1,0, 0,0 } },
+            new[] { new[] { 1f,1, 0,1, 0,0, 1,0, 1,0.52f, 0,0.52f } },
+            new[] { new[] { 0f,1, 1,1, 0.4f,0 } },
+            new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 }, new[] { 0f,0.52f, 1,0.52f } },
+            new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0.48f, 1,0.48f } },
+            // A-Z
+            new[] { new[] { 0f,0, 0.5f,1, 1,0 }, new[] { 0.22f,0.42f, 0.78f,0.42f } },
+            new[] { new[] { 0f,0, 0,1, 0.72f,1, 0.95f,0.86f, 0.95f,0.66f, 0.72f,0.52f, 0,0.52f }, new[] { 0.72f,0.52f, 1,0.38f, 1,0.14f, 0.78f,0, 0,0 } },
+            new[] { new[] { 1f,1, 0,1, 0,0, 1,0 } },
+            new[] { new[] { 0f,0, 0,1, 0.62f,1, 1,0.7f, 1,0.3f, 0.62f,0, 0,0 } },
+            new[] { new[] { 1f,1, 0,1, 0,0, 1,0 }, new[] { 0f,0.52f, 0.75f,0.52f } },
+            new[] { new[] { 1f,1, 0,1, 0,0 }, new[] { 0f,0.52f, 0.75f,0.52f } },
+            new[] { new[] { 1f,1, 0,1, 0,0, 1,0, 1,0.48f, 0.55f,0.48f } },
+            new[] { new[] { 0f,0, 0,1 }, new[] { 1f,0, 1,1 }, new[] { 0f,0.52f, 1,0.52f } },
+            new[] { new[] { 0.5f,0, 0.5f,1 }, new[] { 0.2f,1, 0.8f,1 }, new[] { 0.2f,0, 0.8f,0 } },
+            new[] { new[] { 1f,1, 1,0, 0,0, 0,0.3f } },
+            new[] { new[] { 0f,0, 0,1 }, new[] { 1f,1, 0,0.42f }, new[] { 0.32f,0.6f, 1,0 } },
+            new[] { new[] { 0f,1, 0,0, 1,0 } },
+            new[] { new[] { 0f,0, 0,1, 0.5f,0.45f, 1,1, 1,0 } },
+            new[] { new[] { 0f,0, 0,1, 1,0, 1,1 } },
+            new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 } },
+            new[] { new[] { 0f,0, 0,1, 1,1, 1,0.5f, 0,0.5f } },
+            new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 }, new[] { 0.6f,0.28f, 1,0 } },
+            new[] { new[] { 0f,0, 0,1, 1,1, 1,0.5f, 0,0.5f }, new[] { 0.45f,0.5f, 1,0 } },
+            new[] { new[] { 1f,1, 0,1, 0,0.52f, 1,0.52f, 1,0, 0,0 } },
+            new[] { new[] { 0f,1, 1,1 }, new[] { 0.5f,1, 0.5f,0 } },
+            new[] { new[] { 0f,1, 0,0, 1,0, 1,1 } },
+            new[] { new[] { 0f,1, 0.5f,0, 1,1 } },
+            new[] { new[] { 0f,1, 0.2f,0, 0.5f,0.6f, 0.8f,0, 1,1 } },
+            new[] { new[] { 0f,0, 1,1 }, new[] { 0f,1, 1,0 } },
+            new[] { new[] { 0f,1, 0.5f,0.5f, 1,1 }, new[] { 0.5f,0.5f, 0.5f,0 } },
+            new[] { new[] { 0f,1, 1,1, 0,0, 1,0 } },
+        };
         static Texture2D _digits;
 
         /// Original Hadaf number font: thick strokes with round joins on a 0..1 box, drawn as a distance field into an
@@ -81,46 +122,7 @@ namespace Hadaf.Presentation
         static Texture2D Digits()
         {
             if (_digits) return _digits;
-            var font = new[]
-            {
-                new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 } },
-                new[] { new[] { 0.6f,0, 0.6f,1 }, new[] { 0.25f,0.75f, 0.6f,1 } },
-                new[] { new[] { 0f,1, 1,1, 1,0.5f, 0,0.5f, 0,0, 1,0 } },
-                new[] { new[] { 0f,1, 1,1, 1,0, 0,0 }, new[] { 0.2f,0.5f, 1,0.5f } },
-                new[] { new[] { 0f,1, 0,0.42f, 1,0.42f }, new[] { 0.78f,1, 0.78f,0 } },
-                new[] { new[] { 1f,1, 0,1, 0,0.52f, 1,0.52f, 1,0, 0,0 } },
-                new[] { new[] { 1f,1, 0,1, 0,0, 1,0, 1,0.52f, 0,0.52f } },
-                new[] { new[] { 0f,1, 1,1, 0.4f,0 } },
-                new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 }, new[] { 0f,0.52f, 1,0.52f } },
-                new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0.48f, 1,0.48f } },
-                // A-Z
-                new[] { new[] { 0f,0, 0.5f,1, 1,0 }, new[] { 0.22f,0.42f, 0.78f,0.42f } },
-                new[] { new[] { 0f,0, 0,1, 0.72f,1, 0.95f,0.86f, 0.95f,0.66f, 0.72f,0.52f, 0,0.52f }, new[] { 0.72f,0.52f, 1,0.38f, 1,0.14f, 0.78f,0, 0,0 } },
-                new[] { new[] { 1f,1, 0,1, 0,0, 1,0 } },
-                new[] { new[] { 0f,0, 0,1, 0.62f,1, 1,0.7f, 1,0.3f, 0.62f,0, 0,0 } },
-                new[] { new[] { 1f,1, 0,1, 0,0, 1,0 }, new[] { 0f,0.52f, 0.75f,0.52f } },
-                new[] { new[] { 1f,1, 0,1, 0,0 }, new[] { 0f,0.52f, 0.75f,0.52f } },
-                new[] { new[] { 1f,1, 0,1, 0,0, 1,0, 1,0.48f, 0.55f,0.48f } },
-                new[] { new[] { 0f,0, 0,1 }, new[] { 1f,0, 1,1 }, new[] { 0f,0.52f, 1,0.52f } },
-                new[] { new[] { 0.5f,0, 0.5f,1 }, new[] { 0.2f,1, 0.8f,1 }, new[] { 0.2f,0, 0.8f,0 } },
-                new[] { new[] { 1f,1, 1,0, 0,0, 0,0.3f } },
-                new[] { new[] { 0f,0, 0,1 }, new[] { 1f,1, 0,0.42f }, new[] { 0.32f,0.6f, 1,0 } },
-                new[] { new[] { 0f,1, 0,0, 1,0 } },
-                new[] { new[] { 0f,0, 0,1, 0.5f,0.45f, 1,1, 1,0 } },
-                new[] { new[] { 0f,0, 0,1, 1,0, 1,1 } },
-                new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 } },
-                new[] { new[] { 0f,0, 0,1, 1,1, 1,0.5f, 0,0.5f } },
-                new[] { new[] { 0f,0, 1,0, 1,1, 0,1, 0,0 }, new[] { 0.6f,0.28f, 1,0 } },
-                new[] { new[] { 0f,0, 0,1, 1,1, 1,0.5f, 0,0.5f }, new[] { 0.45f,0.5f, 1,0 } },
-                new[] { new[] { 1f,1, 0,1, 0,0.52f, 1,0.52f, 1,0, 0,0 } },
-                new[] { new[] { 0f,1, 1,1 }, new[] { 0.5f,1, 0.5f,0 } },
-                new[] { new[] { 0f,1, 0,0, 1,0, 1,1 } },
-                new[] { new[] { 0f,1, 0.5f,0, 1,1 } },
-                new[] { new[] { 0f,1, 0.2f,0, 0.5f,0.6f, 0.8f,0, 1,1 } },
-                new[] { new[] { 0f,0, 1,1 }, new[] { 0f,1, 1,0 } },
-                new[] { new[] { 0f,1, 0.5f,0.5f, 1,1 }, new[] { 0.5f,0.5f, 0.5f,0 } },
-                new[] { new[] { 0f,1, 1,1, 0,0, 1,0 } },
-            };
+            var font = FontStrokes;
             int W = CellW * AtlasCells, H = CellH;
             var px = new Color32[W * H];
             const float mx = 16f, my = 18f, half = 10f;   // margins and half stroke width, texels
@@ -248,6 +250,7 @@ namespace Hadaf.Presentation
             var rules = sim.Config.Rules;
             BuildPitch(rules);
             BuildGoals(sim);
+            if (!Stadium.Disabled()) Stadium.Build(transform, rules.PitchLength, rules.PitchWidth, PitchMaterial.shader);
             _players = new Transform[sim.Players.Length];
             _anim = null; _bodyLift = 0.9f;
             CharacterSet set = null;

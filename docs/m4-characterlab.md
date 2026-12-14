@@ -385,3 +385,39 @@ powershell -ExecutionPolicy Bypass -File tools/ci/run-characterlab.ps1
   - Unity EditMode: 14 passed, 0 failed.
   - Re-run after the foot lock, same result.
 - No simulation, physics, control, AI or match file was changed.
+
+### First stadium (stands, roof, tunnel, dugouts, boards)
+
+- **Original, built in code** (`Presentation/Stadium.cs`); no external asset. On by default; `-stadium off` gives the bare pitch.
+- **Plan** (offsets from the pitch lines; every ring is the same loop with rounded corners):
+
+  | Part | Offset | Height |
+  |---|---|---|
+  | Advertising boards (0.9 m) | 3.5 m | ground |
+  | Dugouts (8 m each side of the tunnel) and tunnel walkway | 6.5–10 m | 2.0–2.5 m |
+  | Front wall | 10 m | 2.5 m |
+  | Lower tier: 22 rows (0.8 × 0.42 m) | 10–27.6 m | 2.5–11.7 m |
+  | Concourse | 27.6–31.5 m | 11.7 m |
+  | Upper tier: 18 rows (0.85 × 0.55 m) | 31.5–46.8 m | 14.5–24.4 m |
+  | Roof | 24–50 m | 28–30 m |
+
+- The broadcast camera (24 m high, 28 m behind the near line) sits under the roof edge above the concourse, like a gantry. The far stand fills the top of the frame.
+- **Seats:** seat backs in blocks of 16 with aisles, teal (the Hadaf colour). **Tunnel:** a 6 m mouth in the near-side wall with a covered walkway.
+- **Boards:** six invented brands (HADAF, ORVANTA, TELVIQ, MIRZALO, KAVENO, ZUREL), lettered with the Hadaf stroke font, 12 m panels. Logged in `docs/asset-licence-log.md`.
+- **Cost:** 38,566 triangles in 10 meshes, one per material.
+- **Checks:**
+  - Close-ups `captures/m4/look/closeups_stadium.png` (far stand, tunnel, corner, boards, view from the top tier, dugout) and broadcast `broadcast.png`, `broadcast_evening.png`, `broadcast_night.png`.
+  - A first look found the board text mirrored and the aisles too light (white flecks in the broadcast view). Both fixed and checked again.
+  - Replay `MATCH` with capsules and with characters (`141fe0399bf8bb49`), `run-match.ps1` PASS, Simulation 173 and EditMode 14 passed.
+- **Performance** (on mains, characters, medium, 1920×1080, 3 × 20 s each):
+
+  | Stadium | Average FPS | 1% low FPS | GPU ms |
+  |---|---|---|---|
+  | On | 83.3* / 107.5 / 108.2 | 78.8 / 81.5 / 85.7 | 8.56 / 8.60 / 8.60 |
+  | Off | 121.4 / 123.0 / 120.0 | 94.6 / 92.1 / 84.1 | 6.52 / 6.53 / 6.61 |
+
+  \* Run 1's average is low while its p95 (10.8 ms) matches the others: a stall, not steady cost.
+  - The stadium costs about 2 GPU ms (median 107.5 against 121.4 FPS).
+  - Turning off the terraces' shadow casting saved only about 0.2 ms (106.6–109.0 FPS), so the cost is shading the large stand surfaces, not shadows. That change was not kept.
+- **Known issue for the next step:** with `-lighting evening` the low sun puts the whole pitch in the stands' shadow (dark pitch). Floodlights, the next step, have to light it.
+

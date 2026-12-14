@@ -67,6 +67,21 @@ namespace Hadaf.DebugTools
             sheet.Apply();
             File.WriteAllBytes(_path, sheet.EncodeToPNG());
             Debug.Log("HADAF_CLOSEUPS " + _path);
+            // Stadium sheet (when the stadium is built): "<path>_stadium.png".
+            if (_view.transform.Find("Stadium"))
+            {
+                cam.fieldOfView = 62f;
+                Shot(0, new Vector3(0f, 1.7f, 0f), new Vector3(0f, 9f, 60f));            // far stand from the centre spot
+                Shot(1, new Vector3(0f, 2.0f, -26f), new Vector3(0f, 2.5f, -44f));      // tunnel and near stand
+                Shot(2, new Vector3(38f, 1.7f, 18f), new Vector3(62f, 9f, 46f));        // corner
+                Shot(3, new Vector3(-22f, 1.3f, -31f), new Vector3(-12f, 0.5f, -37.5f)); // advertising boards up close
+                Shot(4, new Vector3(0f, 27f, 78f), new Vector3(0f, 0f, 0f));            // from the top of the far upper tier
+                Shot(5, new Vector3(9f, 1.6f, -31f), new Vector3(10.5f, 1f, -42f));     // dugout
+                sheet.Apply();
+                var sp = Path.Combine(Path.GetDirectoryName(_path), Path.GetFileNameWithoutExtension(_path) + "_stadium.png");
+                File.WriteAllBytes(sp, sheet.EncodeToPNG());
+                Debug.Log("HADAF_CLOSEUPS " + sp);
+            }
             cam.targetTexture = null; Destroy(cam.gameObject); rt.Release(); Destroy(rt); Destroy(sheet);
         }
     }
