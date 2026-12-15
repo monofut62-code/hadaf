@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased] - M5
+
+### Added
+- UI design system (`Hadaf.UI` Kit): tokens with a colour-blind palette, text scaling to 150 %, buttons, tiles, options, toggles, sliders, tabs, dialogs, hint bar; focus movement by position, mirrored for Arabic; layout audit and pictures (`tools/ci/run-ui-shots.ps1`).
+
 ## [M4] - 2026-12-15 (closed by the user; tag m4)
 
 ### Added

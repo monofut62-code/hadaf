@@ -1,14 +1,15 @@
-# UI/UX Design System (draft)
+# UI/UX Design System
 
-Version 0.1 · Last reviewed 2026-12-09
+Version 0.2 · Last reviewed 2026-12-15
 
-The tokens and rules are drafted in M1; components and screens are built in M5. The colours come from the [Art Bible](art-bible.md) §3, and the RTL rules from the [Localisation Guide](localisation-guide.md).
+The tokens and components are built (M5 P1, §5); the screens follow in M5 P2 to P11. The colours come from the [Art Bible](art-bible.md) §3, and the RTL rules from the [Localisation Guide](localisation-guide.md).
 
 ## 1. Tokens
 
 | Group | Tokens |
 |---|---|
-| Colour | `bg` #0F1B2D, `panel` #16263D, `accent` #2BD67B, `warn` #FFB23F, `neg` #FF5A5F, `text` #F2F5F8, `text-dim` #A9B4C2 |
+| Colour | `bg` #0F1B2D, `panel` #16263D, `panel-focus` #1A2D48, `accent` #2BD67B, `warn` #FFB23F, `neg` #FF5A5F, `text` #F2F5F8, `text-dim` #A9B4C2 |
+| Colour-blind palette | `accent` #5BB8FF, `warn` #FFE066, `neg` #FF9340; the rest unchanged |
 | Spacing (px at 1080p) | 4, 8, 12, 16, 24, 32, 48 |
 | Type scale (px at 1080p) | 14 caption, 18 body, 22 label, 28 title, 40 headline, 64 display |
 | Font | IBM Plex Sans Arabic Regular and Bold for both scripts |
@@ -20,7 +21,7 @@ UI scales with the screen height from 720 to 2160, so the 1080p values are the r
 ## 2. Rules
 
 1. **Dark base, one accent per context.** The primary action is always the largest, brightest tile (Reference Index §4.1).
-2. **Focus is always visible:** a 3 px `accent` outline plus 1.04 scale. Controller first; mouse and keyboard work everywhere.
+2. **Focus is always visible:** a 3 px `accent` outline plus 1.04 scale (1.01 on full-width rows, which would otherwise cover their neighbours). The outline stands 5 px off the control, so it also shows around an accent-coloured one. Controller first; mouse and keyboard work everywhere.
 3. **Colour never carries meaning alone.** Changes show ▲/▼ as well as green/red; colour-blind modes swap the palette.
 4. **Mirrored comparison bars** for team statistics. They swap sides in RTL, but home stays on the reading-start side.
 5. **Button-hint bar** at the bottom of the screen. It follows the last input device.
@@ -52,3 +53,11 @@ Each screen is checked against:
 - no information carried by sound alone.
 
 Each screen also gets a heuristic review against the ten usability heuristics (NN/g, applied to games).
+
+## 5. Components (`game/Assets/Hadaf/UI/Kit`)
+
+- **Tokens** are in C# (`UiPalette`, `UiContext`), not USS variables. The RTL mirror (`RtlMirror`) works on inline styles, so one source in code keeps both directions in step.
+- **`UiContext`** carries the language, palette, text scale, reduce-motion and last input device. A screen is rebuilt when one of them changes.
+- **Controls:** `UiButton`, `UiTile`, `UiOption`, `UiToggle`, `UiSlider`, `TabBar`, `UiDialog`, `UiHintBar`, `UiGlyph`. A list is a column of rows, inside a `ScrollView` when it is long.
+- **`FocusNav`** moves the focus by position on screen. Devices send it `NavCommand`s, so unmapped generic pads work the same way. The keyboard and pad are connected to it in P2; the mouse works now.
+- **Checks:** `UiKitTests` (contrast, focus movement, RTL values, dialogs) and `tools/ci/run-ui-shots.ps1` (pictures in `captures/m5/ui` at 720p, 1280x800, 1080p and 2160p; `UiAudit` looks for cut or overlapping text; mouse events).

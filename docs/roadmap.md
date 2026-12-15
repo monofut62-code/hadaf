@@ -213,7 +213,7 @@ Goal: Hadaf starts as a game, not as a match. You open it, choose a mode and tea
 
 | Part | Content | Tested by |
 |---|---|---|
-| P1 Design system | Tokens from UI Design System §1 as USS variables; components: tile, button, list, toggle, slider, tabs, dialog, button-hint bar, focus ring; controller, keyboard and mouse navigation; scaling 720–2160 | EditMode tests (focus order, RTL mirror, contrast of every token pair ≥ 4.5:1); screenshot sheet in both languages |
+| P1 Design system (**done 2026-12-15**) | Tokens from UI Design System §1 (in C#, not USS variables: see its §5); components: tile, button, list, toggle, slider, tabs, dialog, button-hint bar, focus ring; controller, keyboard and mouse navigation; scaling 720–2160 | EditMode tests (focus order, RTL mirror, contrast of every token pair ≥ 4.5:1); screenshot sheet in both languages |
 | P2 Shell and flow | Boot → title → main menu (screen map §3); one scene manager carrying a `MatchRequest` (teams, kits, length, difficulty, stadium, lighting, camera) into the match and a `MatchResult` back; pause menu; full-time results with statistics | Player test: menu to kick-off to result and back, by keyboard and by pad (virtual pad) |
 | P3 Clubs | 16 fictional clubs, generator script, team select with kits and ratings, kit clash check | Data tests (unique names in both scripts, attribute ranges, kit contrast); capture |
 | P4 Exhibition | Kick-off: teams, sides, half length, difficulty, time of day, camera | Player test; replay MATCH |

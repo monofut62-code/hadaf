@@ -16,7 +16,7 @@ namespace Hadaf.UI
     [RequireComponent(typeof(UIDocument))]
     public sealed class LocalisationTestScreen : MonoBehaviour
     {
-        public Font Font;
+        public Font Font, Bold;
 
         static readonly Color Bg = Hex(0x0F1B2D), Panel = Hex(0x16263D), Accent = Hex(0x2BD67B), Text = Hex(0xF2F5F8), TextDim = Hex(0xA9B4C2);
 
@@ -35,6 +35,11 @@ namespace Hadaf.UI
 
         void Start()
         {
+            if (CommandLine.Current.Has("uishots"))          // the design-system check sheet uses the same test player
+            {
+                var g = gameObject.AddComponent<UiGallery>(); g.Regular = Font; g.Bold = Bold;
+                enabled = false; return;
+            }
             foreach (var f in new[] { "en", "ar" }) _tables[f] = StringTable.FromJson(ConfigSource.Read($"loc/{f}.json"));
             var doc = GetComponent<UIDocument>();
             if (!doc.panelSettings) Debug.LogError("HADAF_LOC no PanelSettings on the UIDocument: nothing will be drawn");

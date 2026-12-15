@@ -195,7 +195,9 @@ namespace Hadaf.EditorTools
             var so = new SerializedObject(doc);
             so.FindProperty("m_PanelSettings").objectReferenceValue = ps;
             so.ApplyModifiedPropertiesWithoutUndo();
-            go.AddComponent<Hadaf.UI.LocalisationTestScreen>().Font = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Regular.ttf");
+            var loc = go.AddComponent<Hadaf.UI.LocalisationTestScreen>();
+            loc.Font = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Regular.ttf");
+            loc.Bold = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Bold.ttf");
             EditorSceneManager.SaveScene(scene, LocScenePath);
             AssetDatabase.SaveAssets();
             if (File.ReadAllText(LocScenePath).Contains("m_PanelSettings: {fileID: 0}"))

@@ -23,7 +23,7 @@ Direct3D:
     VRAM:     8013 MB
     Driver:   32.0.101.7076
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.009 seconds
+- Finished resetting the current domain, in  0.012 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -33,7 +33,7 @@ Begin MonoManager ReloadAssembly
 <RI> Initializing input.
 Using Windows.Gaming.Input
 <RI> Input initialized.
-UnloadTime: 1.913900 ms
+UnloadTime: 3.043800 ms
 HADAF_MATCH seed=11 half=300 difficulty=3
 HADAF_CROWD people=28508 seats=36355 chunks=30
 HADAF_STADIUM built loop=150 tris=39166
@@ -64,13 +64,13 @@ HADAF_PADTEST PASS shot (left button, hold and release): shooter 5, speed 20,4 m
 HADAF_PADTEST PASS tackle (bottom button without the ball): carrier -1, tackler 5, won True
 HADAF_PADTEST PASS switch (left shoulder): 5 -> 10
 HADAF_PADTEST PASS pause (Start): paused True, ticks while paused 0
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=249 final=18b1f7de3e2918b1
-HADAF_MATCH seed=639328951634528557 half=300 difficulty=3
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=249 final=57705db093a131b7
+HADAF_MATCH seed=639329363336424170 half=300 difficulty=3
 HADAF_CROWD people=28508 seats=36355 chunks=30
 HADAF_STADIUM built loop=150 tris=39166
 HADAF_PADTEST PASS new match (Select) from pause: new sim True, tick 0
 HADAF_PADTEST done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.txt
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=5 final=d6fc27de6284c7af
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=5 final=951ca4af6b9ecf8c
 HADAF_AUDIO_STATS kicks=8 whistles=3 posts=0 nets=1 bounces=0 cheers=1 reactions=0
 [Physics::Module] Cleanup current backend.
 [Physics::Module] Id: 0xf2b8ea05

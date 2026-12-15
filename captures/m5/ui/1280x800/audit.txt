@@ -1,0 +1,12 @@
+[en] focus=UiTile faults=0
+[ar] focus=UiTile faults=0
+[en_focus_row_pad] focus=UiSlider faults=0
+[ar_focus_row_pad] focus=UiSlider faults=0
+[en_text150] focus=UiTile faults=0
+[ar_text150] focus=UiTile faults=0
+[en_colourblind] focus=UiTile faults=0
+[ar_dialog] focus=UiButton faults=0
+[en_dialog_text150] focus=UiButton faults=0
+[pointer_en] faults=0
+[pointer_ar] faults=0
+size=1280x800 total_faults=0

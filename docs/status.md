@@ -11,7 +11,7 @@ Last updated 2026-12-15
 - Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. M5 P1: UI design system (tokens, components, navigation, RTL).
+1. M5 P2: shell and flow (title, main menu, match request and result, pause, results). P1 design system done 2026-12-15.
 2. B-017: frames over 50 ms (long run on a cool machine, read `HADAF_HITCH`).
 3. B-016: confirm with the user's real pad.
 
@@ -20,7 +20,7 @@ Last updated 2026-12-15
 - B-011: reference A3 is temporarily missing.
 
 ## Latest metrics
-- Tests: .NET 173 passed (25 explicit diagnostics skipped); Unity EditMode 14 passed; player checks PASS (`tools/ci/run-match.ps1`).
+- Tests: .NET 173 passed (25 explicit diagnostics skipped); Unity EditMode 31 passed; UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`).
 - AI acceptance (50 × 90 min): goals 3, shots 21, possession 0.517, pass completion 0.793, fouls 21.5, idle 0.
 - Benchmark (on battery, not comparable with M2; two 300 s runs): 290 / 281 fps; sim incl. AI p99 616 / 1,005 µs (budget 1,500); frames over 50 ms 0 / 3 (B-017).
 
