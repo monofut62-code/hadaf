@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Hadaf.InputBridge;
 using Hadaf.Localisation;
 using Hadaf.Platform;
@@ -47,7 +49,9 @@ namespace Hadaf.Modes
         public VisualElement Root => _root;
         public FocusNav Nav => _nav;
         public string Locale { get; private set; } = "en";
-        public float TextScale { get; private set; } = 1f;
+        /// Text size from the settings; SetTextScale tries another one without saving it (tests), 0 goes back.
+        public float TextScale => _tryScale > 0f ? _tryScale : GameOptions.Data.TextPercent / 100f;
+        float _tryScale;
         public bool SettingUpPad => _setup != null;
         /// Off during a match: MatchDirector looks after new controllers then.
         public bool WatchPads = true;
@@ -55,7 +59,7 @@ namespace Hadaf.Modes
         void Awake()
         {
             foreach (var f in new[] { "en", "ar" }) _tables[f] = StringTable.FromJson(ConfigSource.Read($"loc/{f}.json"));
-            string want = CommandLine.Current.Get("lang", Application.systemLanguage == SystemLanguage.Arabic ? "ar" : "en");
+            string want = CommandLine.Current.Get("lang", GameOptions.Data.Language != "" ? GameOptions.Data.Language : Application.systemLanguage == SystemLanguage.Arabic ? "ar" : "en");
             Locale = _tables.ContainsKey(want) ? want : "en";
             _root = new VisualElement { name = "menu" };
             _root.style.position = Position.Absolute; _root.style.left = _root.style.right = _root.style.top = _root.style.bottom = 0f;
@@ -71,8 +75,14 @@ namespace Hadaf.Modes
         public void Hide() { _stack.Clear(); Draw(); }
 
         public void SetLocale(string locale) { if (_tables.ContainsKey(locale) && locale != Locale) { Locale = locale; Redraw(); } }
-        public void SetTextScale(float s) { TextScale = Mathf.Clamp(s, 1f, 1.5f); Redraw(); }
-        public void ToggleLocale() => SetLocale(Locale == "en" ? "ar" : "en");
+        /// The player's own choice of language: it is saved.
+        public void ChooseLocale(string locale)
+        {
+            SetLocale(locale);
+            if (GameOptions.Data.Language != Locale) { GameOptions.Data.Language = Locale; GameOptions.Changed(); }
+        }
+        public void SetTextScale(float s) { _tryScale = s; Redraw(); }
+        public void ToggleLocale() => ChooseLocale(Locale == "en" ? "ar" : "en");
         /// Builds the open screen again after its data changed; the focus stays where it is.
         public void Redraw() { if (_nav.Depth > 1 && _setup == null) { _dirty = true; return; } Remember(); Draw(); }
         /// The same, with the focus back on the screen's first control (not under an open question).
@@ -82,7 +92,12 @@ namespace Hadaf.Modes
         public UiContext Context()
         {
             var t = _tables[Locale];
-            return new UiContext { Loc = new Localiser(t, Localiser.DefaultNumerals(t)), Regular = Regular, Bold = Bold, TextScale = TextScale, Input = Input.Kind };
+            var o = GameOptions.Data;
+            return new UiContext
+            {
+                Loc = new Localiser(t, o.Digits == "western" ? Numerals.Western : o.Digits == "eastern" ? Numerals.Eastern : Localiser.DefaultNumerals(t)),
+                Regular = Regular, Bold = Bold, TextScale = TextScale, Input = Input.Kind, Colours = GameOptions.Palette, ReduceMotion = o.ReduceMotion,
+            };
         }
 
         void Draw()
@@ -114,6 +129,7 @@ namespace Hadaf.Modes
         {
             Input.Poll(Time.unscaledTime);
             if (!Visible) return;
+            if (_chosen != null) { RunChoice(); return; }
             if (WatchPads && WatchForPads()) return;
             if (_shownFrame == Time.frameCount) return;                    // the press that opened this screen is not also for it
             if (HumanInput.LanguagePressed() && _nav.Depth <= 1) { ToggleLocale(); return; }
@@ -129,7 +145,36 @@ namespace Hadaf.Modes
             if (_dirty && _nav.Depth <= 1) Redraw();                       // the hints follow the device (not under an open question)
         }
 
+        // ---- choosing a control (settings)
+        Action<string> _chosen; bool _choosePad, _released; float _chooseUntil;
+        public bool Choosing => _chosen != null;
+
+        /// Waits for a key or a gamepad button for the row. Esc leaves the old one, and so do five seconds without a press
+        /// (a pad has no button to spare for that).
+        public void Choose(UiBind row, bool pad, Action<string> chosen)
+        {
+            _choosePad = pad; _chosen = chosen; _released = false; _chooseUntil = Time.unscaledTime + 5f;
+            row.Wait(Context().Loc.Get(pad ? "settings.press_button" : "settings.press_key"));
+        }
+
+        void RunChoice()
+        {
+            string got = null; bool esc = false;
+            if (!_released) _released = !InputBinds.AnyDown(_choosePad) && !InputBinds.AnyDown(false);      // the press that opened it
+            else { got = InputBinds.Pressed(_choosePad); esc = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame; }
+            if (got == null && !esc && Time.unscaledTime < _chooseUntil) return;
+            var done = _chosen; _chosen = null;
+            if (got != null) done(got); else Redraw();
+        }
+
         // ---- generic controllers
+        /// The setup once more, from the settings.
+        public void StartPadSetup()
+        {
+            var d = Input.PadDevice != null && Input.PadDevice.added ? Input.PadDevice : InputSystem.devices.FirstOrDefault(x => x is Joystick && x.added && x.enabled);
+            if (d != null) { _setup = new PadSetup(d); Redraw(); }
+        }
+
         /// Uses the saved mapping of a newly seen controller, or runs its setup. True while the setup is open.
         bool WatchForPads()
         {

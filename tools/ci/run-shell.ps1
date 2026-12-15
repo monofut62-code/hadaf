@@ -5,7 +5,8 @@
   both languages, then a whole tournament. Then the first match's recording and a cup match's are replayed headless and every tick's hash must match.
   Writes captures/m5/shell/. Exits non-zero on any failure.
 .PARAMETER SkipBuild    Reuse game/Builds/Match.
-.PARAMETER Part         "pens": only the penalty shootout, with a picture every few ticks, into captures/m5/pens; "training": only the drills.
+.PARAMETER Part         "pens": only the penalty shootout, with a picture every few ticks, into captures/m5/pens; "training": only the drills;
+                        "settings": only the settings, then a second start of the game that must find them as they were left.
 .PARAMETER HalfSeconds  Half length of the test matches. Default 30.
 #>
 param([switch]$SkipBuild, [string]$Part = "", [int]$HalfSeconds = 30, [int]$Width = 1920, [int]$Height = 1080)
@@ -36,6 +37,19 @@ if ($p.ExitCode -ne 0) { $fail++ }
 $bad = Select-String -Path "$log\shelltest.log" -Pattern "Exception|NullReference|\[Error\]"
 if ($bad) { Write-Host "Errors in the player log:"; $bad | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Line)" }; $fail++ }
 
+if ($Part -eq "settings") {
+  if ($fail -eq 0) {       # no -lang and no size: they must come from the saved settings
+    $p = Start-Process -FilePath $exe -PassThru -ArgumentList @("-shelltest", "`"$out`"", "-part", "restart", "-audio", "off", "-logFile", "`"$log\shelltest-restart.log`"")
+    $null = $p.Handle
+    if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "The second start timed out"; $fail++ }
+    elseif ($p.ExitCode -ne 0) { $fail++ }
+    if (Test-Path "$out\report_restart.txt") { Get-Content "$out\report_restart.txt" | ForEach-Object { Write-Host $_ } } else { Write-Host "No report of the second start"; $fail++ }
+    $bad = Select-String -Path "$log\shelltest-restart.log" -Pattern "Exception|NullReference|\[Error\]"
+    if ($bad) { Write-Host "Errors in the second player log:"; $bad | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Line)" }; $fail++ }
+  }
+  if ($fail -eq 0) { Write-Host "SETTINGS: PASS" } else { Write-Host "SETTINGS: FAIL ($fail)" }
+  exit $fail
+}
 $drills = "passing", "shooting", "dribbling", "defending"
 $recs = @(if ($Part -eq "training") { $drills } elseif ($Part) { $Part } else { @("first", "cup", "pens") + $drills })
 if (-not (Test-Path "$out\$($recs[0]).hadafreplay")) { Write-Host "SHELL: FAIL (no recording to replay)"; exit 1 }

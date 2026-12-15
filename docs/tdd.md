@@ -125,9 +125,11 @@ All three are off by default and turned on with `-overlays`. The prediction is t
 
 Evidence: `tools/ci/run-overlay-shot.ps1` writes `captures/debug/overlays.png` and a report beside it. The run's headless replay must still match.
 
-## 8. Save format (planned, M5)
+## 8. Save format
 
-Versioned JSON document with a `formatVersion` integer, a body and a SHA-256 checksum. The file is written to a temporary name, then atomically replaced. The previous save is kept as `.bak`. Migrations run in order from old versions. Loading a corrupt file falls back to `.bak` and reports the error.
+`Hadaf.Persistence.SaveFile` (engine-free; built for the tests by `sim/Hadaf.Persistence`). In use for the settings since M5 P9 (`GameSettings`, `settings.json` in `Application.persistentDataPath`, or the file given with `-settings`); competitions follow in P10.
+
+JSON document `{"format", "version", "sha256", "body"}`: the format name, its version as an integer, the checksum of the body text, the body. The file is written to a temporary name, then atomically replaced. The previous save is kept as `.bak`. Migrations run in order from old versions. Loading a corrupt file falls back to `.bak` and reports the error. A damaged file never takes the place of a good `.bak`. Each settings value that is missing or out of range reads as its original value.
 
 ## 9. Build targets
 

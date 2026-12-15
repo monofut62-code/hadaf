@@ -93,6 +93,9 @@ namespace Hadaf.Audio
             return s;
         }
 
+        /// From the settings, 0 to 1. The overall volume is the AudioListener's.
+        public static float CrowdVolume = 1f, EffectsVolume = 1f;
+
         /// Training: empty stands, only the pitch and the whistle are heard. Set before Bind.
         public bool NoCrowd;
 
@@ -177,6 +180,7 @@ namespace Hadaf.Audio
         {
             if (_react == null || _cheerLeft > 0f || NoCrowd) return;
             Reactions++;
+            _reaction.volume = CrowdVolume;
             _reaction.pitch = 1f + UnityEngine.Random.Range(-0.05f, 0.05f);
             _reaction.PlayOneShot(_react, vol);
         }
@@ -185,7 +189,7 @@ namespace Hadaf.Audio
         {
             Whistles++;
             var s = Next();
-            s.panStereo = 0f; s.pitch = 1f; s.clip = c; s.volume = vol * 0.55f * _master;
+            s.panStereo = 0f; s.pitch = 1f; s.clip = c; s.volume = vol * 0.55f * _master * EffectsVolume;
             if (delay > 0f) s.PlayDelayed(delay); else s.Play();
         }
 
@@ -202,7 +206,7 @@ namespace Hadaf.Audio
                 pan = Mathf.Clamp((vp.x - 0.5f) * 1.2f, -0.6f, 0.6f);
                 near = Mathf.Clamp(45f / Mathf.Max(1f, Vector3.Distance(cam.transform.position, p)), 0.7f, 1f);   // pitch-side mics: strikes carry
             }
-            s.clip = c; s.panStereo = pan; s.pitch = pitch; s.volume = vol * near * _master;
+            s.clip = c; s.panStereo = pan; s.pitch = pitch; s.volume = vol * near * _master * EffectsVolume;
             s.Play();
         }
 
@@ -248,15 +252,17 @@ namespace Hadaf.Audio
             {
                 _cheerLeft -= dt;
                 cheer = Mathf.Clamp01(_cheerLeft / 4f);                  // the roar fades in its last seconds
-                if (_cheer.clip) _cheer.volume = Mathf.Min(1f, _cheer.volume + dt * 6f) * cheer * _master;
+                float was = CrowdVolume > 0.01f ? _cheer.volume / CrowdVolume : 1f;
+                if (_cheer.clip) _cheer.volume = Mathf.Min(1f, was + dt * 6f) * cheer * _master * CrowdVolume;
             }
 
             if (NoCrowd) return;
-            _bed.Step(over ? 0.35f : 0.55f, 1.5f, dt, _master);
-            _mid.Step(0.12f + 0.55f * _excite, 0.7f, dt, _master * (1f - 0.6f * cheer));
-            _dense.Step(0.18f + 0.3f * _excite, 0.9f, dt, _master * (1f - 0.6f * cheer));
-            _chant.Step(homeAttack ? 0.45f : 0.06f, 2.5f, dt, _master * (1f - cheer));
-            _drums.Step(over ? 0f : homeAttack ? 0.55f : 0.32f, 2.0f, dt, _master);
+            float crowd = _master * CrowdVolume;
+            _bed.Step(over ? 0.35f : 0.55f, 1.5f, dt, crowd);
+            _mid.Step(0.12f + 0.55f * _excite, 0.7f, dt, crowd * (1f - 0.6f * cheer));
+            _dense.Step(0.18f + 0.3f * _excite, 0.9f, dt, crowd * (1f - 0.6f * cheer));
+            _chant.Step(homeAttack ? 0.45f : 0.06f, 2.5f, dt, crowd * (1f - cheer));
+            _drums.Step(over ? 0f : homeAttack ? 0.55f : 0.32f, 2.0f, dt, crowd);
         }
 
         void OnDestroy()

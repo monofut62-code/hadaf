@@ -13,5 +13,6 @@
   <ItemGroup>
     <ProjectReference Include="../Hadaf.Simulation/Hadaf.Simulation.csproj" />
     <ProjectReference Include="../Hadaf.Localisation/Hadaf.Localisation.csproj" />
+    <ProjectReference Include="../Hadaf.Persistence/Hadaf.Persistence.csproj" />
   </ItemGroup>
 </Project>

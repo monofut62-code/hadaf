@@ -12,6 +12,7 @@ namespace Hadaf.InputBridge
     ///   charge as Power (the simulation fires actions on the press edge, B-014).
     /// - Directions are pitch space for the broadcast camera: screen right = +X, screen up = +Z.
     ///
+    /// The controls can be changed (InputBinds); these are the original ones.
     /// Keyboard: WASD/arrows move, Left Shift sprint, J pass, K lofted pass, L through ball, Space shoot (hold to
     /// charge), H standing tackle, N sliding tackle, Q switch player.
     /// Gamepad: left stick move, right trigger sprint, left shoulder switch; with the ball: A pass, B lofted pass,
@@ -35,7 +36,7 @@ namespace Hadaf.InputBridge
 
         /// After a menu closes: the button that closed it must not also pass or shoot, so actions stay off
         /// until every action button has been released once. Movement is not affected.
-        public void MuteUntilReleased() { _muted = true; _latched = ActionButtons.None; _shootStart = _pendingPower = -1f; }
+        public void MuteUntilReleased() { _muted = true; _latched = ActionButtons.None; _shootStart = _pendingPower = -1f; _sprintOn = _charging = false; }
         bool _padPausePrev, _padRestartPrev, _padPauseEdge, _padRestartEdge;
 
         bool PadReady => Pad != null && PadDevice != null && PadDevice.added;
@@ -50,7 +51,6 @@ namespace Hadaf.InputBridge
         }
         float _shootStart = -1f, _pendingPower = -1f;
 
-        static bool Down(UnityEngine.InputSystem.Controls.ButtonControl b) => b != null && b.isPressed;
         static bool Pressed(UnityEngine.InputSystem.Controls.ButtonControl b) => b != null && b.wasPressedThisFrame;
 
         ActionButtons HeldNow(out bool shootDown)
@@ -60,30 +60,32 @@ namespace Hadaf.InputBridge
             shootDown = false;
             if (kb != null)
             {
-                if (kb.leftShiftKey.isPressed) h |= ActionButtons.Sprint;
-                if (kb.jKey.isPressed) h |= ActionButtons.Pass;
-                if (kb.kKey.isPressed) h |= ActionButtons.LobPass;
-                if (kb.lKey.isPressed) h |= ActionButtons.ThroughPass;
-                if (kb.hKey.isPressed) h |= ActionButtons.Tackle;
-                if (kb.nKey.isPressed) h |= ActionButtons.SlideTackle;
-                if (kb.qKey.isPressed) h |= ActionButtons.Switch;
-                shootDown |= kb.spaceKey.isPressed;
+                bool On(string action) => kb[InputBinds.Keys[action]].isPressed;
+                if (On("sprint")) h |= ActionButtons.Sprint;
+                if (On("pass")) h |= ActionButtons.Pass;
+                if (On("lob")) h |= ActionButtons.LobPass;
+                if (On("through")) h |= ActionButtons.ThroughPass;
+                if (On("tackle")) h |= ActionButtons.Tackle;
+                if (On("slide")) h |= ActionButtons.SlideTackle;
+                if (On("swap")) h |= ActionButtons.Switch;
+                shootDown |= On("shoot");
             }
             if (gp != null)
             {
-                if (gp.rightTrigger.ReadValue() > 0.5f) h |= ActionButtons.Sprint;
-                if (Down(gp.leftShoulder)) h |= ActionButtons.Switch;
+                bool On(string action) => gp[InputBinds.Pad[action]].isPressed;
+                if (On("sprint")) h |= ActionButtons.Sprint;
+                if (On("swap")) h |= ActionButtons.Switch;
                 if (Attacking)
                 {
-                    if (Down(gp.buttonSouth)) h |= ActionButtons.Pass;
-                    if (Down(gp.buttonEast)) h |= ActionButtons.LobPass;
-                    if (Down(gp.buttonNorth)) h |= ActionButtons.ThroughPass;
-                    shootDown |= Down(gp.buttonWest);
+                    if (On("pass")) h |= ActionButtons.Pass;
+                    if (On("lob")) h |= ActionButtons.LobPass;
+                    if (On("through")) h |= ActionButtons.ThroughPass;
+                    shootDown |= On("shoot");
                 }
                 else
                 {
-                    if (Down(gp.buttonSouth)) h |= ActionButtons.Tackle;
-                    if (Down(gp.buttonWest)) h |= ActionButtons.SlideTackle;
+                    if (On("pass")) h |= ActionButtons.Tackle;
+                    if (On("shoot")) h |= ActionButtons.SlideTackle;
                 }
             }
             if (PadReady)
@@ -111,10 +113,29 @@ namespace Hadaf.InputBridge
             return h;
         }
 
+        // Hold-to-toggle (accessibility): one press starts the sprint and another, or letting the stick go, ends it; one press
+        // starts a shot's power and the next one shoots.
+        bool _sprintWas, _sprintOn, _shootWas, _charging; float _hadBall;
+
+        ActionButtons WithSprint(ActionButtons h) => !InputBinds.SprintToggle ? h : _sprintOn ? h | ActionButtons.Sprint : h & ~ActionButtons.Sprint;
+
         /// Every frame: latch presses and track the shot charge.
         public void Poll(float time)
         {
-            _latched |= HeldNow(out bool shootDown) & ~ActionButtons.Sprint;
+            var now = HeldNow(out bool shootDown);
+            bool sprint = (now & ActionButtons.Sprint) != 0;
+            if (sprint && !_sprintWas) _sprintOn = !_sprintOn;
+            if (Stick() == Vector2.zero) _sprintOn = false;
+            _sprintWas = sprint;
+            if (InputBinds.ShotToggle)
+            {
+                if (shootDown && !_shootWas) _charging = !_charging;
+                _shootWas = shootDown;
+                if (Attacking) _hadBall = time;
+                else if (_charging && time - _hadBall > 0.4f) { _charging = false; _shootStart = -1f; }      // the ball is lost: no shot comes of it
+                shootDown = _charging;
+            }
+            _latched |= now & ~ActionButtons.Sprint;
             if (shootDown && _shootStart < 0f) _shootStart = time;
             if (!shootDown && _shootStart >= 0f) { _pendingPower = Mathf.Clamp01((time - _shootStart) / ChargeSeconds); _shootStart = -1f; }
         }
@@ -128,10 +149,10 @@ namespace Hadaf.InputBridge
             Vector2 v = Vector2.zero;
             if (kb != null)
             {
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) v.x += 1f;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) v.x -= 1f;
-                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) v.y += 1f;
-                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) v.y -= 1f;
+                if (kb[InputBinds.Keys["right"]].isPressed || kb.rightArrowKey.isPressed) v.x += 1f;
+                if (kb[InputBinds.Keys["left"]].isPressed || kb.leftArrowKey.isPressed) v.x -= 1f;
+                if (kb[InputBinds.Keys["up"]].isPressed || kb.upArrowKey.isPressed) v.y += 1f;
+                if (kb[InputBinds.Keys["down"]].isPressed || kb.downArrowKey.isPressed) v.y -= 1f;
             }
             if (gp != null)
             {
@@ -149,7 +170,7 @@ namespace Hadaf.InputBridge
         /// The command for the next tick; clears the latched presses.
         public PlayerCommand Next(byte controller)
         {
-            var held = HeldNow(out _) | _latched;
+            var held = WithSprint(HeldNow(out _)) | _latched;
             _latched = ActionButtons.None;
             float power = 0.5f;
             if (_pendingPower >= 0f) { held |= ActionButtons.Shoot; power = _pendingPower; _pendingPower = -1f; }
@@ -160,7 +181,13 @@ namespace Hadaf.InputBridge
         public bool PausePressed()
         {
             var kb = Keyboard.current; var gp = Gamepad.current;
-            return (kb != null && kb.escapeKey.wasPressedThisFrame) || (gp != null && Pressed(gp.startButton)) || _padPauseEdge;
+            return (kb != null && kb.escapeKey.wasPressedThisFrame) || (gp != null && Pressed(gp[InputBinds.Pad["pause"]])) || _padPauseEdge;
+        }
+
+        public static bool CameraPressed()
+        {
+            var kb = Keyboard.current; var gp = Gamepad.current;
+            return (kb != null && Pressed(kb[InputBinds.Keys["camera"]])) || (gp != null && Pressed(gp[InputBinds.Pad["camera"]]));
         }
 
         public bool RestartPressed()

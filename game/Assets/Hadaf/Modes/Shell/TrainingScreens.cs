@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Hadaf.InputBridge;
 using Hadaf.Localisation;
 using Hadaf.Sim.Training;
 using Hadaf.UI;
@@ -14,6 +15,8 @@ namespace Hadaf.Modes
     {
         public static readonly DrillKind[] Kinds = (DrillKind[])Enum.GetValues(typeof(DrillKind));
         public static string Name(DrillKind k) => "training." + k.ToString().ToLowerInvariant();
+        /// How it is played, with the keys as they are set now.
+        public static string How(Localiser loc, DrillKind k) => Digits.Apply(loc.Format(Name(k) + (k == DrillKind.Shooting && InputBinds.ShotToggle ? ".how.press" : ".how"), InputBinds.Names()), loc.Numerals);
         public static string Call(DrillCall c) => "training.call." + c.ToString().ToLowerInvariant();
         public static string MedalKey(Medal m) => "training.medal." + m.ToString().ToLowerInvariant();
         public static Color MedalColour(Medal m) => m == Medal.Gold ? new Color(0.95f, 0.76f, 0.2f) : m == Medal.Silver ? new Color(0.78f, 0.82f, 0.87f) : new Color(0.82f, 0.52f, 0.28f);

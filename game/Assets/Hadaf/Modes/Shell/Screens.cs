@@ -243,15 +243,13 @@ namespace Hadaf.Modes
                 var t = new UiTile(ctx, row, key, sub, action);
                 t.style.flexGrow = 1; t.style.flexBasis = 0;
                 if (first) t.style.marginRight = 28f;
-                if (action == null) t.SetEnabledState(false);      // its part of M5 is not built yet
             }
-            string later = L.Get("ui.later");
             string Stage(CompetitionRun run, string none) => run == null || run.C.Over ? L.Get(none) : _flow.ScreenOf(run).RoundName(L, run.C.Round);
             System.Action To(CompetitionRun run, System.Func<MenuScreen> setup) => () => Host.Open(run == null ? setup() : _flow.ScreenOf(run));
             var r1 = Row(); Tile(r1, "menu.tournament", Stage(_flow.Cup, "menu.tournament.sub"), To(_flow.Cup, () => new TournamentSetupScreen(_flow)), true);
             Tile(r1, "menu.league", Stage(_flow.League, "menu.league.sub"), To(_flow.League, () => new LeagueSetupScreen(_flow)), false);
             var r2 = Row(); Tile(r2, "menu.penalties", L.Get("menu.penalties.sub"), () => Host.Open(new TeamSelectScreen(_flow, true)), true); Tile(r2, "menu.training", L.Get("menu.training.sub"), () => Host.Open(new TrainingScreen(_flow)), false);
-            var r3 = Row(true); Tile(r3, "menu.settings", later, null, true); Tile(r3, "menu.quit", null, Cancel, false);
+            var r3 = Row(true); Tile(r3, "menu.settings", L.Get("menu.settings.sub"), () => Host.Open(new SettingsScreen(false)), true); Tile(r3, "menu.quit", null, Cancel, false);
 
             var last = _flow.LastResult;
             if (last != null)
@@ -318,6 +316,7 @@ namespace Hadaf.Modes
             var drill = _flow.Match ? _flow.Match.Drill : null;          // nothing is lost by leaving a drill: it does not ask
             if (drill != null) Item("training.restart", _flow.Restart);
             else Item("pause.restart", () => Host.Ask("pause.restart.title", "pause.restart.body", "pause.restart", _flow.Restart));
+            Item("menu.settings", () => Host.Open(new SettingsScreen(true)));
             Item("settings.language.toggle", Host.ToggleLocale);
             bool cup = GameFlow.Request?.Fixture != null;
             if (drill != null) Item("training.leave", _flow.QuitToMenu);
@@ -331,7 +330,7 @@ namespace Hadaf.Modes
                 Parts.Centre(ctx.TextKey(side, TrainingText.Name(drill.Kind), UiContext.Title, ctx.Colours.Text, true));
                 Parts.Centre(ctx.Text(side, ctx.Loc.Format("training.points", ("n", drill.Score)), UiContext.Headline, ctx.Colours.Accent, true));
                 var medals = new MedalRow(ctx, side, drill.Kind, drill.Score, 44f); medals.style.alignSelf = Align.Center; medals.style.marginTop = 20f;
-                var how = ctx.TextKey(side, TrainingText.Name(drill.Kind) + ".how", UiContext.LabelSize, ctx.Colours.TextDim); Parts.Centre(how); how.style.marginTop = 36f;
+                var how = ctx.Text(side, TrainingText.How(ctx.Loc, drill.Kind), UiContext.LabelSize, ctx.Colours.TextDim); Parts.Centre(how); how.style.marginTop = 36f;
                 new UiHintBar(ctx, root);
                 return resume;
             }

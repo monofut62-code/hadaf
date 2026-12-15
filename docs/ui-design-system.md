@@ -52,6 +52,19 @@ Each screen is checked against:
 - reduce-motion;
 - no information carried by sound alone.
 
+State after M5 P9:
+
+| Point | State |
+|---|---|
+| Text size | Body text 18 px or more at 1080p, up to 150 % in the menus and the match HUD. The 14 px caption size exists but no screen uses it |
+| Contrast | Tested for both palettes (`UiKitTests`) |
+| Colour-blind palette | Menus and HUD; medals, kicks and switches also differ in shape; kit clash rule (P3) |
+| Remapping | Keyboard and standard gamepad in the settings; generic controllers by their setup. The menus keep arrows, Enter, Esc and the pad's usual buttons |
+| Hold-to-toggle | Sprint; power of a shot |
+| Reduce motion | No transitions in the menus; the goal replay stays on the broadcast camera |
+| Subtitles | There is no commentary yet |
+| Sound alone | Nothing: whistle and crowd always come with a banner or the score |
+
 Each screen also gets a heuristic review against the ten usability heuristics (NN/g, applied to games).
 
 ## 5. Components (`game/Assets/Hadaf/UI/Kit`)
@@ -72,5 +85,6 @@ Each screen also gets a heuristic review against the ten usability heuristics (N
 - **League** (`LeagueScreens.cs`, on the same base screen): setup offers even sizes only, so no club rests (the rules also take odd numbers). Up to ten clubs stand in one table; above that the table is in two halves side by side, so 20 clubs fit at 150 % text without scrolling. The matches page steps through the rounds.
 - **Penalty shootout:** the same team and settings screens without halves and camera. In play the score bar counts the kicks and a row of five marks stands under it for each team: a disc for a goal, a cross for a miss, a ring for one to come (shape, not only colour). The hint line gets a panel of its own because the camera is close to the grass.
 - **Training:** four tiles with the task, the three medals with the points each needs (filled with a tick when reached, an outline when not: shape, not only colour) and the best score. In play the score bar shows the drill, the points, the time and the ball number; the hint line says how to score; each call flashes with its points. The next gate is a wide amber strip, later ones are thin and pale; the marked teammate stands in an amber ring.
+- **Settings** (`SettingsScreen.cs`, `GameOptions.cs`): six pages of rows, the same from the main menu and over a paused match. There is no "apply": a change shows at once and is saved 0.4 s later (window and resolution follow after 0.6 s, so stepping through the list does not switch the display each time). "Reset this page" asks first. A control's row waits for a press; Esc, or five seconds without one, keeps the old control. `MatchHud.SetStyle` builds a live HUD again when text size, palette or digits change.
 - **Guards:** the button that closes a menu does not also play the ball; leaving or restarting a match and quitting ask first, with the focus on Cancel.
-- **Check:** `tools/ci/run-shell.ps1` plays the whole loop with four devices, audits every screen in both languages at 100 % and 150 % text, and replays the menu match headless.
+- **Check:** `tools/ci/run-shell.ps1` plays the whole loop with four devices, audits every screen in both languages at 100 % and 150 % text, and replays the menu match headless. `-Part settings` changes every page through the screen, plays with the new controls, then starts the game a second time and compares.

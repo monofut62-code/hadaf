@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the same sources Unity compiles from game/Assets/Hadaf/Persistence (single source of truth). -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>Hadaf.Persistence</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../game/Assets/Hadaf/Persistence/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Hadaf.Simulation/Hadaf.Simulation.csproj" />
+  </ItemGroup>
+</Project>

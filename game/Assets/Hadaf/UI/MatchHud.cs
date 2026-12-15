@@ -14,7 +14,39 @@ namespace Hadaf.UI
     {
         public Font Font;
 
-        static readonly Color Panel = new Color(0.086f, 0.149f, 0.239f, 0.88f), Accent = Hex(0x2BD67B), Amber = Hex(0xFFB340), Text = Hex(0xF2F5F8), TextDim = Hex(0xA9B4C2);
+        static readonly Color Panel = new Color(0.086f, 0.149f, 0.239f, 0.88f), Text = Hex(0xF2F5F8), TextDim = Hex(0xA9B4C2);
+        static Color Accent = Hex(0x2BD67B), Amber = Hex(0xFFB340), Neg = Hex(0xFF5C5C);
+        static float _scale = 1f; static string _digits = "auto";
+        static MatchHud _live; static UiPalette _palette = UiPalette.Standard;
+        (string, object)[] _keys = new (string, object)[0];
+
+        /// Text size (1 to 1.5), palette and digits ("auto", "western", "eastern") from the settings. A HUD on the screen is built again.
+        public static void SetStyle(float textScale, UiPalette colours, string digits)
+        {
+            bool standard = colours == UiPalette.Standard;
+            Accent = colours.Accent; Amber = standard ? Hex(0xFFB340) : colours.Warn; Neg = standard ? Hex(0xFF5C5C) : colours.Neg;
+            if (textScale == _scale && digits == _digits && colours == _palette) return;
+            _scale = textScale; _digits = digits; _palette = colours;
+            if (_live) _live.Rebuild();
+        }
+
+        void Rebuild()
+        {
+            if (_root == null || _loc == null) return;
+            bool kicks = _kicks.style.display == DisplayStyle.Flex, shown = _root.style.display != DisplayStyle.None;
+            _root.Clear();
+            Build(_root);
+            _root.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            if (kicks) _kicks.style.display = DisplayStyle.Flex;          // its rows are filled again by the next SetKicks
+            if (_drillKey != null) _dash.style.display = _awayScore.style.display = _away.style.display = DisplayStyle.None;
+            if (_padStepKey != null) _padPanel.style.display = DisplayStyle.Flex;
+            SetLanguage(_loc.Table.Locale);
+        }
+
+        /// What the hint line calls each action's key.
+        /// `press`: the power of a shot is started and ended with presses, so the lines that speak of holding have another text.
+        public void SetKeys((string, object)[] names, bool press) { _keys = names; _press = press; Refresh(); }
+        bool _press;
 
         readonly Dictionary<string, StringTable> _tables = new Dictionary<string, StringTable>();
         Localiser _loc;
@@ -43,6 +75,7 @@ namespace Hadaf.UI
             foreach (var f in new[] { "en", "ar" }) _tables[f] = StringTable.FromJson(ConfigSource.Read($"loc/{f}.json"));
             var doc = GetComponent<UIDocument>();
             if (!doc.panelSettings) Debug.LogError("HADAF_HUD no PanelSettings on the UIDocument: nothing will be drawn");
+            _live = this;
             Build(doc.rootVisualElement);
             SetLanguage(CommandLine.Current.Get("lang", "en"));
             if (CommandLine.Current.Has("digits")) SetNumerals(CommandLine.Current.Get("digits", "") == "eastern" ? Numerals.Eastern : Numerals.Western);   // -digits western|eastern
@@ -53,7 +86,7 @@ namespace Hadaf.UI
         public void SetLanguage(string locale)
         {
             if (!_tables.TryGetValue(locale, out var t)) t = _tables["en"];
-            _loc = new Localiser(t, Localiser.DefaultNumerals(t));
+            _loc = new Localiser(t, _digits == "western" ? Numerals.Western : _digits == "eastern" ? Numerals.Eastern : Localiser.DefaultNumerals(t));
             Refresh();
         }
 
@@ -84,25 +117,25 @@ namespace Hadaf.UI
 
             // The kicks of a shootout, under the score.
             _kicks = new VisualElement();
-            _kicks.style.position = Position.Absolute; _kicks.style.top = 88; _kicks.style.left = 32;
+            _kicks.style.position = Position.Absolute; _kicks.style.top = 24f + 64f * _scale; _kicks.style.left = 32;
             _kicks.style.backgroundColor = Panel;
             _kicks.style.paddingLeft = _kicks.style.paddingRight = 16; _kicks.style.paddingTop = _kicks.style.paddingBottom = 8;
             for (int i = 0; i < 2; i++)
             {
                 var row = new VisualElement(); row.style.flexDirection = FlexDirection.Row; row.style.alignItems = Align.Center; row.style.justifyContent = Justify.SpaceBetween;
                 _kickNames[i] = L(row, 20, Text); _kickNames[i].style.marginRight = 20;
-                _kickRows[i] = new KickRow(Accent, Hex(0xFF5C5C), TextDim); row.Add(_kickRows[i]);
+                _kickRows[i] = new KickRow(Accent, Neg, TextDim); row.Add(_kickRows[i]);
                 _kicks.Add(row);
             }
             _kicks.style.display = DisplayStyle.None;
             root.Add(_kicks);
 
             _banner = L(root, 44, Text);
-            _banner.style.position = Position.Absolute; _banner.style.top = 120; _banner.style.left = 0; _banner.style.right = 0;
+            _banner.style.position = Position.Absolute; _banner.style.top = 24f + 96f * _scale; _banner.style.left = 0; _banner.style.right = 0;
             _banner.style.unityTextAlign = TextAnchor.MiddleCenter;
 
             _chargeBar = new VisualElement();
-            _chargeBar.style.position = Position.Absolute; _chargeBar.style.bottom = 64; _chargeBar.style.left = new Length(40, LengthUnit.Percent);
+            _chargeBar.style.position = Position.Absolute; _chargeBar.style.bottom = 64f * _scale * _scale; _chargeBar.style.left = new Length(40, LengthUnit.Percent);
             _chargeBar.style.width = new Length(20, LengthUnit.Percent); _chargeBar.style.height = 10; _chargeBar.style.backgroundColor = Panel;
             _chargeFill = new VisualElement(); _chargeFill.style.height = 10; _chargeFill.style.backgroundColor = Accent;
             _chargeBar.Add(_chargeFill); root.Add(_chargeBar);
@@ -110,7 +143,7 @@ namespace Hadaf.UI
             _controls = L(root, 16, TextDim);
             _controls.style.position = Position.Absolute; _controls.style.bottom = 20; _controls.style.left = 0; _controls.style.right = 0;
             _controls.style.paddingTop = _controls.style.paddingBottom = 4;
-            _controls.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _controls.style.unityTextAlign = TextAnchor.MiddleCenter; _controls.style.whiteSpace = WhiteSpace.Normal;
 
             _pausePanel = new VisualElement();
             _pausePanel.style.position = Position.Absolute; _pausePanel.style.top = 0; _pausePanel.style.bottom = 0; _pausePanel.style.left = 0; _pausePanel.style.right = 0;
@@ -134,7 +167,7 @@ namespace Hadaf.UI
 
         static Label L(VisualElement parent, int size, Color c)
         {
-            var l = new Label(); l.style.fontSize = size; l.style.color = c; l.pickingMode = PickingMode.Ignore;
+            var l = new Label(); l.style.fontSize = Mathf.Round(size * _scale); l.style.color = c; l.pickingMode = PickingMode.Ignore;
             parent.Add(l); return l;
         }
 
@@ -205,10 +238,10 @@ namespace Hadaf.UI
             if (_drillKey != null) { _home.text = _loc.Get(_drillKey); _period.text = _balls > 0 ? _loc.Format("training.ball", ("n", _ball), ("total", _balls)) : ""; }
             _banner.text = string.IsNullOrEmpty(_bannerKey) ? "" : _loc.Get(_bannerKey) + (_bannerPoints > 0 ? "  " + Bidi.Isolate(Digits.Apply("+" + _bannerPoints, _loc.Numerals)) : "");
             _pauseText.text = _loc.Get("hud.paused");
-            _controls.text = _loc.Get(_hintKey);
-            // The shootout is played close to the grass: its hints need a ground of their own and a larger size.
+            _controls.text = Digits.Apply(_loc.Format(_press && _loc.Table.Strings.ContainsKey(_hintKey + ".press") ? _hintKey + ".press" : _hintKey, _keys), _loc.Numerals);
+            // Grey on grass is hard to read, so the line has a ground of its own; in the shootout and in training it is larger.
             bool own = _hintKey != "hud.controls";
-            _controls.style.backgroundColor = own ? Panel : Color.clear; _controls.style.color = own ? Text : TextDim; _controls.style.fontSize = own ? 20 : 16; _controls.style.bottom = own ? 0 : 20;
+            _controls.style.backgroundColor = Panel; _controls.style.color = own ? Text : TextDim; _controls.style.fontSize = Mathf.Round((own ? 20 : 18) * _scale); _controls.style.bottom = 0;
             _kickNames[0].text = _home.text; _kickNames[1].text = _away.text;
             _padTitle.text = _loc.Get("hud.pad.title");
             _padStep.text = _padStepKey == null ? "" : _loc.Get("hud.pad.step." + _padStepKey);

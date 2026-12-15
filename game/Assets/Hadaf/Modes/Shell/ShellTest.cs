@@ -10,6 +10,8 @@ using Hadaf.Sim.Competition;
 using Hadaf.Sim.Diagnostics;
 using Hadaf.Sim.Events;
 using Hadaf.Sim.Input;
+using Hadaf.Localisation;
+using Hadaf.Persistence;
 using Hadaf.Sim.Match;
 using Hadaf.Sim.Training;
 using Hadaf.UI;
@@ -60,7 +62,7 @@ namespace Hadaf.Modes
             _padFile = PadMapping.FileFor(_pad);
             if (File.Exists(_padFile)) File.Delete(_padFile);                           // the test pad's own file only
             _part = cl.Get("part", "");
-            _script = _part == "pens" ? Only(Pens()) : _part == "training" ? Only(Training()) : Scenario();
+            _script = _part == "pens" ? Only(Pens()) : _part == "training" ? Only(Training()) : _part == "settings" ? Only(SettingsPart()) : _part == "restart" ? Only(RestartPart()) : Scenario();
         }
 
         void Update()
@@ -97,6 +99,222 @@ namespace Hadaf.Modes
                     : b == Btn.Submit ? GamepadButton.South : b == Btn.Cancel ? GamepadButton.East : GamepadButton.Start);
             else        // wired like PadFunctionalTest: Y inverted, bottom = 3, right = 2, Start = 10
                 _padState = b == Btn.Up ? Pad(y: -1f) : b == Btn.Down ? Pad(y: 1f) : b == Btn.Left ? Pad(x: -1f) : b == Btn.Right ? Pad(x: 1f) : Pad(button: b == Btn.Submit ? 3 : b == Btn.Cancel ? 2 : 10);
+        }
+
+        // ---- settings
+
+        /// Puts the focus on the row or tab with this name, as the mouse would.
+        IEnumerable<int> Over(string key)
+        {
+            string text = _menu.Context().Loc.Get(key);
+            var c = _menu.Root.Query<UiControl>().Where(x => x.Query<Label>().ToList().Any(l => l.text == text)).Last();
+            Check("row " + key, c != null); if (c == null) yield break;
+            using (var e = PointerMoveEvent.GetPooled(new Event { type = EventType.MouseMove, mousePosition = c.worldBound.center })) _menu.Root.panel.visualTree.SendEvent(e);
+            yield return 1; yield return 1;
+        }
+
+        IEnumerable<int> Adjust(string key, Btn way, int times = 1)
+        {
+            foreach (var f in Over(key)) yield return f;
+            for (int i = 0; i < times; i++) foreach (var f in Press(Dev.Keyboard, way)) yield return f;
+        }
+
+        IEnumerable<int> Hold(KeyboardState s, int frames = 3)
+        {
+            _kbState = s; for (int i = 0; i < frames; i++) yield return 1;
+            _kbState = new KeyboardState(); for (int i = 0; i < 3; i++) yield return 1;
+        }
+
+        IEnumerable<int> Hold(GamepadState s, int frames = 3)
+        {
+            _gpState = s; for (int i = 0; i < frames; i++) yield return 1;
+            _gpState = new GamepadState(); for (int i = 0; i < 3; i++) yield return 1;
+        }
+
+        /// Opens a row of the controls page on the keyboard and answers with a press.
+        IEnumerable<int> Rebind(string key, KeyboardState? kb, GamepadState? gp, string picture = null)
+        {
+            foreach (var f in Over(key)) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
+            Check(key + ": it waits for a press", _menu.Choosing);
+            if (picture != null) { ScreenCapture.CaptureScreenshot(Path.Combine(_dir, picture + ".png")); yield return 1; yield return 1; yield return 1; }
+            if (kb.HasValue) foreach (var f in Hold(kb.Value)) yield return f;
+            if (gp.HasValue) foreach (var f in Hold(gp.Value)) yield return f;
+            Check(key + ": and takes it", !_menu.Choosing);
+        }
+
+        bool Did(ActionButtons b, int fromCommand) => _flow.Match.Recording.Commands.Skip(fromCommand).Any(c => (c.Held & b) != 0);
+        int Commands => _flow.Match.Recording.Commands.Count;
+
+        /// Changes every page through the screen itself, uses the new controls in a match, and leaves the settings for the second start.
+        IEnumerable<int> SettingsPart()
+        {
+            _menu.SetLocale("en"); for (int i = 0; i < 3; i++) yield return 1;
+            var d = GameOptions.Data;
+            Check("Settings: the test has its own file", GameOptions.FilePath.StartsWith(_dir, StringComparison.Ordinal) && !File.Exists(GameOptions.FilePath), Path.GetFileName(GameOptions.FilePath));
+            foreach (var f in Click<UiTile>("menu.settings")) yield return f;
+            var screen = _menu.Current as SettingsScreen;
+            Check("Settings: the tile opens them", screen != null); if (screen == null) yield break;
+            for (int p = 0; p < SettingsScreen.Pages.Length; p++)
+            {
+                foreach (var f in Click<UiTab>("settings.tab." + SettingsScreen.Pages[p])) yield return f;
+                Check("Settings: the tab opens " + SettingsScreen.Pages[p], screen.Page == p);
+                foreach (var f in Inspect("settings_" + SettingsScreen.Pages[p])) yield return f;
+            }
+            foreach (var f in Hold(new GamepadState().WithButton(GamepadButton.LeftShoulder))) yield return f;
+            Check("Settings: the shoulder button steps through the pages", screen.Page == SettingsScreen.Pages.Length - 2);
+            foreach (var f in Click<UiTab>("settings.tab.graphics")) yield return f;
+
+            // graphics
+            foreach (var f in Adjust("settings.preset", Btn.Left)) yield return f;
+            Check("Graphics: the low preset brings its render scale", d.Quality == "low" && d.RenderScale == 75, $"{d.Quality} {d.RenderScale}");
+            foreach (var f in Adjust("settings.render_scale", Btn.Left)) yield return f;
+            Check("Graphics: the render scale on its own", d.Quality == "low" && d.RenderScale == 60, $"{d.Quality} {d.RenderScale}");
+            // audio
+            foreach (var f in Click<UiTab>("settings.tab.audio")) yield return f;
+            foreach (var f in Adjust("settings.volume.master", Btn.Left, 4)) yield return f;
+            foreach (var f in Adjust("settings.volume.crowd", Btn.Left, 10)) yield return f;
+            foreach (var f in Adjust("settings.volume.effects", Btn.Left, 2)) yield return f;
+            Check("Audio: the volumes are in effect", Mathf.Approximately(AudioListener.volume, 0.8f) && Mathf.Approximately(Hadaf.Audio.MatchAudio.CrowdVolume, 0.5f) && Mathf.Approximately(Hadaf.Audio.MatchAudio.EffectsVolume, 0.9f),
+                  $"{AudioListener.volume} {Hadaf.Audio.MatchAudio.CrowdVolume} {Hadaf.Audio.MatchAudio.EffectsVolume}");
+            // keyboard
+            foreach (var f in Click<UiTab>("settings.tab.keyboard")) yield return f;
+            foreach (var f in Rebind("settings.key.pass", new KeyboardState(Key.P), null, "settings_keyboard_waiting")) yield return f;
+            Check("Keyboard: pass is P", d.Keys["pass"] == "P");
+            foreach (var f in Rebind("settings.key.lob", new KeyboardState(Key.L), null)) yield return f;
+            Check("Keyboard: a key in use changes places", d.Keys["lob"] == "L" && d.Keys["through"] == "K");
+            foreach (var f in Rebind("settings.key.shoot", new KeyboardState(Key.Escape), null)) yield return f;
+            Check("Keyboard: Esc keeps the old key and the screen", d.Keys["shoot"] == "Space" && _menu.Current == screen);
+            foreach (var f in Over("settings.key.tackle")) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
+            foreach (var f in Hold(new KeyboardState(Key.F5))) yield return f;
+            Check("Keyboard: a reserved key is not taken", _menu.Choosing && d.Keys["tackle"] == "H");
+            foreach (var f in Until(() => !_menu.Choosing, 8f)) yield return f;
+            Check("Keyboard: it gives up after five seconds", !_menu.Choosing && d.Keys["tackle"] == "H");
+            foreach (var f in Inspect("settings_keyboard_changed")) yield return f;
+            // controller
+            foreach (var f in Click<UiTab>("settings.tab.controller")) yield return f;
+            foreach (var f in Rebind("settings.pad.swap", null, new GamepadState().WithButton(GamepadButton.RightShoulder))) yield return f;
+            foreach (var f in Rebind("settings.pad.pause", null, new GamepadState().WithButton(GamepadButton.Select))) yield return f;
+            foreach (var f in Rebind("settings.pad.pass", null, new GamepadState().WithButton(GamepadButton.East))) yield return f;
+            Check("Controller: the new buttons", d.Pad["swap"] == "RightShoulder" && d.Pad["pause"] == "Select" && d.Pad["pass"] == "East" && d.Pad["lob"] == "South" && _menu.Current == screen);
+            foreach (var f in Inspect("settings_controller_changed")) yield return f;
+            // accessibility
+            foreach (var f in Click<UiTab>("settings.tab.access")) yield return f;
+            foreach (var f in Adjust("settings.text", Btn.Right, 3)) yield return f;
+            Check("Accessibility: text at 150 %", d.TextPercent == 150 && Mathf.Approximately(_menu.TextScale, 1.5f));
+            foreach (var f in Adjust("settings.colour_blind", Btn.Right)) yield return f;
+            Check("Accessibility: the palette changes", d.ColourBlind && _menu.Context().Colours == UiPalette.ColourBlind);
+            foreach (var f in Adjust("settings.reduce_motion", Btn.Right)) yield return f;
+            Check("Accessibility: reduce motion", d.ReduceMotion && _menu.Context().ReduceMotion);
+            foreach (var f in Adjust("settings.sprint_mode", Btn.Right)) yield return f;
+            foreach (var f in Adjust("settings.shot_mode", Btn.Right)) yield return f;
+            Check("Accessibility: press instead of hold", InputBinds.SprintToggle && InputBinds.ShotToggle);
+            foreach (var f in Wait(0.3f)) yield return f;
+            var faults = UiAudit.Check(_menu.Root); Check("layout settings_access_changed", faults.Count == 0, string.Join(" | ", faults));
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "settings_access_changed.png")); yield return 1; yield return 1; yield return 1;
+            // language
+            foreach (var f in Click<UiTab>("settings.tab.language")) yield return f;
+            foreach (var f in Adjust("settings.language", Btn.Right)) yield return f;
+            Check("Language: the screen is Arabic at once", _menu.Locale == "ar" && d.Language == "ar");
+            foreach (var f in Adjust("settings.numerals", Btn.Left)) yield return f;        // left is onward in Arabic
+            Check("Language: Western digits", d.Digits == "western" && _menu.Context().Loc.Numerals == Numerals.Western);
+            foreach (var f in Wait(0.6f)) yield return f;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "settings_language_changed.png")); yield return 1; yield return 1; yield return 1;
+            Check("Settings: saved by themselves", File.Exists(GameOptions.FilePath) && GameSettings.Load(GameOptions.FilePath, out var err).ToJson() == d.ToJson() && err == null);
+
+            // ---- a match with them
+            foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+            Check("Settings: Esc goes back", _menu.Current is MainMenuScreen);
+            _flow.StartMatch(new MatchRequest());
+            foreach (var f in Until(() => Playing, 60f)) yield return f;
+            var m = _flow.Match; Check("Match: it starts", Playing); if (!Playing) yield break;
+            for (int i = 0; i < 5; i++) yield return 1;
+            if (m.Setup != null) foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+            Check("Match: the picture settings are in effect", Mathf.Approximately(Hadaf.Presentation.LookSettings.RenderScaleNow, 0.6f) && Hadaf.Presentation.LookSettings.Quality == "low", $"{Hadaf.Presentation.LookSettings.Quality} {Hadaf.Presentation.LookSettings.RenderScaleNow}");
+            for (int i = 0; i < 20; i++) yield return 1;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "hud_changed_ar.png")); yield return 0; yield return 0; yield return 0;
+            m.Hud.SetLanguage("en"); yield return 0; yield return 0;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "hud_changed_en.png")); yield return 0; yield return 0; yield return 0;
+            int n = Commands; foreach (var f in Hold(new KeyboardState(Key.J))) yield return f;
+            Check("Keyboard: the old key does nothing", !Did(~ActionButtons.None, n));
+            n = Commands; foreach (var f in Hold(new KeyboardState(Key.P))) yield return f;
+            Check("Keyboard: the new key passes", Did(ActionButtons.Pass, n) && !Did(~ActionButtons.Pass, n));
+            _gp.MakeCurrent();
+            n = Commands; foreach (var f in Hold(new GamepadState().WithButton(GamepadButton.LeftShoulder))) yield return f;
+            Check("Gamepad: the old button does nothing", !Did(~ActionButtons.None, n));
+            n = Commands; foreach (var f in Hold(new GamepadState().WithButton(GamepadButton.RightShoulder))) yield return f;
+            Check("Gamepad: the new button switches player", Did(ActionButtons.Switch, n) && !Did(~ActionButtons.Switch, n));
+            // one press starts the sprint, another ends it
+            _kbState = new KeyboardState(Key.D); yield return 1; yield return 1;
+            _kbState = new KeyboardState(Key.D, Key.LeftShift); yield return 1; yield return 1;
+            _kbState = new KeyboardState(Key.D); yield return 1; yield return 1;
+            n = Commands; for (int i = 0; i < 10; i++) yield return 1;
+            Check("Sprint: it lasts after the press", m.Recording.Commands.Skip(n).Count() > 5 && m.Recording.Commands.Skip(n).All(c => (c.Held & ActionButtons.Sprint) != 0));
+            _kbState = new KeyboardState(Key.D, Key.LeftShift); yield return 1; yield return 1;
+            _kbState = new KeyboardState(Key.D); yield return 1; yield return 1;
+            n = Commands; for (int i = 0; i < 10; i++) yield return 1;
+            Check("Sprint: the next press ends it", !Did(ActionButtons.Sprint, n));
+            _kbState = new KeyboardState();
+            // a shot in two presses
+            foreach (var f in Until(() => m.Input.Attacking && !m.Sim.BallDead, 60f, 2)) yield return f;
+            n = Commands; foreach (var f in Hold(new KeyboardState(Key.Space), 2)) yield return f;
+            bool early = Did(ActionButtons.Shoot, n), charging = m.Input.Charge(Time.unscaledTime) >= 0f;
+            foreach (var f in Hold(new KeyboardState(Key.Space), 2)) yield return f;
+            Check("Shot: the first press starts the power, the second shoots", !early && charging && Did(ActionButtons.Shoot, n), $"early {early}, charging {charging}");
+
+            // ---- from the pause menu
+            _menu.SetLocale("en");
+            n = m.Sim.Tick; foreach (var f in Hold(new GamepadState().WithButton(GamepadButton.Start))) yield return f;
+            Check("Gamepad: the old pause button does nothing", Playing);
+            foreach (var f in Hold(new GamepadState().WithButton(GamepadButton.Select))) yield return f;
+            Check("Gamepad: the new one pauses", _flow.At == GameFlow.Stage.Paused && _menu.Current is PauseScreen);
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "pause_changed.png")); yield return 1; yield return 1; yield return 1;
+            foreach (var f in Click<UiButton>("menu.settings")) yield return f;
+            Check("Pause: the settings open over the match", _menu.Current is SettingsScreen s2 && s2.OverMatch);
+            foreach (var f in Adjust("settings.preset", Btn.Right, 2)) yield return f;
+            Check("Pause: the picture changes at once", Hadaf.Presentation.LookSettings.Quality == "high" && Mathf.Approximately(Hadaf.Presentation.LookSettings.RenderScaleNow, 1f), $"{Hadaf.Presentation.LookSettings.Quality} {Hadaf.Presentation.LookSettings.RenderScaleNow}");
+            foreach (var f in Inspect("settings_over_match")) yield return f;
+            foreach (var f in Click<UiTab>("settings.tab.keyboard")) yield return f;
+            foreach (var f in Rebind("settings.key.pass", new KeyboardState(Key.Digit1), null)) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+            Check("Pause: Esc goes back to the pause menu", _menu.Current is PauseScreen && _flow.At == GameFlow.Stage.Paused);
+            foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+            foreach (var f in Resumed("Settings")) yield return f;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "hud_rebound.png")); yield return 0; yield return 0; yield return 0;
+            n = Commands; foreach (var f in Hold(new KeyboardState(Key.Digit1))) yield return f;
+            Check("Keyboard: a key chosen in the pause menu works at once", Did(ActionButtons.Pass, n));
+            foreach (var f in PauseWith(Dev.Keyboard)) yield return f;
+            _flow.QuitToMenu();
+            foreach (var f in Until(() => _flow.At == GameFlow.Stage.Menu && FindFirstObjectByType<MatchDirector>() == null, 20f)) yield return f;
+            for (int i = 0; i < 5; i++) yield return 1;
+
+            // ---- reset one page, then a window of its own for the second start
+            foreach (var f in Click<UiTile>("menu.settings")) yield return f;
+            foreach (var f in Click<UiTab>("settings.tab.audio")) yield return f;
+            foreach (var f in Click<UiButton>("settings.reset")) yield return f;
+            Check("Reset: it asks first", _menu.Nav.Depth == 2 && d.Master == 80);
+            foreach (var f in Click<UiButton>("ui.reset")) yield return f;
+            Check("Reset: this page only", _menu.Nav.Depth == 1 && d.Master == 100 && d.Crowd == 100 && d.Effects == 100 && d.TextPercent == 150 && d.Keys["pass"] == "Digit1", $"{d.Master} {d.TextPercent} {d.Keys["pass"]}");
+            foreach (var f in Adjust("settings.volume.crowd", Btn.Left, 6)) yield return f;
+            d.Width = 1280; d.Height = 720; d.Windowed = true; d.Language = "ar"; GameOptions.DisplayChanged();
+            foreach (var f in Wait(1.5f)) yield return f;
+            Check("Window: the chosen size", Screen.width == 1280 && Screen.height == 720 && !Screen.fullScreen, $"{Screen.width}x{Screen.height} {Screen.fullScreenMode}");
+            File.WriteAllText(Path.Combine(_dir, "expected.json"), d.ToJson());
+        }
+
+        /// The second start, without any flag for language or size: everything must be as it was left.
+        IEnumerable<int> RestartPart()
+        {
+            var d = GameOptions.Data;
+            foreach (var f in Wait(1.5f)) yield return f;
+            Check("Restart: every setting is back", d.ToJson() == File.ReadAllText(Path.Combine(_dir, "expected.json")), d.ToJson());
+            Check("Restart: the language", _menu.Locale == "ar");
+            Check("Restart: the text and the palette", Mathf.Approximately(_menu.TextScale, 1.5f) && _menu.Context().Colours == UiPalette.ColourBlind && _menu.Context().ReduceMotion);
+            Check("Restart: the volumes", Mathf.Approximately(AudioListener.volume, 1f) && Mathf.Approximately(Hadaf.Audio.MatchAudio.CrowdVolume, 0.7f));
+            Check("Restart: the controls", InputBinds.Keys["pass"] == Key.Digit1 && InputBinds.Keys["lob"] == Key.L && InputBinds.Pad["swap"] == GamepadButton.RightShoulder && InputBinds.SprintToggle && InputBinds.ShotToggle);
+            Check("Restart: the window", Screen.width == 1280 && Screen.height == 720 && !Screen.fullScreen, $"{Screen.width}x{Screen.height} {Screen.fullScreenMode}");
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "restart_main.png")); yield return 1; yield return 1; yield return 1;
         }
 
         /// Every drill from the Training tile to its result and back, played on the gamepad the way a plain player would.
@@ -245,7 +463,7 @@ namespace Hadaf.Modes
                     ScreenCapture.CaptureScreenshot(Path.Combine(_dir, name + ".png"));
                     yield return 1; yield return 1; yield return 1;
                 }
-            _menu.SetTextScale(1f); _menu.SetLocale(before);
+            _menu.SetTextScale(0f); _menu.SetLocale(before);
             yield return 1; yield return 1;
         }
 
@@ -790,7 +1008,7 @@ namespace Hadaf.Modes
         {
             _log.AppendLine($"size={Screen.width}x{Screen.height}");
             _log.AppendLine(_fails == 0 ? "RESULT PASS" : $"RESULT FAIL ({_fails})");
-            File.WriteAllText(Path.Combine(_dir, "report.txt"), _log.ToString());
+            File.WriteAllText(Path.Combine(_dir, _part == "restart" ? "report_restart.txt" : "report.txt"), _log.ToString());
             if (File.Exists(_padFile)) File.Delete(_padFile);
             Application.Quit(_fails == 0 ? 0 : 5);
         }

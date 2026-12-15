@@ -17,10 +17,23 @@ namespace Hadaf.Presentation
         public static string Quality { get; private set; } = "";
         /// What the next match scene uses when the flags are absent (set from the match request; empty = unchanged look).
         public static string DefaultLighting = "", DefaultQuality = "";
+        /// Render scale in per cent (0: the preset's own).
+        static int _scale; static LookSettings _live; static GameObject _volume;
+        public static float RenderScaleNow => _clone ? _clone.renderScale : 1f;
+
+        /// The player's choice for the next match, and for the one on the screen.
+        public static void Choose(string quality, int renderScale)
+        {
+            bool same = quality == Quality && renderScale == _scale;
+            DefaultQuality = quality; _scale = renderScale;
+            if (!_live || same) return;
+            Quality = quality; ApplyQuality(quality);
+        }
         static RenderPipelineAsset _project; static UniversalRenderPipelineAsset _clone;
 
         void Awake()
         {
+            _live = this;
             var args = Environment.GetCommandLineArgs();
             string Arg(string k) { for (int i = 0; i < args.Length - 1; i++) if (args[i] == "-" + k) return args[i + 1].ToLowerInvariant(); return ""; }
             Lighting = Arg("lighting"); Quality = Arg("quality");
@@ -99,6 +112,7 @@ namespace Hadaf.Presentation
                     urp.renderScale = 1f; urp.shadowDistance = 80f; urp.shadowCascadeCount = 2; urp.msaaSampleCount = 1;
                     post = true; aa = AntialiasingMode.FastApproximateAntialiasing; break;
             }
+            if (_scale > 0) urp.renderScale = _scale / 100f;
             GraphicsSettings.defaultRenderPipeline = urp;
             QualitySettings.renderPipeline = urp;
             if (old) Destroy(old);
@@ -108,12 +122,13 @@ namespace Hadaf.Presentation
                 var d = cam.GetUniversalAdditionalCameraData();
                 d.renderPostProcessing = post; d.antialiasing = aa;
             }
+            if (_volume) Destroy(_volume);
             if (!post) return;
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             var tm = profile.Add<Tonemapping>(true); tm.mode.Override(preset == "high" ? TonemappingMode.ACES : TonemappingMode.Neutral);
             var bloom = profile.Add<Bloom>(true); bloom.intensity.Override(preset == "high" ? 0.35f : 0.2f); bloom.threshold.Override(1.1f);
             var ca = profile.Add<ColorAdjustments>(true); ca.saturation.Override(-6f); ca.contrast.Override(8f);
-            var vol = new GameObject("LookVolume").AddComponent<Volume>();
+            _volume = new GameObject("LookVolume"); var vol = _volume.AddComponent<Volume>();
             vol.isGlobal = true; vol.sharedProfile = profile;
         }
     }

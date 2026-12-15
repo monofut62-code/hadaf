@@ -42,6 +42,7 @@ An original, realistic 3D football game for PC: convincing simulation, an aerody
 ## 4. Controls and assistance
 
 - Input is a stream of quantised commands (stick direction, held buttons, charge). Assistance is applied **inside the simulation** from settings carried in the match setup, so replays reproduce it.
+- Every key of the keyboard layout and every button of a standard gamepad can be changed; a control that is in use changes places with the old one, so no action is left without one. The arrow keys, Esc, the F keys and the left stick are fixed. Other controllers go through their own setup. Sprint and the power of a shot can be set to presses instead of holding.
 - There are four assistance channels: passing, shooting, crossing and player switching. Each has the levels Manual, Semi, Medium (default) and Assisted.
 - Assistance may change aim snapping, power curves and switch targeting. It never changes physics or player attributes.
 

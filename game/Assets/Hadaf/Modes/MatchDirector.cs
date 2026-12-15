@@ -149,6 +149,7 @@ namespace Hadaf.Modes
             if (_cl.Has("difficulty")) _difficulty = Math.Max(1, Math.Min(5, (int)_cl.Get("difficulty", 3f)));
             QualitySettings.vSyncCount = 1;
             Application.targetFrameRate = -1;
+            NameKeys();
             if (_cl.Has("replay"))
             {
                 _replay = Replay.Load(_cl.Get("replay", ""));
@@ -209,7 +210,7 @@ namespace Hadaf.Modes
             View.ReplayCapture(_rpFrom); View.ReplayCapture(_rpFrom); _lastFed = _rpFrom;
             if (BroadcastCamera)
             {
-                if (pass == 1) BroadcastCamera.SetMode(BroadcastCamera.CamMode.Dynamic);
+                if (pass == 1) BroadcastCamera.SetMode(MenuOwned && GameOptions.Data.ReduceMotion ? BroadcastCamera.CamMode.Broadcast : BroadcastCamera.CamMode.Dynamic);
                 else { BroadcastCamera.GoalX = Mathf.Sign(View.BufferedBall(Math.Min(g, _rpTo)).x) * Sim.Config.Rules.PitchLength * 0.5f; BroadcastCamera.SetMode(BroadcastCamera.CamMode.GoalLine); }
                 BroadcastCamera.Cut();
             }
@@ -385,8 +386,7 @@ namespace Hadaf.Modes
         void CameraKeys()
         {
             if (!BroadcastCamera || Sim.Period == Period.Shootout) return;
-            var kb = Keyboard.current; var gp = Gamepad.current;
-            if ((kb != null && kb.cKey.wasPressedThisFrame) || (gp != null && gp.rightStickButton.wasPressedThisFrame))
+            if (HumanInput.CameraPressed())
             {
                 var m = BroadcastCamera.Next();
                 Banner("hud.camera." + m.ToString().ToLowerInvariant(), 1.5f);
@@ -467,6 +467,9 @@ namespace Hadaf.Modes
             Hud.SetPaused(Paused && !MenuOwned);
             Hud.SetCharge(_input.Charge(now));
         }
+
+        /// The hint line names the keys as they are set now.
+        public void NameKeys() { if (Hud) Hud.SetKeys(InputBinds.Names(), InputBinds.ShotToggle); }
 
         void UpdateDrillHud(float now)
         {

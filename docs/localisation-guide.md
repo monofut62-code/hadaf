@@ -23,7 +23,7 @@ Arabic and English ship together from the first build with full right-to-left (R
 
 - Literal Western digits in an RTL string (not inserted through a placeholder) must be inside an isolate, for example `(⁦0-9⁩)`. `LocalisationTests.LiteralLatinDigitsInRtlTextAreIsolated` enforces this.
 - Setting `numerals`: `western` (0–9) or `eastern` (Arabic-Indic ٠–٩, U+0660–U+0669). The default is `western` for English and `eastern` for Arabic; the player can change it.
-- The setting converts **values inserted through placeholders** (numbers, seasons, scores). Digits written inside table text are left as the translator wrote them, so a label such as "Western (0-9)" stays correct. Keys, data files and saves always store Western digits.
+- The setting converts **values inserted through placeholders** (numbers, seasons, scores). Digits written inside table text are left as the translator wrote them, so a label such as "Western (0-9)" stays correct. The hint lines of a match are the exception: they are converted whole, to agree with the score beside them. Keys, data files and saves always store Western digits.
 
 ## 4. Layout mirroring (UI Toolkit)
 

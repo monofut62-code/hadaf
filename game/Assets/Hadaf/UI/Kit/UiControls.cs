@@ -212,6 +212,21 @@ namespace Hadaf.UI
         public override bool Adjust(int step) { if (step > 0 != On) Submit(); return true; }
     }
 
+    /// An action and the key or button that does it; submit asks for another one (the screen does the asking).
+    public sealed class UiBind : UiRow
+    {
+        public Action Wanted;
+        readonly Label _name; readonly UiGlyph _glyph;
+        public UiBind(UiContext ctx, VisualElement parent, string key, string name, GlyphShape? face) : base(ctx, parent, key)
+        {
+            if (face.HasValue) { _glyph = new UiGlyph(ctx, this, face.Value, 40f); _glyph.style.marginRight = 30f; }
+            _name = Value(name == null ? 0f : 100f); _name.text = name ?? "";
+        }
+        /// Shows that it is waiting for a press.
+        public void Wait(string text) { _name.text = text; _name.style.color = Ctx.Colours.Accent; if (_glyph != null) _glyph.style.display = DisplayStyle.None; }
+        public override void Submit() => Wanted?.Invoke();
+    }
+
     /// A value from 0 to 100 in steps of 5. It fills from the reading start.
     public sealed class UiSlider : UiRow
     {
@@ -322,7 +337,7 @@ namespace Hadaf.UI
         void Close() { _nav.Pop(); RemoveFromHierarchy(); }
     }
 
-    public enum GlyphShape { ChevronStart, ChevronEnd, FaceBottom, FaceRight, Up, Down }
+    public enum GlyphShape { ChevronStart, ChevronEnd, FaceBottom, FaceRight, Up, Down, FaceTop, FaceLeft }
 
     /// Small drawn symbols, so nothing depends on the font having them. Pad buttons are shown by position
     /// (which of the four face buttons), which is right for every make of controller.
@@ -351,7 +366,7 @@ namespace Hadaf.UI
                     for (int i = 0; i < 4; i++)            // 0 bottom, 1 right, 2 top, 3 left
                     {
                         var at = new Vector2(c, c) + s * 0.32f * new Vector2(i == 1 ? 1f : i == 3 ? -1f : 0f, i == 0 ? 1f : i == 2 ? -1f : 0f);
-                        bool on = i == (shape == GlyphShape.FaceBottom ? 0 : 1);
+                        bool on = i == (shape == GlyphShape.FaceBottom ? 0 : shape == GlyphShape.FaceRight ? 1 : shape == GlyphShape.FaceTop ? 2 : 3);
                         p.BeginPath(); p.Arc(at, s * (on ? 0.17f : 0.13f), 0f, 360f);
                         if (on) { p.fillColor = ctx.Colours.Text; p.Fill(); } else { p.strokeColor = ctx.Colours.TextDim; p.lineWidth = 2f; p.Stroke(); }
                     }

@@ -53,7 +53,7 @@ namespace Hadaf.Modes
         public int HalfSeconds = 300;
         public int Difficulty = 3;                  // 1 to 5
         public TeamSide Side = TeamSide.Home;       // the human's team
-        public string Lighting = "day", Quality = "medium", Camera = "broadcast";
+        public string Lighting = "day", Camera = "broadcast";
         public ulong Seed;                          // 0: from the clock
         public Fixture Fixture;                     // the competition match this is, or null
         public CompetitionRun Run;                  // and the competition
@@ -134,6 +134,7 @@ namespace Hadaf.Modes
                 return;
             }
             QualitySettings.vSyncCount = 1;
+            GameOptions.Apply(); GameOptions.ApplyDisplayAtStart();
             At = Stage.Title;
             Menu.Show(new TitleScreen());
         }
@@ -186,7 +187,7 @@ namespace Hadaf.Modes
             Menu.Show(new LoadingScreen(rq));
             yield return null; yield return null;                        // put the loading screen on the display first
             Request = rq;
-            LookSettings.DefaultLighting = rq.Lighting; LookSettings.DefaultQuality = rq.Quality;
+            LookSettings.DefaultLighting = rq.Lighting; GameOptions.Apply();
             MatchView.DefaultCharacters = true;
             MatchView.EmptyStands = rq.Drill.HasValue;
             yield return SceneManager.LoadSceneAsync("Match");
@@ -220,7 +221,8 @@ namespace Hadaf.Modes
         public void ResumeMatch()
         {
             if (At != Stage.Paused) return;
-            Match.Hud.SetLanguage(Menu.Locale);                          // it may have changed on the pause screen
+            Match.Hud.SetLanguage(Menu.Locale);                          // it may have changed on the pause screen, and so may the keys
+            Match.NameKeys();
             Play();
         }
 
@@ -253,8 +255,11 @@ namespace Hadaf.Modes
             Request = null;
         }
 
+        void OnApplicationQuit() { if (Instance == this) GameOptions.SaveNow(); }
+
         void Update()
         {
+            GameOptions.Tick();
             foreach (var run in new[] { Cup, League })
                 if (run != null && run.Poll() && Menu.Current is CompetitionScreen s && s.Run == run)
                 {
