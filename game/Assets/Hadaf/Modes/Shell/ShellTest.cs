@@ -11,6 +11,7 @@ using Hadaf.Sim.Diagnostics;
 using Hadaf.Sim.Events;
 using Hadaf.Sim.Input;
 using Hadaf.Sim.Match;
+using Hadaf.Sim.Training;
 using Hadaf.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -23,7 +24,7 @@ namespace Hadaf.Modes
     /// keyboard, standard gamepad, generic controller (after its setup in the menu) and mouse. All input goes through
     /// the Input System (the mouse through the UI panel). Writes report.txt, one picture per screen in both languages,
     /// the layout audit of each (also at 150 % text), and first.hadafreplay for the headless replay check.
-    /// Use -halfseconds to keep the matches short. -part pens: only the penalty shootout, with a picture every few ticks of the first kicks.
+    /// Use -halfseconds to keep the matches short. -part pens: only the penalty shootout, with a picture every few ticks of the first kicks; -part training: only the drills, with a picture every second.
     [DefaultExecutionOrder(-50)]
     public sealed class ShellTest : MonoBehaviour
     {
@@ -59,7 +60,7 @@ namespace Hadaf.Modes
             _padFile = PadMapping.FileFor(_pad);
             if (File.Exists(_padFile)) File.Delete(_padFile);                           // the test pad's own file only
             _part = cl.Get("part", "");
-            _script = _part == "pens" ? PensOnly() : Scenario();
+            _script = _part == "pens" ? Only(Pens()) : _part == "training" ? Only(Training()) : Scenario();
         }
 
         void Update()
@@ -96,6 +97,105 @@ namespace Hadaf.Modes
                     : b == Btn.Submit ? GamepadButton.South : b == Btn.Cancel ? GamepadButton.East : GamepadButton.Start);
             else        // wired like PadFunctionalTest: Y inverted, bottom = 3, right = 2, Start = 10
                 _padState = b == Btn.Up ? Pad(y: -1f) : b == Btn.Down ? Pad(y: 1f) : b == Btn.Left ? Pad(x: -1f) : b == Btn.Right ? Pad(x: 1f) : Pad(button: b == Btn.Submit ? 3 : b == Btn.Cancel ? 2 : 10);
+        }
+
+        /// Every drill from the Training tile to its result and back, played on the gamepad the way a plain player would.
+        IEnumerable<int> Training()
+        {
+            _menu.SetLocale("en"); for (int i = 0; i < 3; i++) yield return 1;
+            foreach (var f in Click<UiTile>("menu.training")) yield return f;
+            Check("Training: the tile opens the drills", _menu.Current is TrainingScreen && _menu.Root.Query<UiTile>().ToList().Count == 4);
+            foreach (var f in Inspect("training_menu")) yield return f;
+            foreach (var kind in TrainingText.Kinds)
+            {
+                string who = "Training " + kind;
+                foreach (var f in Click<UiTile>(TrainingText.Name(kind))) yield return f;
+                foreach (var f in Until(() => Playing, 60f)) yield return f;
+                var m = _flow.Match; var d = m ? m.Drill : null;
+                Check(who + ": it starts", Playing && d != null && d.Kind == kind);
+                if (d == null) yield break;
+                for (int i = 0; i < 5; i++) yield return 1;
+                if (m.Setup != null) { foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f; Check(who + ": Esc skips the pad setup and nothing more", m.Setup == null && Playing); }      // run alone, the unknown pad asks for its setup first
+                _gp.MakeCurrent();
+                bool paused = false, both = false; var seen = new HashSet<DrillCall>(); int guard = 0, shots = 0;
+                void Shot(string n) => ScreenCapture.CaptureScreenshot(Path.Combine(_dir, n + ".png"));
+                while (!d.Over && guard++ < 60 * 200)
+                {
+                    if (!paused && m.Sim.Tick > 90)
+                    {
+                        paused = true; _gpState = new GamepadState(); yield return 1;
+                        foreach (var f in PauseWith(Dev.Keyboard)) yield return f;
+                        if (kind == DrillKind.Passing) foreach (var f in Inspect("training_pause")) yield return f;
+                        foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+                        foreach (var f in Resumed(who)) yield return f;
+                        _gp.MakeCurrent();
+                    }
+                    if (_part == "training" && m.Sim.Tick % 60 < 1 && shots++ < 40) { Shot($"seq_{kind}_{m.Sim.Tick:00000}"); yield return 0; }
+                    if (d.CallTick >= 0 && m.Sim.Tick - d.CallTick == 6 && seen.Add(d.Call)) { Shot($"play_training_{kind}_{d.Call}"); yield return 0; }
+                    if (!both && m.Sim.Tick > 400 && !m.Sim.BallDead) { both = true; m.Hud.SetLanguage("ar"); yield return 0; yield return 0; Shot($"play_training_{kind}_ar"); yield return 0; yield return 0; m.Hud.SetLanguage("en"); }
+                    _gpState = TrainingPad(d); yield return 1;
+                }
+                _gpState = new GamepadState();
+                foreach (var f in Until(() => _flow.At == GameFlow.Stage.Results, 20f)) yield return f;
+                Check(who + ": the result is the drill's", _flow.At == GameFlow.Stage.Results && _menu.Current is TrainingResultScreen && _flow.LastDrill == d && _flow.BestAt(kind, _flow.Setup.Difficulty) == d.Score, $"{d.Score} points, {d.Medal}");
+                Check(who + ": playing it earns points", d.Score > 0, string.Join(" ", ((DrillCall[])Enum.GetValues(typeof(DrillCall))).Where(c => d.Count[(int)c] > 0).Select(c => $"{c}={d.Count[(int)c]}")));
+                File.Copy(m.RecordingPath, Path.Combine(_dir, kind.ToString().ToLowerInvariant() + ".hadafreplay"), true);
+                foreach (var f in Inspect("training_result_" + kind)) yield return f;
+                foreach (var f in Click<UiButton>("training.others")) yield return f;
+                foreach (var f in Until(() => _menu.Current is TrainingScreen && FindFirstObjectByType<MatchDirector>() == null, 20f)) yield return f;
+                for (int i = 0; i < 5; i++) yield return 1;
+                Check(who + ": back at the drills", _menu.Current is TrainingScreen && _flow.At == GameFlow.Stage.Menu);
+            }
+            foreach (var f in Inspect("training_menu_played")) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+            Check("Training: back to the main menu", _menu.Current is MainMenuScreen);
+        }
+
+        bool _padPressed;
+        GamepadState TrainingPad(TrainingDrill d)
+        {
+            var s = d.Sim; int me = s.ControlledBy(0); var st = new GamepadState();
+            if (me < 0 || s.BallDead) { _padPressed = false; return st; }
+            var p = s.Players[me].Pos; var ball = s.Ball.Pos; bool mine = s.Possessor == me;
+            void Stick(Hadaf.Sim.Vec3 v) { var n = v.Flat.Length > 1e-3f ? v.Flat.Normalized : Hadaf.Sim.Vec3.Zero; st.leftStick = new Vector2(n.X, n.Z); }
+            void Button(GamepadButton b) { if (!_padPressed) st = st.WithButton(b); _padPressed = !_padPressed; }      // a press, then a release
+            switch (d.Kind)
+            {
+                case DrillKind.Passing:
+                    if (!mine) { _padPressed = false; break; }
+                    int to = d.Target;
+                    var near = (s.Players[17].Pos - p).Flat; var lane = (s.Players[to].Pos - p).Flat;
+                    float cos = (near.X * lane.X + near.Z * lane.Z) / Mathf.Max(0.01f, near.Length * lane.Length);
+                    if (cos > 0.9f)
+                    {
+                        if (near.Length > 3.5f) break;
+                        to = Enumerable.Range(5, 6).Where(i => i != me).OrderBy(i => { var w = (s.Players[i].Pos - p).Flat.Normalized; return w.X * near.X + w.Z * near.Z; }).First();
+                    }
+                    Stick(s.Players[to].Pos - p); Button(GamepadButton.South); break;
+                case DrillKind.Shooting:
+                    var goal = new Hadaf.Sim.Vec3(s.HalfLength, 0f, 0f);
+                    if (!mine) { Stick(ball - p); _padPressed = false; }
+                    else if ((goal - p).Flat.Length > 18f) Stick(goal - p);
+                    else { st.leftStick = new Vector2(0.2f, s.Players[11].Pos.Z > 0f ? -0.9f : 0.9f); Button(GamepadButton.West); }
+                    break;
+                case DrillKind.Dribbling:
+                    // A little turn at each touch: a ball at a runner's feet does not go round a sharp corner.
+                    var run = (ball - p).Flat;
+                    if (!mine || run.Length > 1.5f) { Stick(run + s.Ball.Vel.Flat * 0.3f); break; }
+                    var way = (d.Gates[Mathf.Min(d.NextGate, d.Gates.Count - 1)].Pos - ball).Flat; var roll = s.Ball.Vel.Flat.Length > 0.5f ? s.Ball.Vel.Flat : run;
+                    float from = Mathf.Atan2(roll.Z, roll.X), turn = Mathf.DeltaAngle(from * Mathf.Rad2Deg, Mathf.Atan2(way.Z, way.X) * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+                    float head = from + Mathf.Clamp(turn, -0.5f, 0.5f);
+                    st.leftStick = new Vector2(Mathf.Cos(head), Mathf.Sin(head));
+                    break;
+                default:
+                    if (s.Possessor >= 0 && s.Players[s.Possessor].Side == TeamSide.Home) break;
+                    float far = (ball - p).Flat.Length; var own = new Hadaf.Sim.Vec3(-s.HalfLength, 0f, 0f);
+                    if (far < 1.3f) { Stick(ball - p); if (s.Tick % 40 < 2) Button(GamepadButton.South); else _padPressed = false; }
+                    else Stick(ball + (own - ball).Flat.Normalized * Mathf.Min(1.2f, far * 0.3f) - p);
+                    if (far > 5f) st.rightTrigger = 1f;
+                    break;
+            }
+            return st;
         }
 
         static HadafTestPadState Pad(float x = 0f, float y = 0f, int button = 0, float z = 0f) =>
@@ -390,12 +490,12 @@ namespace Hadaf.Modes
             yield return 1; yield return 1;
         }
 
-        IEnumerator<int> PensOnly()
+        IEnumerator<int> Only(IEnumerable<int> part)
         {
             for (int i = 0; i < 5; i++) yield return 1;
             foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;        // the pad setup
             foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
-            foreach (var f in Pens()) yield return f;
+            foreach (var f in part) yield return f;
         }
 
         /// The Penalty Shootout mode from its tile to the result: as taker the aim must go where the stick points, as keeper he must dive that way.
@@ -666,6 +766,7 @@ namespace Hadaf.Modes
             foreach (var f in AtMenu("Mouse")) yield return f;
 
             foreach (var f in Pens()) yield return f;
+            foreach (var f in Training()) yield return f;
             foreach (var f in Cup()) yield return f;
 
             long a = _memory.Count > 1 ? _memory[1] : 0, b = _memory.Count > 0 ? _memory[_memory.Count - 1] : 0;

@@ -93,6 +93,9 @@ namespace Hadaf.Audio
             return s;
         }
 
+        /// Training: empty stands, only the pitch and the whistle are heard. Set before Bind.
+        public bool NoCrowd;
+
         /// The camera the sound is heard from (it gets the AudioListener; pan and distance are taken from it).
         public Camera Cam;
 
@@ -162,6 +165,7 @@ namespace Hadaf.Audio
 
         void Cheer(bool homeCheers, float seconds)
         {
+            if (NoCrowd) return;
             Cheers++;
             _cheer.clip = homeCheers ? _cheerHome : _cheerAway;
             _cheer.volume = 0f;
@@ -171,7 +175,7 @@ namespace Hadaf.Audio
 
         void Reaction(float vol)
         {
-            if (_react == null || _cheerLeft > 0f) return;
+            if (_react == null || _cheerLeft > 0f || NoCrowd) return;
             Reactions++;
             _reaction.pitch = 1f + UnityEngine.Random.Range(-0.05f, 0.05f);
             _reaction.PlayOneShot(_react, vol);
@@ -247,6 +251,7 @@ namespace Hadaf.Audio
                 if (_cheer.clip) _cheer.volume = Mathf.Min(1f, _cheer.volume + dt * 6f) * cheer * _master;
             }
 
+            if (NoCrowd) return;
             _bed.Step(over ? 0.35f : 0.55f, 1.5f, dt, _master);
             _mid.Step(0.12f + 0.55f * _excite, 0.7f, dt, _master * (1f - 0.6f * cheer));
             _dense.Step(0.18f + 0.3f * _excite, 0.9f, dt, _master * (1f - 0.6f * cheer));

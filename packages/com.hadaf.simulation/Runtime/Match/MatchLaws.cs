@@ -180,6 +180,7 @@ namespace Hadaf.Sim.Match
 
         CardColour ApplyCard(int i, CardColour c)
         {
+            if (Drill) return CardColour.None;                                              // a foul costs the attempt, not the player
             if (c == CardColour.Yellow && ++_yellows[i] >= 2) c = CardColour.SecondYellow;
             if (c == CardColour.SecondYellow || c == CardColour.Red) SendOff(i);
             return c;

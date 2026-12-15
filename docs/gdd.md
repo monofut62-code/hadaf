@@ -142,6 +142,16 @@ Implementation: `packages/com.hadaf.simulation/Runtime/Players/LocomotionModel.c
 - **Standing tackle:** wins the ball when the ball is within reach (timing) and the challenge is not from behind. "From behind" means more than 120° from the opponent's facing.
 - **Fouls:** a standing challenge from behind with body contact (≤ 1.0 m) is a foul. So is a slide that reaches an opponent before the ball, or from behind.
 - **Penalty shootout** (`MatchShootout.cs`): teams take turns, five kicks each, then sudden death (Law 10). The taker aims with the stick (up for a high ball) and holds Shoot for power; wide and hard kicks miss more often. The keeper steps along the line and dives to the side pushed. AI against AI scores 0.72 (`AboutThreeInFourGoIn`).
+- **Training** (`TrainingDrill.cs`): the home club's players against the away club's, no clock, no restarts, no cards. An attempt that ends stops play for a moment and the next one is set up. A foul on the player is played again.
+
+  | Drill | Task | Points | Bronze / silver / gold |
+  |---|---|---|---|
+  | Passing | One minute in a ring of six, one opponent inside (two from level 4) | marked teammate 3, any other 1 | 15 / 30 / 45 |
+  | Shooting | Ten balls, 8 s each, a defender in the last five | corner 3, goal 2, saved 1 | 8 / 14 / 20 |
+  | Dribbling | Ten gates on a winding course in 45 s, two guards (one below level 3) | gate 2, then 1 for each second left | 14 / 24 / 32 |
+  | Defending | Eight attacks of 14 s; a higher level starts them nearer to goal, with the defender further out of place | ball won 3, attack stopped 1, left to the keeper 0 | 10 / 15 / 20 |
+
+  The medals were set from a plain scripted player, 20 runs at each of three levels (`TrainingTests`): at level 3 it averages 42, 8, 30 and 18 points. A player who does nothing wins no medal.
 - **Free kicks:** a foul gives `FoulCommitted` and a direct free kick at the place of the offence (Law 13). Inside the offender's own penalty area it is a penalty (Law 14).
 - Cards and advantage come in M3.
 

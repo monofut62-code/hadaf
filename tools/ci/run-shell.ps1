@@ -5,7 +5,7 @@
   both languages, then a whole tournament. Then the first match's recording and a cup match's are replayed headless and every tick's hash must match.
   Writes captures/m5/shell/. Exits non-zero on any failure.
 .PARAMETER SkipBuild    Reuse game/Builds/Match.
-.PARAMETER Part         "pens": only the penalty shootout, with a picture every few ticks, into captures/m5/pens.
+.PARAMETER Part         "pens": only the penalty shootout, with a picture every few ticks, into captures/m5/pens; "training": only the drills.
 .PARAMETER HalfSeconds  Half length of the test matches. Default 30.
 #>
 param([switch]$SkipBuild, [string]$Part = "", [int]$HalfSeconds = 30, [int]$Width = 1920, [int]$Height = 1080)
@@ -36,7 +36,8 @@ if ($p.ExitCode -ne 0) { $fail++ }
 $bad = Select-String -Path "$log\shelltest.log" -Pattern "Exception|NullReference|\[Error\]"
 if ($bad) { Write-Host "Errors in the player log:"; $bad | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Line)" }; $fail++ }
 
-$recs = @(if ($Part) { $Part } else { "first", "cup", "pens" })
+$drills = "passing", "shooting", "dribbling", "defending"
+$recs = @(if ($Part -eq "training") { $drills } elseif ($Part) { $Part } else { @("first", "cup", "pens") + $drills })
 if (-not (Test-Path "$out\$($recs[0]).hadafreplay")) { Write-Host "SHELL: FAIL (no recording to replay)"; exit 1 }
 foreach ($rec in $recs) {              # a friendly, a knockout match (extra time and shootout when it was level), the shootout mode
   if (-not (Test-Path "$out\$rec.hadafreplay")) { Write-Host "No $rec recording"; $fail++; continue }

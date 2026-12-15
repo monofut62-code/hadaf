@@ -9,6 +9,7 @@ using Hadaf.Sim.Diagnostics;
 using Hadaf.Sim.Events;
 using Hadaf.Sim.Match;
 using Hadaf.Sim.Players;
+using Hadaf.Sim.Training;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -57,6 +58,7 @@ namespace Hadaf.Modes
         public Fixture Fixture;                     // the competition match this is, or null
         public CompetitionRun Run;                  // and the competition
         public bool Shootout;                       // the Penalty Shootout mode: nothing but the kicks
+        public DrillKind? Drill;                    // a training drill instead of a match
         public MatchRequest With(ClubMatch clubs, bool shootout = false) { var r = (MatchRequest)MemberwiseClone(); r.Teams = clubs.ToString(); r.Shootout = shootout; return r; }
         public MatchTeams LoadTeams() => ClubMatch.Parse(Teams).LineUps();
     }
@@ -82,7 +84,7 @@ namespace Hadaf.Modes
 
         static readonly string[] DirectFlags =
         {
-            "match", "teams", "shootout", "functest", "autoplay", "padtest", "replay", "seed", "halfseconds", "difficulty", "characters", "camera",
+            "match", "teams", "shootout", "drill", "functest", "autoplay", "padtest", "replay", "seed", "halfseconds", "difficulty", "characters", "camera",
             "camerashots", "replayshots", "closeups", "charcheck", "aioverlays", "aioverlayshot", "audiorecord",
         };
 
@@ -98,6 +100,11 @@ namespace Hadaf.Modes
         public readonly ClubMatch Clubs = new ClubMatch();
         /// The match settings, kept the same way.
         public readonly MatchRequest Setup = new MatchRequest();
+        /// The best score of each drill at each level, and the drill played last.
+        readonly Dictionary<(DrillKind, int), int> _best = new Dictionary<(DrillKind, int), int>();
+        public int BestAt(DrillKind k, int level) => _best.TryGetValue((k, level), out int n) ? n : -1;
+        public DrillKind LastDrillKind { get; private set; }
+        public TrainingDrill LastDrill { get; private set; }
         /// The tournament and the league being played, or the last ones finished.
         public CompetitionRun Cup { get; private set; }
         public CompetitionRun League { get; private set; }
@@ -140,6 +147,14 @@ namespace Hadaf.Modes
         /// The friendly chosen on the team and match settings screens.
         public void StartNext(bool shootout) => StartMatch(Setup.With(Clubs, shootout));
 
+        /// A drill with the home club's players against the away club's, from the side-on camera.
+        public void StartDrill(DrillKind kind)
+        {
+            var rq = Setup.With(Clubs);
+            rq.Drill = LastDrillKind = kind; rq.Side = TeamSide.Home; rq.Camera = "broadcast";
+            StartMatch(rq);
+        }
+
         public void StartCompetition(CompetitionRun run)
         {
             if (run.C is Tournament) Cup = run; else League = run;
@@ -173,6 +188,7 @@ namespace Hadaf.Modes
             Request = rq;
             LookSettings.DefaultLighting = rq.Lighting; LookSettings.DefaultQuality = rq.Quality;
             MatchView.DefaultCharacters = true;
+            MatchView.EmptyStands = rq.Drill.HasValue;
             yield return SceneManager.LoadSceneAsync("Match");
             while (!(Match = FindFirstObjectByType<MatchDirector>()) || Match.Sim == null) yield return null;
             Match.PauseOpened += OpenPause;
@@ -219,9 +235,10 @@ namespace Hadaf.Modes
         IEnumerator Unload()
         {
             _busy = true;
-            var run = Request.Run;
+            var run = Request.Run; bool drill = Request.Drill.HasValue;
             LeaveMatch();
             if (run != null) ToCompetition(run); else ToMainMenu();
+            if (drill) Menu.Open(new TrainingScreen(this));
             yield return SceneManager.LoadSceneAsync("Shell");
             Menu.WatchPads = true;
             _busy = false;
@@ -246,17 +263,31 @@ namespace Hadaf.Modes
                 }
             if (At != Stage.Playing || Match.Sim.Period != Period.FullTime || Match.ReplayPending) return;
             _overFor += Time.unscaledDeltaTime;
-            if (_overFor < ResultsDelay) return;
+            if (_overFor < (Match.Drill != null ? 1.5f : ResultsDelay)) return;
+            if (Match.Drill != null) { FinishDrill(); return; }
             LastResult = new MatchResult { Request = Request, Teams = Match.Sim.Teams, Report = Match.Report, Score = HeadlessMatch.Score(Match.Sim, Match.Seed), Seed = Match.Seed, RecordingPath = Match.RecordingPath, Penalties = Match.Sim.Penalties };
             if (Request.Fixture != null)
             {
                 Request.Run.C.Record(Request.Fixture, LastResult.Score);
                 if (Request.Run.C.Round == Request.Fixture.Round) Request.Run.PlayRound();                                        // while the player looks at the result
             }
+            ShowResults(new ResultsScreen(this, LastResult));
+        }
+
+        void FinishDrill()
+        {
+            var d = LastDrill = Match.Drill; int level = Request.Difficulty, before = BestAt(d.Kind, level);
+            bool better = d.Score > before && d.Score > 0;
+            if (d.Score > before) _best[(d.Kind, level)] = d.Score;
+            ShowResults(new TrainingResultScreen(this, d, better, BestAt(d.Kind, level)));
+        }
+
+        void ShowResults(MenuScreen screen)
+        {
             At = Stage.Results;
             if (Match.Hud) { Menu.SetLocale(Match.Hud.Locale); Match.Hud.SetVisible(false); }
             if (Match.Input.Pad != null) { Menu.Input.Pad = Match.Input.Pad; Menu.Input.PadDevice = Match.Input.PadDevice; }
-            Menu.Show(new ResultsScreen(this, LastResult));
+            Menu.Show(screen);
         }
 
         public void QuitGame() => Application.Quit();

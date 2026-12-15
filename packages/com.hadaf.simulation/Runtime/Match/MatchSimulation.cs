@@ -291,6 +291,7 @@ namespace Hadaf.Sim.Match
                 {
                     Vec3 prevBall = Ball.Pos;
                     var contact = Ball.Step(Config.Clock.BallDt);
+                    if (BallDead) { BallBehindLine(_inNet); continue; }
                     if (contact == BallContact.Woodwork)
                         Events.Publish(new WoodworkHit(Tick, Ball.LastContactPoint, Ball.LastContactSpeed));
                     CheckInPlay();
@@ -298,7 +299,7 @@ namespace Hadaf.Sim.Match
                     Blocks();
                     if (awarded = Rules()) break;
                 }
-            if (KeeperHolding < 0 && !awarded) Possession();
+            if (KeeperHolding < 0 && !awarded && !BallDead) Possession();
             UpdateAdvantage();
             MoveReferee(dt);
             Clock();
@@ -308,7 +309,7 @@ namespace Hadaf.Sim.Match
 
         public bool CanStrike(int i)
         {
-            if (Tick - _lastKickTick[i] < KickCooldownTicks) return false;
+            if (Tick - _lastKickTick[i] < KickCooldownTicks || BallDead) return false;
             if (RestartPending && Players[i].Side != LastRestart.Team) return false;
             if (KeeperHolding >= 0) return KeeperHolding == i;
             if (Possessor == i) return true;
@@ -625,7 +626,7 @@ namespace Hadaf.Sim.Match
 
         void StandingTackle(int i)
         {
-            if (Tick - _lastTackleTick[i] < TackleCooldownTicks || RestartPending || KeeperHolding >= 0) return;
+            if (Tick - _lastTackleTick[i] < TackleCooldownTicks || RestartPending || BallDead || KeeperHolding >= 0) return;
             _lastTackleTick[i] = Tick;
             int target = Possessor >= 0 && Players[Possessor].Side != Players[i].Side ? Possessor : NearestOpponent(i, 1.6f);
             if (target < 0) { _stunUntil[i] = Tick + WhiffStunTicks; Events.Publish(new TackleAttempted(Tick, i, -1, false, false)); return; }
@@ -655,7 +656,7 @@ namespace Hadaf.Sim.Match
 
         void StartSlide(int i)
         {
-            if (Tick - _lastTackleTick[i] < TackleCooldownTicks || RestartPending || KeeperHolding >= 0) return;
+            if (Tick - _lastTackleTick[i] < TackleCooldownTicks || RestartPending || BallDead || KeeperHolding >= 0) return;
             _lastTackleTick[i] = Tick;
             ref var p = ref Players[i];
             float speed = Math.Max(p.Vel.Length, 5f) + 1f;
@@ -752,6 +753,7 @@ namespace Hadaf.Sim.Match
         /// Law 8: kick-off from the centre mark; both teams in their own half, the kicker at the ball.
         void KickOff(TeamSide team)
         {
+            if (Drill) { BallDead = _inNet = true; return; }                    // the only kick-off in a drill follows a goal
             Award(Restart.KickOff, team, new Vec3(0f, Ball.Radius, 0f));
             for (int i = 0; i < 22; i++)
             {
@@ -769,6 +771,7 @@ namespace Hadaf.Sim.Match
 
         void Award(Restart type, TeamSide team, Vec3 spot)
         {
+            if (Drill) { BallDead = true; return; }                             // the next attempt starts play, not a restart
             ClearSnapshot();
             _ifkClean = false;
             LastRestart = new RestartInfo { Type = type, Team = team, Spot = spot };
@@ -848,6 +851,7 @@ namespace Hadaf.Sim.Match
         void Clock()
         {
             PeriodTick++;
+            if (Drill) return;
             if (PeriodTick < (PlayedExtraTime ? HalfTicks / 3 : HalfTicks)) return;
             PeriodTick = 0;
             if (Period == Period.FirstHalf)
@@ -895,6 +899,7 @@ namespace Hadaf.Sim.Match
             h.Add(_rng.State); h.Add(_aiRng.State); h.Add(_ballRng.State);
             HashLaws(ref h);
             HashShootout(ref h);
+            if (Drill) h.Add(BallDead ? _inNet ? 2 : 1 : 0);
             Brain.Hash(ref h);
             Ball.Hash(ref h);
             for (int i = 0; i < Players.Length; i++) { h.Add(Players[i].Pos); h.Add(Players[i].Vel); h.Add(Players[i].Heading); h.Add(Players[i].Target); }

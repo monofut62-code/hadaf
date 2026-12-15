@@ -33,21 +33,21 @@ Begin MonoManager ReloadAssembly
 <RI> Initializing input.
 Using Windows.Gaming.Input
 <RI> Input initialized.
-Direct3D: detected that IDXGISwapChain::GetFrameStatistics is broken (it does not return proper timestamps). Delta time will now be calculated using cpu-side time stampling until the game window is moved.
-UnloadTime: 2.789800 ms
+UnloadTime: 2.324400 ms
 Unloading 6 Unused Serialized files (Serialized files now loaded: 0)
-UnloadTime: 0.817100 ms
-Unloading 6 unused Assets to reduce memory usage. Loaded Objects now: 1702.
-Total: 2.124800 ms (FindLiveObjects: 0.203600 ms CreateObjectMapping: 0.051000 ms MarkObjects: 1.787900 ms  DeleteObjects: 0.053600 ms)
+UnloadTime: 0.523700 ms
+Unloading 6 unused Assets to reduce memory usage. Loaded Objects now: 1707.
+Total: 1.706000 ms (FindLiveObjects: 0.080000 ms CreateObjectMapping: 0.024700 ms MarkObjects: 1.514600 ms  DeleteObjects: 0.058300 ms)
 
 HADAF_MATCH teams=graybox side=Home seed=7 half=60 difficulty=3
 HADAF_CROWD people=28508 seats=36355 chunks=30
 HADAF_STADIUM built loop=150 tris=39166
 HADAF_AUDIO crowd_clips=8/8 synth=9 rate=48000
-HADAF_AUDIO_STATS kicks=138 whistles=6 posts=0 nets=0 bounces=11 cheers=0 reactions=1
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.hadafreplay ticks=7200 final=2c952f4bb76654d3
+HADAF_REF tick=1494 banner=hud.advantage
+HADAF_AUDIO_STATS kicks=105 whistles=6 posts=0 nets=0 bounces=12 cheers=0 reactions=1
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.hadafreplay ticks=7200 final=4fc3311121cb44ce
 HADAF_FUNC done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.txt
-HADAF_AUDIO_STATS kicks=138 whistles=6 posts=0 nets=0 bounces=11 cheers=0 reactions=1
+HADAF_AUDIO_STATS kicks=105 whistles=6 posts=0 nets=0 bounces=12 cheers=0 reactions=1
 [Physics::Module] Cleanup current backend.
 [Physics::Module] Id: 0xf2b8ea05
 Input System module state changed to: ShutdownInProgress.

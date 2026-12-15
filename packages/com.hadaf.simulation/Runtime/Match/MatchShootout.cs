@@ -288,13 +288,7 @@ namespace Hadaf.Sim.Match
                 if (KickStage != KickStage.Flight)
                 {
                     // The net takes the ball's speed.
-                    if (KickScored)
-                    {
-                        float deep = NetBottom + (NetTop - NetBottom) * Math.Min(1f, Ball.Pos.Y / r.GoalHeight) - Ball.Radius;
-                        if (Ball.Pos.X > HalfLength + deep && Ball.Vel.X > 0f) Ball.Vel = new Vec3(-0.1f * Ball.Vel.X, Math.Min(0f, Ball.Vel.Y), Ball.Vel.Z * 0.2f);
-                        if (Math.Abs(Ball.Pos.Z) > r.GoalWidth * 0.5f - Ball.Radius && Ball.Pos.Z * Ball.Vel.Z > 0f) Ball.Vel = new Vec3(Ball.Vel.X, Ball.Vel.Y, -0.1f * Ball.Vel.Z);
-                        if (Ball.Pos.Y > r.GoalHeight - Ball.Radius && Ball.Vel.Y > 0f) Ball.Vel = new Vec3(Ball.Vel.X, 0f, Ball.Vel.Z);
-                    }
+                    BallBehindLine(KickScored);
                     continue;
                 }
                 if (Save(prev)) { if (KeeperHolding >= 0) Decide(false); continue; }

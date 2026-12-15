@@ -14,6 +14,7 @@
 
 - Penalty shootout, as a mode of its own and after extra time in knockout matches: Law 10 order and sudden death, aim and power for the taker, steps and dives for the keeper, its own camera, kick and dive animations, a row of kicks for each team (`MatchShootout.cs`). Matches without one, and the golden hash, are unchanged. Matches played in the background are still decided from the attributes. `-shootout` starts one directly; `run-shell.ps1 -Part pens` tests it alone.
 - Goal nets.
+- Training: four scored drills (passing, shooting, dribbling, defending) with bronze, silver and gold, at five levels, and the best score of each until the game is closed. The simulation gained only "start from this state" (`MatchDrill.cs`); the rules of a drill are in `TrainingDrill.cs`. Matches and the golden hash are unchanged. `-drill passing` starts one directly; `run-shell.ps1 -Part training` tests them alone.
 
 ### Changed
 - The match player opens on the title screen. Any match flag (for example `-match`, `-seed 1`, `-functest`) still starts the match directly, as before.

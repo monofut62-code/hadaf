@@ -17,6 +17,7 @@ using Hadaf.Sim.Events;
 using Hadaf.Sim.Input;
 using Hadaf.Sim.Match;
 using Hadaf.Sim.Players;
+using Hadaf.Sim.Training;
 using Hadaf.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -28,6 +29,7 @@ namespace Hadaf.Modes
     /// recorded (seed + one command per tick + the state hash after every tick) and can be replayed.
     /// Command line:
     ///   -seed n           match seed (default: from the clock; always written to the recording)
+    ///   -drill kind       a training drill: passing, shooting, dribbling or defending
     ///   -halfseconds n    graybox half length (default from data/config/clocks.json)
     ///   -replay file      play a recording instead of live input
     ///   -verify           with -replay: run as fast as possible, compare the hash at every tick, log, quit
@@ -119,7 +121,7 @@ namespace Hadaf.Modes
         bool RunSetup()
         {
             if (Setup == null) return false;
-            if (HumanInput.CancelPressed()) { Debug.Log("HADAF_PAD setup cancelled"); Setup = null; if (Hud) Hud.SetPadPrompt(null, 0, 0); return false; }
+            if (HumanInput.CancelPressed()) { Debug.Log("HADAF_PAD setup cancelled"); Setup = null; if (Hud) Hud.SetPadPrompt(null, 0, 0); return true; }      // this frame is used up: the same Esc must not also open the pause menu
             Setup.Poll();
             if (Setup.Done)
             {
@@ -140,8 +142,9 @@ namespace Hadaf.Modes
             _cl = CommandLine.Current;
             _cfg = ConfigSource.LoadSim();
             Request = _cl.Has("replay") ? null : GameFlow.Request;
-            if (MenuOwned) { _cfg.Clock.MatchHalfSeconds = Request.HalfSeconds; _difficulty = Request.Difficulty; _side = Request.Side; _extraTime = _pens = Request.Fixture != null && Request.Fixture.Knockout; _pensOnly = Request.Shootout; }
+            if (MenuOwned) { _cfg.Clock.MatchHalfSeconds = Request.HalfSeconds; _difficulty = Request.Difficulty; _side = Request.Side; _extraTime = _pens = Request.Fixture != null && Request.Fixture.Knockout; _pensOnly = Request.Shootout; _drill = Request.Drill; }
             if (_cl.Has("shootout")) _pensOnly = true;
+            if (_cl.Has("drill")) _drill = (DrillKind)Enum.Parse(typeof(DrillKind), _cl.Get("drill", "passing"), true);
             if (_cl.Has("halfseconds")) _cfg.Clock.MatchHalfSeconds = (int)_cl.Get("halfseconds", (float)_cfg.Clock.MatchHalfSeconds);
             if (_cl.Has("difficulty")) _difficulty = Math.Max(1, Math.Min(5, (int)_cl.Get("difficulty", 3f)));
             QualitySettings.vSyncCount = 1;
@@ -150,7 +153,7 @@ namespace Hadaf.Modes
             {
                 _replay = Replay.Load(_cl.Get("replay", ""));
                 _cfg.Clock.MatchHalfSeconds = _replay.HalfSeconds;
-                _difficulty = _replay.Difficulty; _side = _replay.Side; _extraTime = _replay.ExtraTime; _pens = _replay.Shootout; _pensOnly = _replay.ShootoutOnly;
+                _difficulty = _replay.Difficulty; _side = _replay.Side; _extraTime = _replay.ExtraTime; _pens = _replay.Shootout; _pensOnly = _replay.ShootoutOnly; _drill = _replay.Drill;
                 LoadTeams(_replay.Teams);
                 _replayMismatches = 0;
                 if (_cl.Has("verify")) { MaxTicksPerFrame = 100000; QualitySettings.vSyncCount = 0; }
@@ -170,6 +173,9 @@ namespace Hadaf.Modes
         bool _extraTime;                                   // a knockout match
         Vec3 _aimShown;
         bool _pens, _pensOnly;                             // a shootout when it stays level; nothing but the shootout
+        DrillKind? _drill; int _drillStart;                // training, and the attempt on screen
+        /// The drill being played, or null in a match.
+        public TrainingDrill Drill { get; private set; }
         string _teamsCode = "graybox"; Formation[] _formations;
 
         /// "graybox", or two clubs and their kits (ClubMatch): line-ups, formations and kit colours.
@@ -188,7 +194,7 @@ namespace Hadaf.Modes
 
         void OnGoal()
         {
-            if (!InstantReplays) return;
+            if (!InstantReplays || Drill != null) return;
             _rpGoalTick = Sim.Tick; _rpWait = 2.0f;                      // let the live celebration run first
         }
 
@@ -254,26 +260,31 @@ namespace Hadaf.Modes
             if (_formations != null && Sim.Brain is FootballBrain b) for (int t = 0; t < 2; t++) b.Teams[t].Formation = _formations[t];
             if (_side == TeamSide.Away) Sim.SetControl(0, Sim.NearestToBall(TeamSide.Away, -1));      // the simulation starts with Home
             Debug.Log($"HADAF_MATCH teams={_teamsCode} side={_side} seed={seed} half={_cfg.Clock.MatchHalfSeconds} difficulty={_difficulty}");
-            Sim.Events.Subscribe<GoalScored>(e => { Banner("hud.goal", 2.5f); OnGoal(); });
+            Sim.Events.Subscribe<GoalScored>(e => { if (Drill == null) Banner("hud.goal", 2.5f); OnGoal(); });
             Sim.Events.Subscribe<PeriodChanged>(e => { if (e.Period == (byte)Period.ExtraFirst) Banner("hud.extra_time", 3f); if (e.Period == (byte)Period.Shootout) Banner("hud.shootout", 2.5f); });
             Sim.Events.Subscribe<PenaltyTaken>(e => Banner(e.Scored ? "hud.goal" : Sim.LastTouchPlayer == Sim.KickKeeper ? "hud.saved" : "hud.missed", 2f));
             // Referee decisions (M3): cards, offside and advantage.
             Sim.Events.Subscribe<FoulCommitted>(e =>
             {
+                if (Drill != null) return;                                 // the drill's own call says it
                 if (e.Card == CardColour.Yellow) Banner("hud.card.yellow", 2.5f);
                 else if (e.Card == CardColour.SecondYellow || e.Card == CardColour.Red) Banner("hud.card.red", 3f);
             });
-            Sim.Events.Subscribe<OffsideCalled>(e => Banner("hud.offside", 2.5f));
+            Sim.Events.Subscribe<OffsideCalled>(e => { if (Drill == null) Banner("hud.offside", 2.5f); });
             Sim.Events.Subscribe<AdvantagePlayed>(e => Banner("hud.advantage", 1.5f));
             // Shirt names: the players' fictional names from the English table (printed in Latin capitals).
             var shirtNames = Hadaf.Localisation.StringTable.FromJson(ConfigSource.Read("loc/en.json"));
             View.ShirtName = i => shirtNames.Strings.TryGetValue(Sim.Teams.Players[i].NameKey ?? "", out var n) ? n : null;
             Report = new MatchReport(Sim);
             if (_pensOnly) Sim.StartShootout();
+            Drill = _drill.HasValue ? new TrainingDrill(Sim, _drill.Value, seed) : null;
+            if (Drill != null) MatchView.EmptyStands = true;
+            _drillStart = 1;
             View.Bind(Sim);
             if (_audio == null && !MatchAudio.Disabled())
             {
                 _audio = gameObject.AddComponent<MatchAudio>();
+                _audio.NoCrowd = Drill != null;
                 _audio.Bind(Sim, BroadcastCamera ? BroadcastCamera.GetComponent<Camera>() : null);
                 if (_cl != null && _cl.Has("audiorecord"))
                 {
@@ -284,7 +295,7 @@ namespace Hadaf.Modes
             else if (_audio) _audio.Bind(Sim, null);
             if (BroadcastCamera) BroadcastCamera.Target = View.Ball;
             if (Hud) Hud.SetTeams(_teams.HomeClubKey, _teams.AwayClubKey);
-            _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = _teamsCode, Difficulty = _difficulty, Side = _side, ExtraTime = _extraTime, Shootout = _pens, ShootoutOnly = _pensOnly };
+            _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = _teamsCode, Difficulty = _difficulty, Side = _side, ExtraTime = _extraTime, Shootout = _pens, ShootoutOnly = _pensOnly, Drill = _drill };
             _saved = false; _acc = 0f; Paused = false;
             _rpPass = 0; _rpGoalTick = -1;
         }
@@ -365,6 +376,7 @@ namespace Hadaf.Modes
             bool aiming = _replay == null && Sim.Period == Period.Shootout && Sim.KickStage <= KickStage.RunUp && Sim.ControlledBy(0) == Sim.Taker;
             if (aiming) { var st = _input.Stick(); if (Sim.KickStage == KickStage.Ready || st.magnitude > 0.3f) _aimShown = new Vec3(st.y, 0f, -st.x); }
             View.SetAim(aiming ? Sim.AimAt(_aimShown) : (Vec3?)null);
+            if (Drill != null) View.SetDrill(Drill.Gates, Drill.NextGate, Drill.Over ? -1 : Drill.Target);
             FocusCamera();
             UpdateHud(now);
         }
@@ -408,11 +420,13 @@ namespace Hadaf.Modes
                 if (Sim.Period == Period.Shootout) cmd = Turned(cmd);
             }
             Sim.Step(new InputFrame { Tick = next, Commands = new[] { cmd } });
+            Drill?.AfterStep();
             ulong h = Sim.StateHash();
             if (_replay != null) { if (h != _replay.Hashes[next - 1]) { if (_replayMismatches == 0) Debug.LogError($"HADAF_REPLAY first mismatch at tick {next}"); _replayMismatches++; } }
             else _record.Add(cmd, h);
             Report.Observe();
             View.Capture();
+            if (Drill != null && Drill.Starts != _drillStart) { _drillStart = Drill.Starts; View.Capture(); if (BroadcastCamera) BroadcastCamera.Cut(); }     // a new attempt: everyone is elsewhere at once
         }
 
         /// Behind the taker the screen's right is -Z and its top is towards the goal (+X).
@@ -433,6 +447,7 @@ namespace Hadaf.Modes
         void UpdateHud(float now)
         {
             if (!Hud) return;
+            if (Drill != null) { UpdateDrillHud(now); return; }
             var pk = Sim.Penalties;
             if (pk != null && Sim.ShootoutOnly) Hud.SetScore(pk.Goals(TeamSide.Home), pk.Goals(TeamSide.Away));       // nothing else to count
             else Hud.SetScore(Sim.HomeGoals, Sim.AwayGoals);
@@ -449,6 +464,20 @@ namespace Hadaf.Modes
             else if (_bannerKey != null && now < _bannerUntil) banner = _bannerKey;
             else if (Sim.RestartPending && Sim.Period != Period.Shootout) banner = RestartKey(Sim.LastRestart.Type);
             Hud.SetBanner(banner);
+            Hud.SetPaused(Paused && !MenuOwned);
+            Hud.SetCharge(_input.Charge(now));
+        }
+
+        void UpdateDrillHud(float now)
+        {
+            var d = Drill;
+            Hud.SetDrill(TrainingText.Name(d.Kind), d.Score, d.Attempt, d.Attempts, Mathf.CeilToInt(d.SecondsLeft));
+            Hud.SetHint(TrainingText.Name(d.Kind) + ".how");
+            // A pass or a gate flashes by; what ends an attempt stays until the next one.
+            float since = (Sim.Tick - d.CallTick) * Sim.Config.Clock.GameplayDt;
+            if (d.Over) Hud.SetBanner("training.over");
+            else if (d.CallTick >= 0 && since < (Sim.BallDead ? 1.3f : 0.8f)) Hud.SetBanner(TrainingText.Call(d.Call), d.CallPoints);
+            else Hud.SetBanner(_bannerKey != null && now < _bannerUntil ? _bannerKey : null);
             Hud.SetPaused(Paused && !MenuOwned);
             Hud.SetCharge(_input.Charge(now));
         }
@@ -488,7 +517,7 @@ namespace Hadaf.Modes
     /// Format 1 files (M2) have no difficulty and load as level 3; their hashes predate the M3 AI and no longer match.
     public sealed class Replay
     {
-        public ulong Seed; public int HalfSeconds; public string Teams = "graybox"; public int Difficulty = 3; public TeamSide Side = TeamSide.Home; public bool ExtraTime, Shootout, ShootoutOnly;
+        public ulong Seed; public int HalfSeconds; public string Teams = "graybox"; public int Difficulty = 3; public TeamSide Side = TeamSide.Home; public bool ExtraTime, Shootout, ShootoutOnly; public DrillKind? Drill;
         public readonly List<PlayerCommand> Commands = new List<PlayerCommand>();
         public readonly List<ulong> Hashes = new List<ulong>();
         public int Ticks => Commands.Count;
@@ -498,7 +527,7 @@ namespace Hadaf.Modes
         public void Save(string path)
         {
             var sb = new StringBuilder(Ticks * 32);
-            sb.Append("HADAFREPLAY 2 seed=").Append(Seed).Append(" half=").Append(HalfSeconds).Append(" teams=").Append(Teams).Append(" difficulty=").Append(Difficulty).Append(Side == TeamSide.Away ? " side=away" : "").Append(ExtraTime ? " extra=1" : "").Append(ShootoutOnly ? " shootout=only" : Shootout ? " shootout=1" : "").Append(" ticks=").Append(Ticks).Append('\n');
+            sb.Append("HADAFREPLAY 2 seed=").Append(Seed).Append(" half=").Append(HalfSeconds).Append(" teams=").Append(Teams).Append(" difficulty=").Append(Difficulty).Append(Side == TeamSide.Away ? " side=away" : "").Append(ExtraTime ? " extra=1" : "").Append(ShootoutOnly ? " shootout=only" : Shootout ? " shootout=1" : "").Append(Drill.HasValue ? " drill=" + Drill.Value.ToString().ToLowerInvariant() : "").Append(" ticks=").Append(Ticks).Append('\n');
             for (int i = 0; i < Ticks; i++)
             {
                 var c = Commands[i];
@@ -520,6 +549,7 @@ namespace Hadaf.Modes
                 else if (part == "extra=1") r.ExtraTime = true;
                 else if (part == "shootout=1") r.Shootout = true;
                 else if (part == "shootout=only") r.ShootoutOnly = true;
+                else if (part.StartsWith("drill=")) r.Drill = (DrillKind)Enum.Parse(typeof(DrillKind), part.Substring(6), true);
                 else if (part == "side=away") r.Side = TeamSide.Away;
                 else if (part.StartsWith("difficulty=")) r.Difficulty = int.Parse(part.Substring(11), CultureInfo.InvariantCulture);
             }

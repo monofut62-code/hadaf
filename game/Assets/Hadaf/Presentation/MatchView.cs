@@ -5,6 +5,7 @@ using Hadaf.Sim;
 using Hadaf.Sim.Data;
 using Hadaf.Sim.Match;
 using Hadaf.Sim.Players;
+using Hadaf.Sim.Training;
 using UnityEngine;
 
 namespace Hadaf.Presentation
@@ -273,6 +274,8 @@ namespace Hadaf.Presentation
 
         /// Draw the reference character when the flag is absent (matches started from the menu).
         public static bool DefaultCharacters;
+        /// Training is played without a crowd.
+        public static bool EmptyStands;
 
         public static bool CharactersRequested()
         {
@@ -297,7 +300,7 @@ namespace Hadaf.Presentation
             string look = LookSettings.Lighting == "" ? "day" : LookSettings.Lighting;
             if (!Stadium.Disabled() && unlit)
             {
-                Stadium.Build(transform, rules.PitchLength, rules.PitchWidth, PitchMaterial.shader, unlit, look == "evening" || look == "night", CrowdMaterial);
+                Stadium.Build(transform, rules.PitchLength, rules.PitchWidth, PitchMaterial.shader, unlit, look == "evening" || look == "night", EmptyStands ? null : CrowdMaterial);
                 Light sun = null;
                 foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional && l.shadows != LightShadows.None) { sun = l; break; }
                 // The sky's sun sits where the scene's sun light comes from (at night: the moonless sky, sun unused).
@@ -456,6 +459,7 @@ namespace Hadaf.Presentation
         void RenderReferee(float alpha)
         {
             if (!_referee) return;
+            if (_sim.Drill) { if (_referee.gameObject.activeSelf) _referee.gameObject.SetActive(false); return; }
             var p = Vector3.LerpUnclamped(_refPrev, _refCur, alpha);
             _referee.localPosition = p;
             var toBall = _ball.localPosition - p; toBall.y = 0f;
@@ -477,6 +481,12 @@ namespace Hadaf.Presentation
             _lastViewTime = viewTime;
             for (int i = 0; i < _players.Length; i++)
             {
+                if (_sim.Drill)
+                {
+                    bool on = !_sim.Absent(i);
+                    if (_players[i].gameObject.activeSelf != on) _players[i].gameObject.SetActive(on);
+                    if (!on) continue;
+                }
                 _players[i].localPosition = Vector3.LerpUnclamped(_prev[i], _cur[i], alpha);
                 float h = Mathf.LerpAngle(_hPrev[i] * Mathf.Rad2Deg, _hCur[i] * Mathf.Rad2Deg, alpha);
                 _players[i].localRotation = Quaternion.Euler(0f, 90f - h, 0f);    // heading 0 = +X
@@ -508,6 +518,87 @@ namespace Hadaf.Presentation
                 _marker.gameObject.SetActive(_markerTarget >= 0);
                 if (_markerTarget >= 0) { var p = _players[_markerTarget].localPosition; _marker.localPosition = new Vector3(p.x, 0.02f, p.z); }
             }
+            if (_targetRing && _drillTarget >= 0) { var p = _players[_drillTarget].localPosition; _targetRing.localPosition = new Vector3(p.x, 0.025f, p.z); }
+        }
+
+        // ---- training: the cones of the dribbling course, and a ring under the marked teammate
+        Transform _targetRing; int _drillTarget = -1, _gateShown = -1;
+        Renderer[] _gateStrips; Material _gateNext, _gateLater;
+        static readonly Color Amber = new Color(1f, 0.72f, 0.1f);
+
+        public void SetDrill(System.Collections.Generic.IReadOnlyList<DrillGate> gates, int next, int target)
+        {
+            var unlit = MarkerMaterial ? MarkerMaterial.shader : Shader.Find("Universal Render Pipeline/Unlit");
+            Material Flat(Color c) { var m = new Material(unlit); m.SetColor("_BaseColor", c); return m; }
+            if (gates.Count > 0 && _gateStrips == null)
+            {
+                _gateNext = Flat(Amber); _gateLater = Flat(new Color(0.85f, 0.9f, 0.85f));
+                var lit = new Material(PitchMaterial.shader); lit.SetColor("_BaseColor", new Color(1f, 0.35f, 0.05f));
+                var cone = ConeMesh();
+                _gateStrips = new Renderer[gates.Count];
+                for (int g = 0; g < gates.Count; g++)
+                {
+                    var at = ToUnity(gates[g].Pos);
+                    foreach (float s in new[] { -1f, 1f })
+                    {
+                        var c = new GameObject("Cone", typeof(MeshFilter), typeof(MeshRenderer));
+                        c.transform.SetParent(transform, false); c.transform.localPosition = at + Vector3.forward * (s * (DrillGate.HalfWidth + 0.2f));
+                        c.GetComponent<MeshFilter>().sharedMesh = cone; c.GetComponent<MeshRenderer>().sharedMaterial = lit;
+                    }
+                    var strip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    Destroy(strip.GetComponent<Collider>());
+                    strip.name = "GateLine"; strip.transform.SetParent(transform, false);
+                    strip.transform.localPosition = at + Vector3.up * 0.012f; strip.transform.localScale = new Vector3(0.14f, 0.01f, 2f * DrillGate.HalfWidth);
+                    _gateStrips[g] = strip.GetComponent<Renderer>(); _gateStrips[g].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                _gateShown = -1;
+            }
+            if (_gateStrips != null && _gateShown != next)
+            {
+                _gateShown = next;
+                for (int g = 0; g < _gateStrips.Length; g++)
+                {
+                    _gateStrips[g].enabled = g >= next; _gateStrips[g].sharedMaterial = g == next ? _gateNext : _gateLater;
+                    var s = _gateStrips[g].transform.localScale; s.x = g == next ? 0.3f : 0.12f; _gateStrips[g].transform.localScale = s;
+                }
+            }
+            if (target >= 0 && !_targetRing)
+            {
+                var go = new GameObject("MarkedPlayer", typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(transform, false);
+                go.GetComponent<MeshFilter>().sharedMesh = RingMesh(0.75f, 1.05f);
+                var r = go.GetComponent<MeshRenderer>(); r.sharedMaterial = Flat(Amber); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _targetRing = go.transform;
+            }
+            _drillTarget = target;
+            if (_targetRing) _targetRing.gameObject.SetActive(target >= 0);
+        }
+
+        static Mesh ConeMesh()
+        {
+            const int N = 16; const float R = 0.17f, Top = 0.035f, H = 0.42f;
+            var v = new System.Collections.Generic.List<Vector3>(); var t = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < N; i++)
+            {
+                float a = 2f * Mathf.PI * i / N, b = 2f * Mathf.PI * (i + 1) / N; int k = v.Count;
+                var da = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); var db = new Vector3(Mathf.Cos(b), 0f, Mathf.Sin(b));
+                v.Add(da * R); v.Add(db * R); v.Add(db * Top + Vector3.up * H); v.Add(da * Top + Vector3.up * H); v.Add(Vector3.up * H);
+                t.AddRange(new[] { k, k + 2, k + 1, k, k + 3, k + 2, k + 3, k + 4, k + 2 });
+            }
+            var m = new Mesh { name = "Cone" }; m.SetVertices(v); m.SetTriangles(t, 0); m.RecalculateNormals(); return m;
+        }
+
+        static Mesh RingMesh(float inner, float outer)
+        {
+            const int N = 40; var v = new Vector3[N * 2]; var t = new int[N * 6];
+            for (int i = 0; i < N; i++)
+            {
+                float a = 2f * Mathf.PI * i / N; var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                v[2 * i] = d * inner; v[2 * i + 1] = d * outer;
+                int n = (i + 1) % N, k = 6 * i;
+                t[k] = 2 * i; t[k + 1] = 2 * n + 1; t[k + 2] = 2 * i + 1; t[k + 3] = 2 * i; t[k + 4] = 2 * n; t[k + 5] = 2 * n + 1;
+            }
+            var m = new Mesh { name = "Ring" }; m.vertices = v; m.triangles = t; m.RecalculateNormals(); return m;
         }
 
         // When the foot meets the ball in the kick clip, and where in the dive clips his standing foot pushes off (CharacterLabTests.ActionSheet).
@@ -567,6 +658,7 @@ namespace Hadaf.Presentation
             foreach (var nmesh in _numberMeshes) Destroy(nmesh);
             _numberMeshes.Clear();
             _kits = null;
+            _targetRing = null; _drillTarget = -1; _gateStrips = null; _gateShown = -1;
             _marker = null; _aim = null; _aimAt = null; _markerTarget = -1; _anim = null; _lastViewTime = -1;
             _bufPos = null; _bufNewest = -1; InReplay = false;
         }

@@ -103,7 +103,7 @@ namespace Hadaf.Sim.AI
             return PlayerCommand.FromStick(255, move.X, move.Z, held, power);
         }
 
-        static PlayerCommand GoTo(MatchSimulation s, int i, Vec3 target, float sprintBeyond = 10f)
+        internal static PlayerCommand GoTo(MatchSimulation s, int i, Vec3 target, float sprintBeyond = 10f)
         {
             Vec3 d = (target - s.Players[i].Pos).Flat;
             float dist = d.Length;

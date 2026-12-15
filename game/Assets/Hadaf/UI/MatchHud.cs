@@ -23,10 +23,11 @@ namespace Hadaf.UI
         string _hintKey = "hud.controls";
         Label _padTitle, _padStep, _padProgress, _padHint;
         string _padStepKey; int _padN, _padTotal;
-        Label _home, _away, _homeScore, _awayScore, _clock, _period, _banner, _pauseText, _controls;
+        Label _home, _away, _homeScore, _awayScore, _clock, _period, _banner, _pauseText, _controls, _dash;
         string _homeKey = "club.atlas_athletic", _awayKey = "club.wadi_rovers";
         string _periodKey = "hud.first_half", _bannerKey;
-        int _hs, _as, _seconds;
+        int _hs, _as, _seconds, _bannerPoints;
+        string _drillKey; int _ball, _balls;
 
         public string Locale => _loc?.Table.Locale;
         /// Hidden while a menu is over the match.
@@ -75,7 +76,7 @@ namespace Hadaf.UI
             _bar.style.paddingLeft = 16; _bar.style.paddingRight = 16; _bar.style.paddingTop = 8; _bar.style.paddingBottom = 8;
             root.Add(_bar);
             _home = L(_bar, 24, Text); _homeScore = L(_bar, 30, Accent); _homeScore.style.marginLeft = 12; _homeScore.style.marginRight = 6;
-            var dash = L(_bar, 30, TextDim); dash.text = "–";
+            _dash = L(_bar, 30, TextDim); _dash.text = "–";
             _awayScore = L(_bar, 30, Amber); _awayScore.style.marginLeft = 6; _awayScore.style.marginRight = 12;
             _away = L(_bar, 24, Text);
             _clock = L(_bar, 26, Text); _clock.style.marginLeft = 28;
@@ -164,7 +165,17 @@ namespace Hadaf.UI
         /// The controls line at the bottom.
         public void SetHint(string key) { if (key == _hintKey) return; _hintKey = key; Refresh(); }
 
-        public void SetBanner(string key) { if (key == _bannerKey) return; _bannerKey = key; Refresh(); }
+        /// Points stand behind the text when there are any (training).
+        public void SetBanner(string key, int points = 0) { if (key == _bannerKey && points == _bannerPoints) return; _bannerKey = key; _bannerPoints = points; Refresh(); }
+
+        /// Training: the drill, the points, the time left and which ball it is (balls 0: the drill runs against the clock).
+        public void SetDrill(string key, int score, int ball, int balls, int seconds)
+        {
+            if (key == _drillKey && score == _hs && ball == _ball && balls == _balls && seconds == _seconds) return;
+            _drillKey = key; _hs = score; _ball = ball; _balls = balls; _seconds = seconds;
+            _dash.style.display = _awayScore.style.display = _away.style.display = DisplayStyle.None;
+            Refresh();
+        }
 
         /// Controller setup overlay: step key (null hides it), step number and step count.
         public void SetPadPrompt(string step, int n, int total)
@@ -191,7 +202,8 @@ namespace Hadaf.UI
             _awayScore.text = Bidi.Isolate(Digits.Apply(_as.ToString(System.Globalization.CultureInfo.InvariantCulture), _loc.Numerals));
             _clock.text = Bidi.Isolate(Digits.Apply($"{_seconds / 60:00}:{_seconds % 60:00}", _loc.Numerals));
             _period.text = _loc.Get(_periodKey);
-            _banner.text = string.IsNullOrEmpty(_bannerKey) ? "" : _loc.Get(_bannerKey);
+            if (_drillKey != null) { _home.text = _loc.Get(_drillKey); _period.text = _balls > 0 ? _loc.Format("training.ball", ("n", _ball), ("total", _balls)) : ""; }
+            _banner.text = string.IsNullOrEmpty(_bannerKey) ? "" : _loc.Get(_bannerKey) + (_bannerPoints > 0 ? "  " + Bidi.Isolate(Digits.Apply("+" + _bannerPoints, _loc.Numerals)) : "");
             _pauseText.text = _loc.Get("hud.paused");
             _controls.text = _loc.Get(_hintKey);
             // The shootout is played close to the grass: its hints need a ground of their own and a larger size.

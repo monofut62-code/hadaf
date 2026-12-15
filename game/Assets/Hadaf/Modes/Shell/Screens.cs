@@ -5,6 +5,7 @@ using Hadaf.Sim.Competition;
 using Hadaf.Sim.Diagnostics;
 using Hadaf.Sim.Events;
 using Hadaf.Sim.Players;
+using Hadaf.Sim.Training;
 using Hadaf.UI;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -249,7 +250,7 @@ namespace Hadaf.Modes
             System.Action To(CompetitionRun run, System.Func<MenuScreen> setup) => () => Host.Open(run == null ? setup() : _flow.ScreenOf(run));
             var r1 = Row(); Tile(r1, "menu.tournament", Stage(_flow.Cup, "menu.tournament.sub"), To(_flow.Cup, () => new TournamentSetupScreen(_flow)), true);
             Tile(r1, "menu.league", Stage(_flow.League, "menu.league.sub"), To(_flow.League, () => new LeagueSetupScreen(_flow)), false);
-            var r2 = Row(); Tile(r2, "menu.penalties", L.Get("menu.penalties.sub"), () => Host.Open(new TeamSelectScreen(_flow, true)), true); Tile(r2, "menu.training", later, null, false);
+            var r2 = Row(); Tile(r2, "menu.penalties", L.Get("menu.penalties.sub"), () => Host.Open(new TeamSelectScreen(_flow, true)), true); Tile(r2, "menu.training", L.Get("menu.training.sub"), () => Host.Open(new TrainingScreen(_flow)), false);
             var r3 = Row(true); Tile(r3, "menu.settings", later, null, true); Tile(r3, "menu.quit", null, Cancel, false);
 
             var last = _flow.LastResult;
@@ -273,15 +274,15 @@ namespace Hadaf.Modes
 
     public sealed class LoadingScreen : MenuScreen
     {
-        readonly MatchTeams _teams;
-        public LoadingScreen(MatchRequest rq) { _teams = rq.LoadTeams(); }
+        readonly MatchTeams _teams; readonly DrillKind? _drill;
+        public LoadingScreen(MatchRequest rq) { _teams = rq.LoadTeams(); _drill = rq.Drill; }
         public override void Cancel() { }
         public override UiControl Build(UiContext ctx, VisualElement root)
         {
             Parts.Backdrop(ctx, root);
             var box = UiContext.Box(root, FlexDirection.Column);
             box.style.flexGrow = 1; box.style.justifyContent = Justify.Center; box.style.alignItems = Align.Stretch;
-            foreach (var key in new[] { _teams.HomeClubKey, _teams.AwayClubKey })
+            foreach (var key in _drill.HasValue ? new[] { "menu.training", TrainingText.Name(_drill.Value) } : new[] { _teams.HomeClubKey, _teams.AwayClubKey })
             {
                 var l = ctx.TextKey(box, key, UiContext.Display, ctx.Colours.Text, true);
                 Parts.Centre(l); l.style.marginBottom = 24f;
@@ -314,13 +315,26 @@ namespace Hadaf.Modes
                 return b;
             }
             var resume = Item("pause.resume", _flow.ResumeMatch, true);
-            Item("pause.restart", () => Host.Ask("pause.restart.title", "pause.restart.body", "pause.restart", _flow.Restart));
+            var drill = _flow.Match ? _flow.Match.Drill : null;          // nothing is lost by leaving a drill: it does not ask
+            if (drill != null) Item("training.restart", _flow.Restart);
+            else Item("pause.restart", () => Host.Ask("pause.restart.title", "pause.restart.body", "pause.restart", _flow.Restart));
             Item("settings.language.toggle", Host.ToggleLocale);
             bool cup = GameFlow.Request?.Fixture != null;
-            Item("pause.leave", () => Host.Ask("pause.leave.title", cup ? "cup.leave.body" : "pause.leave.body", "pause.leave", _flow.QuitToMenu));
+            if (drill != null) Item("training.leave", _flow.QuitToMenu);
+            else Item("pause.leave", () => Host.Ask("pause.leave.title", cup ? "cup.leave.body" : "pause.leave.body", "pause.leave", _flow.QuitToMenu));
 
             var side = UiContext.Box(body, FlexDirection.Column);
             side.style.flexGrow = 1; side.style.flexBasis = 0; side.style.alignItems = Align.Stretch;
+            if (drill != null)
+            {
+                side.style.justifyContent = Justify.Center;
+                Parts.Centre(ctx.TextKey(side, TrainingText.Name(drill.Kind), UiContext.Title, ctx.Colours.Text, true));
+                Parts.Centre(ctx.Text(side, ctx.Loc.Format("training.points", ("n", drill.Score)), UiContext.Headline, ctx.Colours.Accent, true));
+                var medals = new MedalRow(ctx, side, drill.Kind, drill.Score, 44f); medals.style.alignSelf = Align.Center; medals.style.marginTop = 20f;
+                var how = ctx.TextKey(side, TrainingText.Name(drill.Kind) + ".how", UiContext.LabelSize, ctx.Colours.TextDim); Parts.Centre(how); how.style.marginTop = 36f;
+                new UiHintBar(ctx, root);
+                return resume;
+            }
             var pk = _flow.Match ? _flow.Match.Sim.Penalties : null;
             var score = pk == null ? default : new MatchScore { HomePenalties = pk.Goals(TeamSide.Home), AwayPenalties = pk.Goals(TeamSide.Away) };
             if (pk != null) Parts.Centre(ctx.TextKey(side, "hud.shootout", UiContext.LabelSize, ctx.Colours.TextDim));
