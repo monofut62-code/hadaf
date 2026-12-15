@@ -21,7 +21,7 @@ namespace Hadaf.Sim.Match
     }
 
     /// Match periods (Law 7). Graybox halves last ClockConfig.MatchHalfSeconds of game time.
-    public enum Period : byte { FirstHalf = 1, SecondHalf = 2, FullTime = 3 }
+    public enum Period : byte { FirstHalf = 1, SecondHalf = 2, FullTime = 3, ExtraFirst = 4, ExtraSecond = 5 }
 
     /// Deterministic match simulation (M2: control, possession, passing, shooting, goalkeeper,
     /// tackling and fouls, restarts, clock and halves, placeholder team behaviour). Owns all mutable match state.
@@ -55,6 +55,21 @@ namespace Hadaf.Sim.Match
         /// Ticks played in the current period.
         public int PeriodTick { get; private set; }
         public int HalfTicks => Config.Clock.MatchHalfSeconds * Config.Clock.GameplayHz;
+        /// Knockout matches (set before the first Step): a draw after 90 minutes goes on for two periods of 15 (Laws 7
+        /// and 10). Off, the match is exactly as before.
+        public bool ExtraTime;
+        /// True from the start of extra time, and after full time if there was any.
+        public bool PlayedExtraTime { get; private set; }
+        /// Time on the 90-minute clock in football seconds, whatever the real length of a half.
+        public int ClockSeconds
+        {
+            get
+            {
+                if (Period == Period.FullTime) return PlayedExtraTime ? 7200 : 5400;
+                int start = Period == Period.FirstHalf ? 0 : Period == Period.SecondHalf ? 2700 : Period == Period.ExtraFirst ? 5400 : 6300;
+                return start + (int)(2700L * PeriodTick / HalfTicks);
+            }
+        }
 
         /// A player may not kick again within this many ticks of their own kick (0.25 s at 60 Hz).
         public const int KickCooldownTicks = 15;
@@ -137,7 +152,7 @@ namespace Hadaf.Sim.Match
         // ---- Geometry helpers ----
 
         /// +1 if the team attacks the +X goal in the current period, else -1 (teams change ends at half-time, Law 8).
-        public int AttackSign(TeamSide side) => (side == TeamSide.Home ? 1 : -1) * (Period == Period.SecondHalf ? -1 : 1);
+        public int AttackSign(TeamSide side) => (side == TeamSide.Home ? 1 : -1) * (Period == Period.SecondHalf || Period == Period.ExtraSecond ? -1 : 1);
         public float HalfLength => Config.Rules.PitchLength * 0.5f;
         public float HalfWidth => Config.Rules.PitchWidth * 0.5f;
         public ref readonly PlayerAttributes Attr(int i) => ref Teams.Players[i].Attr;
@@ -828,16 +843,28 @@ namespace Hadaf.Sim.Match
             return true;
         }
 
-        /// Law 7: two halves of equal length; Law 8: the other team kicks off the second half and the teams change ends.
+        /// Law 7: two halves of equal length (then extra time in a level knockout match); Law 8: the other team kicks off the second half and the teams change ends.
         void Clock()
         {
             PeriodTick++;
-            if (PeriodTick < HalfTicks) return;
+            if (PeriodTick < (PlayedExtraTime ? HalfTicks / 3 : HalfTicks)) return;
             PeriodTick = 0;
             if (Period == Period.FirstHalf)
             {
                 Period = Period.SecondHalf;
                 Events.Publish(new PeriodChanged(Tick, (byte)Period.SecondHalf));
+                KickOff(TeamSide.Away);
+            }
+            else if (Period == Period.SecondHalf && ExtraTime && HomeGoals == AwayGoals)
+            {
+                Period = Period.ExtraFirst; PlayedExtraTime = true;
+                Events.Publish(new PeriodChanged(Tick, (byte)Period.ExtraFirst));
+                KickOff(TeamSide.Home);
+            }
+            else if (Period == Period.ExtraFirst)
+            {
+                Period = Period.ExtraSecond;
+                Events.Publish(new PeriodChanged(Tick, (byte)Period.ExtraSecond));
                 KickOff(TeamSide.Away);
             }
             else

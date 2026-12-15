@@ -139,7 +139,7 @@ namespace Hadaf.Modes
             _cl = CommandLine.Current;
             _cfg = ConfigSource.LoadSim();
             Request = _cl.Has("replay") ? null : GameFlow.Request;
-            if (MenuOwned) { _cfg.Clock.MatchHalfSeconds = Request.HalfSeconds; _difficulty = Request.Difficulty; _side = Request.Side; }
+            if (MenuOwned) { _cfg.Clock.MatchHalfSeconds = Request.HalfSeconds; _difficulty = Request.Difficulty; _side = Request.Side; _extraTime = Request.Fixture != null && Request.Fixture.Knockout; }
             if (_cl.Has("halfseconds")) _cfg.Clock.MatchHalfSeconds = (int)_cl.Get("halfseconds", (float)_cfg.Clock.MatchHalfSeconds);
             if (_cl.Has("difficulty")) _difficulty = Math.Max(1, Math.Min(5, (int)_cl.Get("difficulty", 3f)));
             QualitySettings.vSyncCount = 1;
@@ -148,7 +148,7 @@ namespace Hadaf.Modes
             {
                 _replay = Replay.Load(_cl.Get("replay", ""));
                 _cfg.Clock.MatchHalfSeconds = _replay.HalfSeconds;
-                _difficulty = _replay.Difficulty; _side = _replay.Side;
+                _difficulty = _replay.Difficulty; _side = _replay.Side; _extraTime = _replay.ExtraTime;
                 LoadTeams(_replay.Teams);
                 _replayMismatches = 0;
                 if (_cl.Has("verify")) { MaxTicksPerFrame = 100000; QualitySettings.vSyncCount = 0; }
@@ -165,6 +165,7 @@ namespace Hadaf.Modes
         }
 
         TeamSide _side = TeamSide.Home;                    // the human's team
+        bool _extraTime;                                   // a knockout match
         string _teamsCode = "graybox"; Formation[] _formations;
 
         /// "graybox", or two clubs and their kits (ClubMatch): line-ups, formations and kit colours.
@@ -244,12 +245,13 @@ namespace Hadaf.Modes
             SaveRecording();
             _seed = seed;
             View.Clear();
-            Sim = new MatchSimulation(_cfg, seed, "dry", _teams);
+            Sim = new MatchSimulation(_cfg, seed, "dry", _teams) { ExtraTime = _extraTime };
             if (Sim.Brain is FootballBrain brain) brain.Teams[0].Difficulty = brain.Teams[1].Difficulty = Difficulty.Of(_difficulty);
             if (_formations != null && Sim.Brain is FootballBrain b) for (int t = 0; t < 2; t++) b.Teams[t].Formation = _formations[t];
             if (_side == TeamSide.Away) Sim.SetControl(0, Sim.NearestToBall(TeamSide.Away, -1));      // the simulation starts with Home
             Debug.Log($"HADAF_MATCH teams={_teamsCode} side={_side} seed={seed} half={_cfg.Clock.MatchHalfSeconds} difficulty={_difficulty}");
             Sim.Events.Subscribe<GoalScored>(e => { Banner("hud.goal", 2.5f); OnGoal(); });
+            Sim.Events.Subscribe<PeriodChanged>(e => { if (e.Period == (byte)Period.ExtraFirst) Banner("hud.extra_time", 3f); });
             // Referee decisions (M3): cards, offside and advantage.
             Sim.Events.Subscribe<FoulCommitted>(e =>
             {
@@ -276,7 +278,7 @@ namespace Hadaf.Modes
             else if (_audio) _audio.Bind(Sim, null);
             if (BroadcastCamera) BroadcastCamera.Target = View.Ball;
             if (Hud) Hud.SetTeams(_teams.HomeClubKey, _teams.AwayClubKey);
-            _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = _teamsCode, Difficulty = _difficulty, Side = _side };
+            _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = _teamsCode, Difficulty = _difficulty, Side = _side, ExtraTime = _extraTime };
             _saved = false; _acc = 0f; Paused = false;
             _rpPass = 0; _rpGoalTick = -1;
         }
@@ -418,7 +420,7 @@ namespace Hadaf.Modes
             Hud.SetScore(Sim.HomeGoals, Sim.AwayGoals);
             int elapsed = Sim.Period == Period.FullTime ? 2 * Sim.HalfTicks : ((int)Sim.Period - 1) * Sim.HalfTicks + Sim.PeriodTick;
             // From the menus the clock counts football minutes (45 a half) whatever the half length.
-            int seconds = MenuOwned ? (int)(elapsed * 2700L / Sim.HalfTicks) : elapsed / Sim.Config.Clock.GameplayHz;
+            int seconds = MenuOwned || Sim.PlayedExtraTime ? Sim.ClockSeconds : elapsed / Sim.Config.Clock.GameplayHz;
             Hud.SetClock((int)Sim.Period, seconds);
             string banner = null;
             if (Sim.Period == Period.FullTime) banner = "hud.full_time";
@@ -465,7 +467,7 @@ namespace Hadaf.Modes
     /// Format 1 files (M2) have no difficulty and load as level 3; their hashes predate the M3 AI and no longer match.
     public sealed class Replay
     {
-        public ulong Seed; public int HalfSeconds; public string Teams = "graybox"; public int Difficulty = 3; public TeamSide Side = TeamSide.Home;
+        public ulong Seed; public int HalfSeconds; public string Teams = "graybox"; public int Difficulty = 3; public TeamSide Side = TeamSide.Home; public bool ExtraTime;
         public readonly List<PlayerCommand> Commands = new List<PlayerCommand>();
         public readonly List<ulong> Hashes = new List<ulong>();
         public int Ticks => Commands.Count;
@@ -475,7 +477,7 @@ namespace Hadaf.Modes
         public void Save(string path)
         {
             var sb = new StringBuilder(Ticks * 32);
-            sb.Append("HADAFREPLAY 2 seed=").Append(Seed).Append(" half=").Append(HalfSeconds).Append(" teams=").Append(Teams).Append(" difficulty=").Append(Difficulty).Append(Side == TeamSide.Away ? " side=away" : "").Append(" ticks=").Append(Ticks).Append('\n');
+            sb.Append("HADAFREPLAY 2 seed=").Append(Seed).Append(" half=").Append(HalfSeconds).Append(" teams=").Append(Teams).Append(" difficulty=").Append(Difficulty).Append(Side == TeamSide.Away ? " side=away" : "").Append(ExtraTime ? " extra=1" : "").Append(" ticks=").Append(Ticks).Append('\n');
             for (int i = 0; i < Ticks; i++)
             {
                 var c = Commands[i];
@@ -494,6 +496,7 @@ namespace Hadaf.Modes
                 if (part.StartsWith("seed=")) r.Seed = ulong.Parse(part.Substring(5), CultureInfo.InvariantCulture);
                 else if (part.StartsWith("half=")) r.HalfSeconds = int.Parse(part.Substring(5), CultureInfo.InvariantCulture);
                 else if (part.StartsWith("teams=")) r.Teams = part.Substring(6);
+                else if (part == "extra=1") r.ExtraTime = true;
                 else if (part == "side=away") r.Side = TeamSide.Away;
                 else if (part.StartsWith("difficulty=")) r.Difficulty = int.Parse(part.Substring(11), CultureInfo.InvariantCulture);
             }

@@ -2,7 +2,7 @@
 .SYNOPSIS
   M5 player check: title, main menu, team select, match, pause, results and back, driven by keyboard, gamepad, generic
   controller and mouse in the real Windows player (ShellTest), with pictures and a layout audit of every screen in
-  both languages. Then the first match's recording is replayed headless and every tick's hash must match.
+  both languages, then a whole tournament. Then the first match's recording and a cup match's are replayed headless and every tick's hash must match.
   Writes captures/m5/shell/. Exits non-zero on any failure.
 .PARAMETER SkipBuild    Reuse game/Builds/Match.
 .PARAMETER HalfSeconds  Half length of the test matches. Default 30.
@@ -29,16 +29,19 @@ Get-ChildItem $out -File | ForEach-Object { $_.IsReadOnly = $false; Remove-Item 
 $p = Start-Process -FilePath $exe -PassThru -ArgumentList @("-shelltest", "`"$out`"", "-halfseconds", $HalfSeconds, "-lang", "en", "-audio", "off",
   "-screen-width", $Width, "-screen-height", $Height, "-screen-fullscreen", "0", "-logFile", "`"$log\shelltest.log`"")
 $null = $p.Handle
-if (-not $p.WaitForExit(540000)) { $p.Kill(); Write-Host "Shell test timed out; see captures/tests/shelltest.log"; exit 1 }
+if (-not $p.WaitForExit(900000)) { $p.Kill(); Write-Host "Shell test timed out; see captures/tests/shelltest.log"; exit 1 }
 if (Test-Path "$out\report.txt") { Get-Content "$out\report.txt" | ForEach-Object { Write-Host $_ } } else { Write-Host "No report; see captures/tests/shelltest.log"; exit 1 }
 if ($p.ExitCode -ne 0) { $fail++ }
 $bad = Select-String -Path "$log\shelltest.log" -Pattern "Exception|NullReference|\[Error\]"
 if ($bad) { Write-Host "Errors in the player log:"; $bad | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Line)" }; $fail++ }
 
 if (-not (Test-Path "$out\first.hadafreplay")) { Write-Host "SHELL: FAIL (no recording to replay)"; exit 1 }
-$p = Start-Process -FilePath $exe -Wait -PassThru -ArgumentList @("-batchmode", "-nographics", "-replay", "`"$out\first.hadafreplay`"", "-verify", "-logFile", "`"$log\shell-replay.log`"")
-$line = Select-String -Path "$log\shell-replay.log" -Pattern "HADAF_REPLAY ticks" | Select-Object -Last 1
-Write-Host "Replay of the menu match: $($line.Line)"
-if ($p.ExitCode -ne 0 -or -not $line -or $line.Line -notmatch "result=MATCH") { $fail++ }
+foreach ($rec in "first", "cup") {                      # a friendly, and a knockout match (with extra time when it was level)
+  if (-not (Test-Path "$out\$rec.hadafreplay")) { Write-Host "No $rec recording"; $fail++; continue }
+  $p = Start-Process -FilePath $exe -Wait -PassThru -ArgumentList @("-batchmode", "-nographics", "-replay", "`"$out\$rec.hadafreplay`"", "-verify", "-logFile", "`"$log\shell-replay.log`"")
+  $line = Select-String -Path "$log\shell-replay.log" -Pattern "HADAF_REPLAY ticks" | Select-Object -Last 1
+  Write-Host "Replay of the $rec match: $($line.Line)"
+  if ($p.ExitCode -ne 0 -or -not $line -or $line.Line -notmatch "result=MATCH") { $fail++ }
+}
 if ($fail -eq 0) { Write-Host "SHELL: PASS" } else { Write-Host "SHELL: FAIL ($fail)" }
 exit $fail

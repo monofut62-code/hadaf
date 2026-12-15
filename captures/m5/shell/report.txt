@@ -33,8 +33,8 @@ PASS layout setup_ar
 PASS layout setup_ar_text150
 PASS Keyboard: back to the teams
 PASS loading screen
-PASS Keyboard: kick-off from the menu: load 4,4 s
-PASS Keyboard: loads in 15 s or less: 4,4 s
+PASS Keyboard: kick-off from the menu: load 4,2 s
+PASS Keyboard: loads in 15 s or less: 4,2 s
 PASS Keyboard: the menu button does not also play the ball
 PASS Keyboard: menu hidden, HUD shown
 PASS the match has the chosen clubs and kits: azmira_sporting:montevar_city:0:2
@@ -50,7 +50,7 @@ PASS Keyboard: pause opens and stops play: stage Paused
 PASS Keyboard (Enter): resume continues play: stage Playing, 20 ticks
 PASS Keyboard (Enter): the resume button does not also play the ball
 PASS Keyboard: results after full time
-PASS Keyboard: the result is the match's: 0-0, shots 0-0, possession 79 %
+PASS Keyboard: the result is the match's: 0-0, shots 1-0, possession 86 %
 PASS layout results_en
 PASS layout results_en_text150
 PASS layout results_ar
@@ -90,8 +90,8 @@ PASS Gamepad: leaving asks first
 PASS Gamepad: back at the main menu: stage Menu
 PASS Gamepad: one flow object
 PASS Gamepad: an abandoned match gives no result
-PASS Generic: kick-off from the menu: load 3,7 s
-PASS Generic: loads in 15 s or less: 3,7 s
+PASS Generic: kick-off from the menu: load 3,6 s
+PASS Generic: loads in 15 s or less: 3,6 s
 PASS Generic: the menu button does not also play the ball
 PASS Generic: menu hidden, HUD shown
 PASS Generic: pause opens and stops play: stage Paused
@@ -104,7 +104,7 @@ PASS Generic restart: the menu button does not also play the ball
 PASS Generic restart: menu hidden, HUD shown
 PASS Generic: restart is a new match
 PASS Generic: results after full time
-PASS Generic: the result is the match's: 0-0, shots 0-0, possession 24 %
+PASS Generic: the result is the match's: 0-0, shots 0-0, possession 0 %
 PASS Generic: back at the main menu: stage Menu
 PASS Generic: one flow object
 PASS Mouse: language button
@@ -120,6 +120,77 @@ PASS Keyboard: pause opens and stops play: stage Paused
 PASS Mouse: leaving asks first
 PASS Mouse: back at the main menu: stage Menu
 PASS Mouse: one flow object
-PASS memory does not grow from match to match: 471, 444, 445, 447, 435 MB at each kick-off
+PASS Cup: the tile opens the setup
+PASS layout cup_setup_en
+PASS layout cup_setup_en_text150
+PASS layout cup_setup_ar
+PASS layout cup_setup_ar_text150
+PASS Cup: the format changes
+PASS Cup: four clubs: Cup 4
+PASS Cup: the draw opens the tournament
+PASS layout cup_draw_en
+PASS layout cup_draw_en_text150
+PASS layout cup_draw_ar
+PASS layout cup_draw_ar_text150
+PASS Cup round 1: kick-off from the menu: load 3,6 s
+PASS Cup round 1: loads in 15 s or less: 3,6 s
+PASS Cup round 1: the menu button does not also play the ball
+PASS Cup round 1: menu hidden, HUD shown
+PASS Cup round 1: the drawn match: montevar_city nordhaven
+PASS Keyboard: pause opens and stops play: stage Paused
+PASS Cup: leaving a match: back at the tournament: stage Menu
+PASS Cup: the match left is still to be played
+PASS Cup round 1: kick-off from the menu: load 3,6 s
+PASS Cup round 1: loads in 15 s or less: 3,6 s
+PASS Cup round 1: the menu button does not also play the ball
+PASS Cup round 1: menu hidden, HUD shown
+PASS Cup round 1: the drawn match: montevar_city nordhaven
+PASS Cup round 1: results after full time
+PASS Cup round 1: the result is the match's: 0-0, shots 1-0, possession 75 %
+PASS Cup round 1: the score counts: 0-0 after extra time, penalties 2-4
+PASS Cup round 1: back at the tournament: stage Menu
+PASS Cup: round 1 is complete: round 1
+PASS Cup round 2: kick-off from the menu: load 3,8 s
+PASS Cup round 2: loads in 15 s or less: 3,8 s
+PASS Cup round 2: the menu button does not also play the ball
+PASS Cup round 2: menu hidden, HUD shown
+PASS Cup round 2: the drawn match: nordhaven olive_coast
+PASS Cup round 2: results after full time
+PASS Cup round 2: the result is the match's: 0-0, shots 0-0, possession 0 %
+PASS Cup round 2: the score counts: 0-0 after extra time, penalties 4-1
+PASS Cup round 2: back at the tournament: stage Menu
+PASS Cup: round 2 is complete: round 2
+PASS Cup: there is a champion: nordhaven
+PASS layout cup_over_en
+PASS layout cup_over_en_text150
+PASS layout cup_over_ar
+PASS layout cup_over_ar_text150
+PASS Cup: back to the main menu
+PASS Cup: seven other matches played in the background: 13,3 s, 631 fps, longest frame 6 ms
+PASS layout cup_tables_en
+PASS layout cup_tables_en_text150
+PASS layout cup_tables_ar
+PASS layout cup_tables_ar_text150
+PASS layout cup_matches_en
+PASS layout cup_matches_en_text150
+PASS layout cup_matches_ar
+PASS layout cup_matches_ar_text150
+PASS layout cup_bracket_en
+PASS layout cup_bracket_en_text150
+PASS layout cup_bracket_ar
+PASS layout cup_bracket_ar_text150
+PASS layout cup_tables8_en
+PASS layout cup_tables8_en_text150
+PASS layout cup_tables8_ar
+PASS layout cup_tables8_ar_text150
+PASS layout cup16_en
+PASS layout cup16_en_text150
+PASS layout cup16_ar
+PASS layout cup16_ar_text150
+PASS layout results_penalties_en
+PASS layout results_penalties_en_text150
+PASS layout results_penalties_ar
+PASS layout results_penalties_ar_text150
+PASS memory does not grow from match to match: 480, 430, 433, 442, 437, 436, 436, 434 MB at each kick-off
 size=1920x1080
 RESULT PASS

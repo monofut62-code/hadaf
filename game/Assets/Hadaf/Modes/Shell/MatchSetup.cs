@@ -26,17 +26,23 @@ namespace Hadaf.Modes
             Parts.Centre(ctx.Text(root, L.Format("menu.next_match", ("home", L.Get(m.Home.NameKey)), ("away", L.Get(m.Away.NameKey))), UiContext.LabelSize, ctx.Colours.TextDim));
             var list = UiContext.Box(root, FlexDirection.Column);
             list.style.width = 1000f; list.style.flexGrow = 1; list.style.alignSelf = Align.Center; list.style.alignItems = Align.Stretch; list.style.justifyContent = Justify.Center;
-            UiOption Option(string key, string[] values, int index, Action<int> pick) => new UiOption(ctx, list, key, values, index, pick);
-
-            var first = Option("setup.side", new[] { L.Get(m.Home.NameKey), L.Get(m.Away.NameKey) }, (int)s.Side, i => s.Side = (TeamSide)i);
-            Option("setup.half", HalfMinutes.Select(n => L.Format("setup.minutes", ("n", n))).ToArray(), Array.IndexOf(HalfMinutes, s.HalfSeconds / 60), i => s.HalfSeconds = HalfMinutes[i] * 60);
-            Option("setup.difficulty", Enumerable.Range(1, 5).Select(n => L.Get("difficulty." + n)).ToArray(), s.Difficulty - 1, i => s.Difficulty = i + 1);
-            Option("setup.time", Times.Select(t => L.Get("time." + t)).ToArray(), Array.IndexOf(Times, s.Lighting), i => s.Lighting = Times[i]);
-            Option("setup.camera", Cameras.Select(c => L.Get("camera." + c)).ToArray(), Array.IndexOf(Cameras, s.Camera), i => s.Camera = Cameras[i]);
+            var first = new UiOption(ctx, list, "setup.side", new[] { L.Get(m.Home.NameKey), L.Get(m.Away.NameKey) }, (int)s.Side, i => s.Side = (TeamSide)i);
+            PlayRows(ctx, list, s);
             var play = new UiButton(ctx, list, "team.play", _flow.StartNext, true);
             play.style.minHeight = 76f; play.style.marginTop = 28f;
             new UiHintBar(ctx, root);
             return first;
+        }
+
+        /// Half length, difficulty, time of day and camera: the same rows for a friendly and for a competition.
+        public static void PlayRows(UiContext ctx, VisualElement list, MatchRequest s)
+        {
+            var L = ctx.Loc;
+            void Option(string key, string[] values, int index, Action<int> pick) => new UiOption(ctx, list, key, values, index, pick);
+            Option("setup.half", HalfMinutes.Select(n => L.Format("setup.minutes", ("n", n))).ToArray(), Array.IndexOf(HalfMinutes, s.HalfSeconds / 60), i => s.HalfSeconds = HalfMinutes[i] * 60);
+            Option("setup.difficulty", Enumerable.Range(1, 5).Select(n => L.Get("difficulty." + n)).ToArray(), s.Difficulty - 1, i => s.Difficulty = i + 1);
+            Option("setup.time", Times.Select(t => L.Get("time." + t)).ToArray(), Array.IndexOf(Times, s.Lighting), i => s.Lighting = Times[i]);
+            Option("setup.camera", Cameras.Select(c => L.Get("camera." + c)).ToArray(), Array.IndexOf(Cameras, s.Camera), i => s.Camera = Cameras[i]);
         }
     }
 }

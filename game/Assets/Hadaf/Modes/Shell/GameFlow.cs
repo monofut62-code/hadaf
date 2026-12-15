@@ -4,6 +4,7 @@ using System.Collections;
 using System.Linq;
 using Hadaf.Platform;
 using Hadaf.Presentation;
+using Hadaf.Sim.Competition;
 using Hadaf.Sim.Diagnostics;
 using Hadaf.Sim.Events;
 using Hadaf.Sim.Match;
@@ -53,6 +54,7 @@ namespace Hadaf.Modes
         public TeamSide Side = TeamSide.Home;       // the human's team
         public string Lighting = "day", Quality = "medium", Camera = "broadcast";
         public ulong Seed;                          // 0: from the clock
+        public Fixture Fixture;                     // the competition match this is, or null
         public MatchRequest With(ClubMatch clubs) { var r = (MatchRequest)MemberwiseClone(); r.Teams = clubs.ToString(); return r; }
         public MatchTeams LoadTeams() => ClubMatch.Parse(Teams).LineUps();
     }
@@ -63,6 +65,7 @@ namespace Hadaf.Modes
         public MatchRequest Request;
         public MatchTeams Teams;
         public MatchReport Report;
+        public MatchScore Score;                    // with extra time and penalties
         public ulong Seed;
         public string RecordingPath;
     }
@@ -92,6 +95,8 @@ namespace Hadaf.Modes
         public readonly ClubMatch Clubs = new ClubMatch();
         /// The match settings, kept the same way.
         public readonly MatchRequest Setup = new MatchRequest();
+        /// The tournament being played, or the last one finished.
+        public TournamentRun Cup { get; private set; }
         /// From the choice in the menu to the first frame of play.
         public float LastLoadSeconds { get; private set; }
 
@@ -129,6 +134,19 @@ namespace Hadaf.Modes
 
         /// The friendly chosen on the team and match settings screens.
         public void StartNext() => StartMatch(Setup.With(Clubs));
+
+        public void StartTournament(TournamentRun run)
+        {
+            Cup = run;
+            ToCup();
+        }
+
+        /// The tournament screen over the main menu.
+        void ToCup()
+        {
+            ToMainMenu();
+            Menu.Open(new TournamentScreen(this, Cup));
+        }
 
         public void StartMatch(MatchRequest rq)
         {
@@ -194,8 +212,9 @@ namespace Hadaf.Modes
         IEnumerator Unload()
         {
             _busy = true;
+            bool cup = Request.Fixture != null;
             LeaveMatch();
-            ToMainMenu();
+            if (cup) ToCup(); else ToMainMenu();
             yield return SceneManager.LoadSceneAsync("Shell");
             Menu.WatchPads = true;
             _busy = false;
@@ -212,10 +231,20 @@ namespace Hadaf.Modes
 
         void Update()
         {
+            if (Cup != null && Cup.Poll() && Menu.Current is TournamentScreen)
+            {
+                // When the round is complete the focus goes to the next thing to do, not to the button it was pushed to.
+                if (Cup.Busy) Menu.Redraw(); else Menu.Refresh();
+            }
             if (At != Stage.Playing || Match.Sim.Period != Period.FullTime || Match.ReplayPending) return;
             _overFor += Time.unscaledDeltaTime;
             if (_overFor < ResultsDelay) return;
-            LastResult = new MatchResult { Request = Request, Teams = Match.Sim.Teams, Report = Match.Report, Seed = Match.Seed, RecordingPath = Match.RecordingPath };
+            LastResult = new MatchResult { Request = Request, Teams = Match.Sim.Teams, Report = Match.Report, Score = HeadlessMatch.Score(Match.Sim, Match.Seed), Seed = Match.Seed, RecordingPath = Match.RecordingPath };
+            if (Request.Fixture != null)
+            {
+                Cup.T.Record(Request.Fixture, LastResult.Score);
+                Cup.PlayOthers();                                        // while the player looks at the result
+            }
             At = Stage.Results;
             if (Match.Hud) { Menu.SetLocale(Match.Hud.Locale); Match.Hud.SetVisible(false); }
             if (Match.Input.Pad != null) { Menu.Input.Pad = Match.Input.Pad; Menu.Input.PadDevice = Match.Input.PadDevice; }

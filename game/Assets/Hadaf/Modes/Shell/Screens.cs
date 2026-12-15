@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Hadaf.Localisation;
+using Hadaf.Sim.Competition;
 using Hadaf.Sim.Diagnostics;
 using Hadaf.Sim.Events;
 using Hadaf.Sim.Players;
@@ -63,7 +64,7 @@ namespace Hadaf.Modes
         public static void Centre(Label l) { l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.Normal; }
 
         /// "Home 2–1 Away" across the screen, home at the reading start.
-        public static void Scoreline(UiContext ctx, VisualElement parent, MatchTeams teams, MatchReport r, int size)
+        public static void Scoreline(UiContext ctx, VisualElement parent, MatchTeams teams, MatchReport r, int size, MatchScore score = default)
         {
             var row = UiContext.Box(parent, FlexDirection.Row);
             row.style.justifyContent = Justify.Center;
@@ -81,8 +82,13 @@ namespace Hadaf.Modes
                 l.style.marginLeft = l.style.marginRight = 20f; l.style.unityTextAlign = TextAnchor.MiddleCenter;
                 return l;
             }
+            // Penalties stand in brackets on the inner side of each score.
+            void Kicks(int n) { if (score.Shootout) ctx.Text(row, "\u2066(" + Digits.Apply(n.ToString(), ctx.Loc.Numerals) + ")\u2069", size, ctx.Colours.Text); }
             Goals(r.Home.Goals).style.marginLeft = 40f;
-            ctx.Text(row, "–", size, ctx.Colours.TextDim);
+            Kicks(score.HomePenalties);
+            var dash = ctx.Text(row, "–", size, ctx.Colours.TextDim);
+            if (score.Shootout) dash.style.marginLeft = dash.style.marginRight = 16f;
+            Kicks(score.AwayPenalties);
             Goals(r.Away.Goals).style.marginRight = 40f;
             Name(teams.AwayClubKey, TextAnchor.MiddleLeft);
         }
@@ -185,7 +191,7 @@ namespace Hadaf.Modes
         readonly GameFlow _flow;
         public MainMenuScreen(GameFlow flow) { _flow = flow; }
 
-        public override void Cancel() => Host.Ask("menu.quit.title", "menu.quit.body", "menu.quit", _flow.QuitGame);
+        public override void Cancel() => Host.Ask("menu.quit.title", _flow.Cup != null && !_flow.Cup.T.Over ? "cup.quit.body" : "menu.quit.body", "menu.quit", _flow.QuitGame);
 
         public override UiControl Build(UiContext ctx, VisualElement root)
         {
@@ -218,7 +224,9 @@ namespace Hadaf.Modes
                 if (action == null) t.SetEnabledState(false);      // its part of M5 is not built yet
             }
             string later = L.Get("ui.later");
-            var r1 = Row(); Tile(r1, "menu.tournament", later, null, true); Tile(r1, "menu.league", later, null, false);
+            var cup = _flow.Cup;
+            string cupLine = cup == null || cup.T.Over ? L.Get("menu.tournament.sub") : TournamentScreen.RoundName(L, cup.T, cup.T.Round);
+            var r1 = Row(); Tile(r1, "menu.tournament", cupLine, () => Host.Open(cup == null ? (MenuScreen)new TournamentSetupScreen(_flow) : new TournamentScreen(_flow, cup)), true); Tile(r1, "menu.league", later, null, false);
             var r2 = Row(); Tile(r2, "menu.penalties", later, null, true); Tile(r2, "menu.training", later, null, false);
             var r3 = Row(true); Tile(r3, "menu.settings", later, null, true); Tile(r3, "menu.quit", null, Cancel, false);
 
@@ -285,7 +293,8 @@ namespace Hadaf.Modes
             var resume = Item("pause.resume", _flow.ResumeMatch, true);
             Item("pause.restart", () => Host.Ask("pause.restart.title", "pause.restart.body", "pause.restart", _flow.Restart));
             Item("settings.language.toggle", Host.ToggleLocale);
-            Item("pause.leave", () => Host.Ask("pause.leave.title", "pause.leave.body", "pause.leave", _flow.QuitToMenu));
+            bool cup = GameFlow.Request?.Fixture != null;
+            Item("pause.leave", () => Host.Ask("pause.leave.title", cup ? "cup.leave.body" : "pause.leave.body", "pause.leave", _flow.QuitToMenu));
 
             var side = UiContext.Box(body, FlexDirection.Column);
             side.style.flexGrow = 1; side.style.flexBasis = 0; side.style.alignItems = Align.Stretch;
@@ -306,16 +315,20 @@ namespace Hadaf.Modes
 
         public override UiControl Build(UiContext ctx, VisualElement root)
         {
-            Parts.Centre(ctx.TextKey(root, "hud.full_time", UiContext.Title, ctx.Colours.TextDim));
-            Parts.Scoreline(ctx, root, _res.Teams, _res.Report, UiContext.Headline);
+            var s = _res.Score; var L = ctx.Loc;
+            string how = L.Get(s.ExtraTime ? "result.extra_time" : "hud.full_time");
+            if (s.Shootout) how += "  ·  " + L.Format("result.on_penalties", ("club", L.Get(s.HomePenalties > s.AwayPenalties ? _res.Teams.HomeClubKey : _res.Teams.AwayClubKey)));
+            Parts.Centre(ctx.Text(root, how, UiContext.Title, ctx.Colours.TextDim));
+            Parts.Scoreline(ctx, root, _res.Teams, _res.Report, UiContext.Headline, s);
             Parts.Scorers(ctx, root, _res.Teams, _res.Report, 20f);
             var stats = UiContext.Box(root, FlexDirection.Column);
             stats.style.flexGrow = 1; stats.style.alignItems = Align.Stretch; stats.style.marginLeft = stats.style.marginRight = 220f;
             Parts.Stats(ctx, stats, _res.Report);
             var row = UiContext.Box(root, FlexDirection.Row);
             row.style.justifyContent = Justify.Center; row.style.marginTop = 20f;
-            new UiButton(ctx, row, "result.again", _flow.Restart).style.marginRight = 28f;
-            var menu = new UiButton(ctx, row, "menu.main", _flow.QuitToMenu, true);
+            bool cup = _res.Request.Fixture != null;                  // its result stands: no second try
+            if (!cup) new UiButton(ctx, row, "result.again", _flow.Restart).style.marginRight = 28f;
+            var menu = new UiButton(ctx, row, cup ? "result.continue" : "menu.main", _flow.QuitToMenu, true);
             new UiHintBar(ctx, root);
             return menu;
         }

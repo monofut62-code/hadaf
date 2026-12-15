@@ -6,6 +6,7 @@ using System.Text;
 using Hadaf.InputBridge;
 using Hadaf.Platform;
 using Hadaf.Presentation;
+using Hadaf.Sim.Competition;
 using Hadaf.Sim.Diagnostics;
 using Hadaf.Sim.Events;
 using Hadaf.Sim.Input;
@@ -214,6 +215,122 @@ namespace Hadaf.Modes
             Check(who + ": one flow object", FindObjectsByType<GameFlow>(FindObjectsSortMode.None).Length == 1);
         }
 
+        IEnumerable<int> AtCup(string who)
+        {
+            foreach (var f in Until(() => _flow.At == GameFlow.Stage.Menu && FindFirstObjectByType<MatchDirector>() == null, 20f)) yield return f;
+            for (int i = 0; i < 5; i++) yield return 1;
+            Check(who + ": back at the tournament", _menu.Current is TournamentScreen, $"stage {_flow.At}");
+        }
+
+        /// A tournament from the main menu to the champion, then the screens of the large formats with made-up scores.
+        IEnumerable<int> Cup()
+        {
+            _menu.SetLocale("en"); for (int i = 0; i < 3; i++) yield return 1;
+            foreach (var f in Click<UiTile>("menu.tournament")) yield return f;
+            var setup = _menu.Current as TournamentSetupScreen;
+            Check("Cup: the tile opens the setup", setup != null);
+            if (setup == null) yield break;
+            foreach (var f in Inspect("cup_setup")) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Right)) yield return f;
+            Check("Cup: the format changes", setup.Format == TournamentFormat.GroupsThenCup && setup.Clubs == 8);
+            foreach (var f in Press(Dev.Keyboard, Btn.Left)) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Down)) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Left)) yield return f;
+            Check("Cup: four clubs", setup.Format == TournamentFormat.Cup && setup.Clubs == 4, $"{setup.Format} {setup.Clubs}");
+            foreach (var f in Click<UiButton>("cup.draw")) yield return f;
+            Check("Cup: the draw opens the tournament", _menu.Current is TournamentScreen && _flow.Cup != null && _flow.Cup.T.Mine != null);
+            if (_flow.Cup == null) yield break;
+            var t = _flow.Cup.T;
+            foreach (var f in Inspect("cup_draw")) yield return f;
+            bool left = false;
+            for (int guard = 0; guard < 6 && !t.Over; guard++)
+            {
+                int round = t.Round; var mine = t.Mine;
+                foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;      // play the match, or the round without the human
+                if (mine != null)
+                {
+                    string who = $"Cup round {round + 1}";
+                    foreach (var f in KickOffTo(who)) yield return f;
+                    var d = _flow.Match; var db = ClubMatch.Db;
+                    Check(who + ": the drawn match", d.Sim.ExtraTime && d.Sim.Teams.HomeClubKey == db.Find(mine.Home).NameKey && d.Sim.Teams.AwayClubKey == db.Find(mine.Away).NameKey
+                          && (new MatchDirectorState(d).Human == TeamSide.Home) == (mine.Home == t.Human), $"{mine.Home} {mine.Away}");
+                    if (!left)
+                    {
+                        left = true;
+                        foreach (var f in PauseWith(Dev.Keyboard)) yield return f;
+                        foreach (var f in Click<UiButton>("pause.leave")) yield return f;
+                        foreach (var f in Click<UiButton>("pause.leave")) yield return f;
+                        foreach (var f in AtCup("Cup: leaving a match")) yield return f;
+                        Check("Cup: the match left is still to be played", t.Mine == mine && !mine.Played);
+                        continue;
+                    }
+                    foreach (var f in Until(() => _flow.Match.Sim.PlayedExtraTime || _flow.At == GameFlow.Stage.Results, 120f, 8)) yield return f;
+                    if (_flow.At == GameFlow.Stage.Playing) { for (int i = 0; i < 20; i++) yield return 4; ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "play_extra_time.png")); yield return 1; yield return 1; }
+                    foreach (var f in ToFullTime(who)) yield return f;
+                    var s = _flow.LastResult.Score; var sim = _flow.Match.Sim;
+                    Check(who + ": the score counts", mine.Played && mine.Score.Home == sim.HomeGoals && mine.Score.Away == sim.AwayGoals && mine.Winner != null && s.ExtraTime == sim.PlayedExtraTime && s.Shootout == (s.Home == s.Away),
+                          $"{s.Home}-{s.Away}{(s.ExtraTime ? " after extra time" : "")}{(s.Shootout ? $", penalties {s.HomePenalties}-{s.AwayPenalties}" : "")}");
+                    File.Copy(_flow.LastResult.RecordingPath, Path.Combine(_dir, "cup.hadafreplay"), true);
+                    foreach (var f in Wait(0.3f)) yield return f;
+                    ScreenCapture.CaptureScreenshot(Path.Combine(_dir, $"cup_result_{round + 1}.png")); yield return 1; yield return 1;
+                    foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
+                    foreach (var f in AtCup(who)) yield return f;
+                }
+                if (_flow.Cup.Busy && round == 0) { ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "cup_busy.png")); yield return 1; yield return 1; }
+                foreach (var f in Until(() => !_flow.Cup.Busy, 90f)) yield return f;
+                for (int i = 0; i < 4; i++) yield return 1;
+                Check($"Cup: round {round + 1} is complete", t.Round == round + 1, $"round {t.Round}");
+            }
+            Check("Cup: there is a champion", t.Over && t.Champion != null, t.Champion);
+            foreach (var f in Inspect("cup_over")) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+            Check("Cup: back to the main menu", _menu.Current is MainMenuScreen);
+
+            // The other matches of a full group round, played for real while the screen stays live.
+            var set = new MatchRequest(); var big = new TournamentRun(TournamentFormat.GroupsThenCup, 16, "azmira_sporting", set, 5);
+            var rng = new Hadaf.Sim.DetRng(9);
+            void Score(Fixture f)
+            {
+                var s = new MatchScore { Home = rng.Range(0, 4), Away = rng.Range(0, 4) };
+                if (f.Knockout && s.Home == s.Away) { s.ExtraTime = true; s.HomePenalties = 4 + rng.Range(0, 2) * 2; s.AwayPenalties = 5; }
+                big.T.Record(f, s);
+            }
+            Score(big.T.Mine);
+            big.PlayOthers();
+            float t0 = Time.realtimeSinceStartup, worst = 0f; int frames = 0;
+            while ((!big.Poll() || big.Busy) && Time.realtimeSinceStartup < t0 + 120f) { yield return 1; frames++; if (frames > 2) worst = Mathf.Max(worst, Time.unscaledDeltaTime); }
+            float took = Time.realtimeSinceStartup - t0;
+            Check("Cup: seven other matches played in the background", big.T.Round == 1, $"{took:0.0} s, {frames / took:0} fps, longest frame {worst * 1000f:0} ms");
+
+            void Open(TournamentRun r, int tab) { _menu.Show(new MainMenuScreen(_flow)); var s = new TournamentScreen(_flow, r); _menu.Open(s); if (tab >= 0) s.Show(tab); }
+            void Round(TournamentRun r) { foreach (var f in r.T.InRound(r.T.Round).Where(x => !x.Played).ToList()) Score(f); }
+            Round(big);
+            Open(big, -1);
+            foreach (var f in Inspect("cup_tables")) yield return f;
+            yield return 1; yield return 1;
+            _menu.Nav.Send(NavCommand.NextTab); yield return 1; yield return 1;
+            foreach (var f in Inspect("cup_matches")) yield return f;
+            Round(big); Round(big);
+            Open(big, -1);
+            foreach (var f in Inspect("cup_bracket")) yield return f;
+            big = new TournamentRun(TournamentFormat.GroupsThenCup, 8, "azmira_sporting", set, 6);
+            for (int i = 0; i < 3; i++) Round(big);
+            Open(big, 0);
+            foreach (var f in Inspect("cup_tables8")) yield return f;
+            big = new TournamentRun(TournamentFormat.Cup, 16, "azmira_sporting", set, 7);
+            while (!big.T.Over) Round(big);
+            Open(big, -1);
+            foreach (var f in Inspect("cup16")) yield return f;
+            var shoot = AiMatch();
+            shoot.Score = new MatchScore { Home = shoot.Report.Home.Goals, Away = shoot.Report.Home.Goals, ExtraTime = true, HomePenalties = 4, AwayPenalties = 5 };
+            while (shoot.Report.Away.Goals < shoot.Report.Home.Goals) shoot.Report.Away.Goals++;
+            while (shoot.Report.Home.Goals < shoot.Report.Away.Goals) shoot.Report.Home.Goals++;
+            _menu.Show(new ResultsScreen(_flow, shoot));
+            foreach (var f in Inspect("results_penalties")) yield return f;
+            _menu.Show(new MainMenuScreen(_flow));
+            yield return 1; yield return 1;
+        }
+
         IEnumerator<int> Scenario()
         {
             for (int i = 0; i < 5; i++) yield return 1;
@@ -403,6 +520,8 @@ namespace Hadaf.Modes
             Check("Mouse: leaving asks first", _menu.Nav.Depth == 2);
             foreach (var f in Click<UiButton>("pause.leave")) yield return f;         // the dialog's own button (the last one drawn)
             foreach (var f in AtMenu("Mouse")) yield return f;
+
+            foreach (var f in Cup()) yield return f;
 
             long a = _memory.Count > 1 ? _memory[1] : 0, b = _memory.Count > 0 ? _memory[_memory.Count - 1] : 0;
             Check("memory does not grow from match to match", b <= a * 1.1f, string.Join(", ", _memory) + " MB at each kick-off");

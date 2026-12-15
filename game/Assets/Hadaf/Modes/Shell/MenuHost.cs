@@ -74,7 +74,9 @@ namespace Hadaf.Modes
         public void SetTextScale(float s) { TextScale = Mathf.Clamp(s, 1f, 1.5f); Redraw(); }
         public void ToggleLocale() => SetLocale(Locale == "en" ? "ar" : "en");
         /// Builds the open screen again after its data changed; the focus stays where it is.
-        public void Redraw() { Remember(); Draw(); }
+        public void Redraw() { if (_nav.Depth > 1 && _setup == null) { _dirty = true; return; } Remember(); Draw(); }
+        /// The same, with the focus back on the screen's first control (not under an open question).
+        public void Refresh() { if (_nav.Depth > 1) { _dirty = true; return; } if (Current != null) Current.FocusIndex = -1; Draw(); }
         void Remember() { if (Current != null && _nav.Depth == 1 && _nav.Focused != null) Current.FocusIndex = FocusNav.Controls(_root).IndexOf(_nav.Focused); }
 
         public UiContext Context()
@@ -102,7 +104,7 @@ namespace Hadaf.Modes
             if (s.OverMatch) _root.style.backgroundColor = new Color(ctx.Colours.Bg.r, ctx.Colours.Bg.g, ctx.Colours.Bg.b, 0.9f);
             var all = FocusNav.Controls(_root);
             if (s.FocusIndex >= 0 && s.FocusIndex < all.Count && all[s.FocusIndex].Enabled) first = all[s.FocusIndex];
-            _nav.Push(_root, first, s.Cancel);
+            _nav.Push(_root, first, s.Cancel, _root.Q<TabBar>());
         }
 
         /// A question over the current screen.

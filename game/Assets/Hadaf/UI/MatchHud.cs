@@ -123,10 +123,10 @@ namespace Hadaf.UI
 
         public void SetScore(int home, int away) { if (home == _hs && away == _as && _homeScore.text.Length > 0) return; _hs = home; _as = away; Refresh(); }
 
-        /// period: 1, 2 or 3 (full time); seconds: game seconds since kick-off of the match.
+        /// period: as Sim.Match.Period (1 and 2 the halves, 3 full time, 4 and 5 extra time); seconds: game seconds since kick-off of the match.
         public void SetClock(int period, int seconds)
         {
-            string key = period == 1 ? "hud.first_half" : period == 2 ? "hud.second_half" : "hud.full_time";
+            string key = period == 1 ? "hud.first_half" : period == 2 ? "hud.second_half" : period == 4 ? "hud.extra_first" : period == 5 ? "hud.extra_second" : "hud.full_time";
             if (key == _periodKey && seconds == _seconds) return;
             _periodKey = key; _seconds = seconds; Refresh();
         }

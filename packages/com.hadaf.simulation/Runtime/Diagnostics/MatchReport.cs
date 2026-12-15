@@ -86,8 +86,8 @@ namespace Hadaf.Sim.Diagnostics
         {
             get
             {
-                if (_s.Period == Period.FullTime) return 90;
-                return ((int)_s.Period - 1) * 45 + System.Math.Min(45, 1 + (int)(45L * _s.PeriodTick / _s.HalfTicks));
+                int end = _s.Period == Period.FirstHalf ? 45 : _s.Period == Period.SecondHalf ? 90 : _s.Period == Period.ExtraFirst ? 105 : _s.PlayedExtraTime ? 120 : 90;
+                return System.Math.Min(end, 1 + _s.ClockSeconds / 60);
             }
         }
 
