@@ -43,16 +43,17 @@ namespace Hadaf.Sim.Competition
             _kicks.Add(scored);
         }
 
+        /// The order a team kicks in: the best finishers first, of the players still on the pitch.
+        public static int[] Takers(MatchTeams teams, TeamSide side, Func<int, bool> onPitch) =>
+            Enumerable.Range(side == TeamSide.Home ? 0 : 11, 11).Where(onPitch).OrderByDescending(i => teams.Players[i].Attr.Finishing).ThenBy(i => i).ToArray();
+
         /// Plays a whole shootout from the attributes of takers and keepers, without moving any player: for the matches
         /// nobody watches. `onPitch`: the players (0 to 21) still in the match, who alone may kick.
         public static PenaltyShootout Decide(MatchTeams teams, Func<int, bool> onPitch, ulong seed)
         {
             var rng = new DetRng(seed, 10);
             var s = new PenaltyShootout(rng.Range(0, 2) == 0 ? TeamSide.Home : TeamSide.Away);      // the toss
-            // The best finishers first. Law 10: a team with more players leaves out the extra ones.
-            int[] Takers(int from) => Enumerable.Range(from, 11).Where(onPitch)
-                .OrderByDescending(i => teams.Players[i].Attr.Finishing).ThenBy(i => i).ToArray();
-            var takers = new[] { Takers(0), Takers(11) };
+            var takers = new[] { Takers(teams, TeamSide.Home, onPitch), Takers(teams, TeamSide.Away, onPitch) };
             int each = Math.Min(takers[0].Length, takers[1].Length);
             while (!s.Over)
             {

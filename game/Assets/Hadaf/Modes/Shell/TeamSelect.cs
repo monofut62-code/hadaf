@@ -17,14 +17,15 @@ namespace Hadaf.Modes
     {
         static readonly string[] KitNames = { "kit.home", "kit.away", "kit.third" };
         readonly GameFlow _flow;
-        public TeamSelectScreen(GameFlow flow) { _flow = flow; }
+        readonly bool _shootout;                    // for the Penalty Shootout mode
+        public TeamSelectScreen(GameFlow flow, bool shootout = false) { _flow = flow; _shootout = shootout; }
 
-        public override void StartButton() => _flow.StartNext();
+        public override void StartButton() => _flow.StartNext(_shootout);
 
         public override UiControl Build(UiContext ctx, VisualElement root)
         {
             var m = _flow.Clubs; var L = ctx.Loc; var human = _flow.Setup.Side;
-            Parts.Centre(ctx.TextKey(root, "team.title", UiContext.Headline, ctx.Colours.Text, true));
+            Parts.Centre(ctx.TextKey(root, _shootout ? "menu.penalties" : "team.title", UiContext.Headline, ctx.Colours.Text, true));
             var body = UiContext.Box(root, FlexDirection.Row);
             body.style.flexGrow = 1; body.style.flexShrink = 1; body.style.alignItems = Align.Stretch; body.style.marginTop = 20f;
 
@@ -49,9 +50,9 @@ namespace Hadaf.Modes
             var note = ctx.TextKey(list, "team.kit_note", UiContext.Body, ctx.Colours.TextDim);
             note.style.whiteSpace = WhiteSpace.Normal; note.style.marginBottom = 28f;
             note.style.visibility = kits.Count < 3 ? Visibility.Visible : Visibility.Hidden;       // keeps its place: the rows do not jump
-            var setup = new UiButton(ctx, list, "setup.title", () => Host.Open(new MatchSetupScreen(_flow)));
+            var setup = new UiButton(ctx, list, "setup.title", () => Host.Open(new MatchSetupScreen(_flow, _shootout)));
             setup.style.marginBottom = 20f;
-            var play = new UiButton(ctx, list, "team.play", _flow.StartNext, true);
+            var play = new UiButton(ctx, list, "team.play", () => _flow.StartNext(_shootout), true);
             play.style.minHeight = 76f;
             new UiHintBar(ctx, root);
             return play;

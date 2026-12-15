@@ -142,12 +142,13 @@ namespace Hadaf.Sim.Competition
             return Score(sim, f.Seed);
         }
 
-        /// The score of a finished match; a knockout match still level after extra time goes to penalties.
+        /// The score of a finished match; a knockout match still level after extra time goes to penalties:
+        /// the shootout that was played, or one decided from the attributes.
         public static MatchScore Score(MatchSimulation sim, ulong seed)
         {
             var s = new MatchScore { Home = sim.HomeGoals, Away = sim.AwayGoals, ExtraTime = sim.PlayedExtraTime };
-            if (!sim.ExtraTime || s.Home != s.Away) return s;
-            var k = PenaltyShootout.Decide(sim.Teams, i => !sim.SentOff(i), seed);
+            if (s.Home != s.Away || !sim.ExtraTime && sim.Penalties == null) return s;
+            var k = sim.Penalties ?? PenaltyShootout.Decide(sim.Teams, i => !sim.SentOff(i), seed);
             s.HomePenalties = k.Goals(TeamSide.Home);
             s.AwayPenalties = k.Goals(TeamSide.Away);
             return s;

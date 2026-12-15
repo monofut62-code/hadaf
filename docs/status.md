@@ -11,7 +11,7 @@ Last updated 2026-12-15
 - Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. M5 P7 (see the roadmap). P1 design system, P2 shell and flow, P3 clubs, P4 exhibition, P5 tournament and P6 league done 2026-12-15.
+1. M5 P8 (see the roadmap). P1 design system, P2 shell and flow, P3 clubs, P4 exhibition, P5 tournament, P6 league and P7 penalty shootout done 2026-12-15.
 2. B-017: frames over 50 ms (long run on a cool machine, read `HADAF_HITCH`).
 3. B-016: confirm with the user's real pad.
 

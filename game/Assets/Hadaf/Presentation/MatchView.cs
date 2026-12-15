@@ -30,6 +30,7 @@ namespace Hadaf.Presentation
         float[] _hPrev, _hCur;
         Vector3[] _vPrev, _vCur;        // player velocities (animated characters only)
         CharacterAnimator[] _anim;      // null with capsules
+        CharacterSet _set;
         float _bodyLift = 0.9f;         // capsule centre above the ground; 0 for characters (origin at the feet)
 
         double _lastViewTime = -1;
@@ -302,6 +303,7 @@ namespace Hadaf.Presentation
                 // The sky's sun sits where the scene's sun light comes from (at night: the moonless sky, sun unused).
                 Sky.Build(transform, look, sun ? -sun.transform.forward : new Vector3(0.3f, 0.6f, 0.7f), unlit);
             }
+            _set = null; _kickShown = -1;
             _players = new Transform[sim.Players.Length];
             _anim = null; _bodyLift = 0.9f;
             CharacterSet set = null;
@@ -311,6 +313,7 @@ namespace Hadaf.Presentation
                 Debug.Log(set ? $"HADAF_CHARACTERS mode=ref model={set.Model.name} clips={set.Forward.Length + 3}"
                               : "HADAF_CHARACTERS mode=ref missing: no CharacterSet in Resources (run tools/ci/run-characterlab.ps1); using capsules");
             }
+            _set = set;
             if (set)
             {
                 _kits = new Material[18];
@@ -479,6 +482,7 @@ namespace Hadaf.Presentation
                 _players[i].localRotation = Quaternion.Euler(0f, 90f - h, 0f);    // heading 0 = +X
                 if (_anim != null)
                 {
+                    ShootoutAction(i, (float)(viewTime / _sim.Config.Clock.GameplayDt));
                     _anim[i].SetVelocity(transform.TransformDirection(Vector3.LerpUnclamped(_vPrev[i], _vCur[i], alpha)));
                     _anim[i].Advance(FrameGameDt);
                 }
@@ -494,12 +498,62 @@ namespace Hadaf.Presentation
                 float w = _ballOmega.magnitude;
                 if (w > 1e-3f) _ball.localRotation = Quaternion.AngleAxis(w * FrameGameDt * Mathf.Rad2Deg, _ballOmega / w) * _ball.localRotation;
             }
+            // A caught penalty is drawn in his gloves (the simulation holds it over his feet).
+            if (_anim != null && _sim.Period == Period.Shootout && _sim.KeeperHolding >= 0) _ball.position = _anim[_sim.KeeperHolding].Hands + _players[_sim.KeeperHolding].forward * 0.08f;
             RenderReferee(alpha);
+            if (_aim) _aim.gameObject.SetActive(_aimAt.HasValue);
+            if (_aim && _aimAt.HasValue) _aim.localPosition = _aimAt.Value;
             if (_marker)
             {
                 _marker.gameObject.SetActive(_markerTarget >= 0);
                 if (_markerTarget >= 0) { var p = _players[_markerTarget].localPosition; _marker.localPosition = new Vector3(p.x, 0.02f, p.z); }
             }
+        }
+
+        // When the foot meets the ball in the kick clip, and where in the dive clips his standing foot pushes off (CharacterLabTests.ActionSheet).
+        const float KickContact = 0.75f, DiveLeftFrom = 0.52f, DiveRightFrom = 0.45f;
+        int _kickShown = -1;
+
+        /// The taker's run-up and strike, the keeper's stance and dive, timed from the simulation's own ticks.
+        void ShootoutAction(int i, float tick)
+        {
+            if (_sim.Penalties == null || _set == null || !_set.Penalty) return;
+            if (i == 0 && _kickShown != _sim.Penalties.Kicks.Count && _sim.KickStage == KickStage.Ready)
+            {
+                _kickShown = _sim.Penalties.Kicks.Count;                         // everyone has been placed anew
+                foreach (var a in _anim) a.CutAction();
+            }
+            float dt = (float)_sim.Config.Clock.GameplayDt;
+            // After the last kick everyone keeps his pose, as the match does at full time.
+            if (i == _sim.Taker && _sim.StrikeTick >= 0)
+            {
+                float t = KickContact + (tick - _sim.StrikeTick) * dt;
+                _anim[i].SetAction(t >= 0f && t < _set.Penalty.length - 0.15f ? _set.Penalty : null, t);
+            }
+            else if (i == _sim.KickKeeper)
+            {
+                bool dive = _sim.DiveTick >= 0 && _sim.DiveSide != 0;
+                // Facing the taker, +Z is on his right.
+                if (dive) _anim[i].SetAction(_sim.DiveSide > 0 ? _set.DiveRight : _set.DiveLeft, (_sim.DiveSide > 0 ? DiveRightFrom : DiveLeftFrom) + Mathf.Max(0f, tick - _sim.DiveTick) * dt);
+                else _anim[i].SetAction(Mathf.Abs(_vCur[i].z) > 0.3f ? null : _set.KeeperIdle, tick * dt);
+            }
+            else _anim[i].SetAction(null);
+        }
+
+        Transform _aim; Vector3? _aimAt;
+        /// Shows where a human taker aims, on the goal (null: hidden).
+        public void SetAim(Sim.Vec3? at)
+        {
+            _aimAt = at.HasValue ? ToUnity(at.Value) : (Vector3?)null;
+            if (_aim || !at.HasValue || !MarkerMaterial) return;
+            var m = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(m.GetComponent<Collider>());
+            m.name = "PenaltyAim";
+            m.transform.SetParent(transform, false);
+            m.transform.localScale = new Vector3(0.02f, 0.26f, 0.26f);
+            m.GetComponent<Renderer>().sharedMaterial = MarkerMaterial;
+            m.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _aim = m.transform;
         }
 
         /// The player to mark as human-controlled (-1: none).
@@ -513,7 +567,7 @@ namespace Hadaf.Presentation
             foreach (var nmesh in _numberMeshes) Destroy(nmesh);
             _numberMeshes.Clear();
             _kits = null;
-            _marker = null; _markerTarget = -1; _anim = null; _lastViewTime = -1;
+            _marker = null; _aim = null; _aimAt = null; _markerTarget = -1; _anim = null; _lastViewTime = -1;
             _bufPos = null; _bufNewest = -1; InReplay = false;
         }
 
@@ -531,6 +585,44 @@ namespace Hadaf.Presentation
                 go.transform.localScale = new Vector3(cap.Radius * 2f, (c - a).magnitude * 0.5f, cap.Radius * 2f);
                 go.GetComponent<Renderer>().sharedMaterial = FrameMaterial;
             }
+            foreach (float end in new[] { -1f, 1f }) BuildNet(sim.Config.Rules, end);
+        }
+
+        /// The goal nets, drawn as lines (the simulation stops or slows the ball itself). Same shape as the shootout's net
+        /// (MatchShootout): NetTop deep at the bar, NetBottom on the grass.
+        void BuildNet(RulesConfig r, float end)
+        {
+            const float Mesh = 0.15f, Top = MatchSimulation.NetTop, Bottom = MatchSimulation.NetBottom;
+            float half = r.GoalWidth * 0.5f, high = r.GoalHeight, x0 = r.PitchLength * 0.5f;
+            var v = new System.Collections.Generic.List<Vector3>();
+            void Line(float d0, float y0, float z0, float d1, float y1, float z1) { v.Add(new Vector3(end * (x0 + d0), y0, z0)); v.Add(new Vector3(end * (x0 + d1), y1, z1)); }
+            float Deep(float y) => Bottom + (Top - Bottom) * y / high;
+            int n = Mathf.RoundToInt(2f * half / Mesh);
+            for (int i = 0; i <= n; i++) { float z = -half + 2f * half * i / n; Line(0f, high, z, Top, high, z); Line(Top, high, z, Bottom, 0f, z); }
+            n = Mathf.RoundToInt(high / Mesh);
+            for (int i = 0; i <= n; i++)
+            {
+                float y = high * i / n;
+                Line(Deep(y), y, -half, Deep(y), y, half);
+                foreach (float z in new[] { -half, half }) Line(0f, y, z, Deep(y), y, z);
+            }
+            for (float d = Mesh; d < Bottom; d += Mesh)
+            {
+                if (d < Top) Line(d, high, -half, d, high, half);
+                float y = d < Top ? high : high * (Bottom - d) / (Bottom - Top);
+                foreach (float z in new[] { -half, half }) Line(d, 0f, z, d, y, z);
+            }
+            var mesh = new Mesh { name = "GoalNet" };
+            mesh.SetVertices(v);
+            var idx = new int[v.Count]; for (int i = 0; i < idx.Length; i++) idx[i] = i;
+            mesh.SetIndices(idx, MeshTopology.Lines, 0);
+            var go = new GameObject("GoalNet", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(transform, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = new Material(MarkerMaterial ? MarkerMaterial.shader : Shader.Find("Universal Render Pipeline/Unlit"));
+            mr.sharedMaterial.SetColor("_BaseColor", LookSettings.Lighting == "night" || LookSettings.Lighting == "evening" ? new Color(0.5f, 0.52f, 0.55f) : new Color(0.72f, 0.74f, 0.76f));
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
         }
 
         float _ballR; Vector3 _ballOmega;

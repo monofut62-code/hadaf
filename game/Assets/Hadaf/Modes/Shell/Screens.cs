@@ -64,7 +64,7 @@ namespace Hadaf.Modes
         public static void Centre(Label l) { l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.Normal; }
 
         /// "Home 2–1 Away" across the screen, home at the reading start.
-        public static void Scoreline(UiContext ctx, VisualElement parent, MatchTeams teams, MatchReport r, int size, MatchScore score = default)
+        public static void Scoreline(UiContext ctx, VisualElement parent, MatchTeams teams, MatchReport r, int size, MatchScore score = default, bool shootoutOnly = false)
         {
             var row = UiContext.Box(parent, FlexDirection.Row);
             row.style.justifyContent = Justify.Center;
@@ -84,6 +84,7 @@ namespace Hadaf.Modes
             }
             // Penalties stand in brackets on the inner side of each score.
             void Kicks(int n) { if (score.Shootout) ctx.Text(row, "\u2066(" + Digits.Apply(n.ToString(), ctx.Loc.Numerals) + ")\u2069", size, ctx.Colours.Text); }
+            if (shootoutOnly) { Goals(score.HomePenalties); ctx.Text(row, "–", size, ctx.Colours.TextDim); Goals(score.AwayPenalties); Name(teams.AwayClubKey, TextAnchor.MiddleLeft); return; }
             Goals(r.Home.Goals).style.marginLeft = 40f;
             Kicks(score.HomePenalties);
             var dash = ctx.Text(row, "–", size, ctx.Colours.TextDim);
@@ -91,6 +92,26 @@ namespace Hadaf.Modes
             Kicks(score.AwayPenalties);
             Goals(r.Away.Goals).style.marginRight = 40f;
             Name(teams.AwayClubKey, TextAnchor.MiddleLeft);
+        }
+
+        /// Every kick of a shootout, a column for each team in the order they were taken, five to a row.
+        public static void Kicks(UiContext ctx, VisualElement parent, PenaltyShootout pk)
+        {
+            var row = UiContext.Box(parent, FlexDirection.Row);
+            row.style.marginTop = 48f; row.style.alignItems = Align.FlexStart; row.style.justifyContent = Justify.Center;
+            foreach (var side in new[] { TeamSide.Home, TeamSide.Away })
+            {
+                var col = UiContext.Box(row, FlexDirection.Column);
+                if (side == TeamSide.Home) col.style.marginRight = 140f;
+                var kicks = pk.Of(side).ToList();
+                for (int from = 0; from == 0 || from < kicks.Count; from += 5)
+                {
+                    var r = new KickRow(ctx.Colours.Accent, ctx.Colours.Warn, ctx.Colours.TextDim);
+                    r.style.marginBottom = 10f;
+                    r.Set(kicks, from, false);
+                    col.Add(r);
+                }
+            }
         }
 
         public static string Number(UiContext ctx, int n) => Bidi.Isolate(Digits.Apply(n.ToString(System.Globalization.CultureInfo.InvariantCulture), ctx.Loc.Numerals));
@@ -205,7 +226,7 @@ namespace Hadaf.Modes
             body.style.flexGrow = 1; body.style.alignItems = Align.Stretch;
             var play = new UiTile(ctx, body, "menu.kickoff", L.Format("menu.next_match", ("home", L.Get(_flow.Clubs.Home.NameKey)), ("away", L.Get(_flow.Clubs.Away.NameKey))),
                                   () => Host.Open(new TeamSelectScreen(_flow)), true);
-            play.style.flexGrow = 1.1f; play.style.flexBasis = 0; play.style.marginRight = 28f;
+            play.style.flexGrow = ctx.TextScale > 1.2f ? 0.85f : 1.1f; play.style.flexBasis = 0; play.style.marginRight = 28f;
             Parts.KickOffArt(ctx, play);
 
             var grid = UiContext.Box(body, FlexDirection.Column);
@@ -228,7 +249,7 @@ namespace Hadaf.Modes
             System.Action To(CompetitionRun run, System.Func<MenuScreen> setup) => () => Host.Open(run == null ? setup() : _flow.ScreenOf(run));
             var r1 = Row(); Tile(r1, "menu.tournament", Stage(_flow.Cup, "menu.tournament.sub"), To(_flow.Cup, () => new TournamentSetupScreen(_flow)), true);
             Tile(r1, "menu.league", Stage(_flow.League, "menu.league.sub"), To(_flow.League, () => new LeagueSetupScreen(_flow)), false);
-            var r2 = Row(); Tile(r2, "menu.penalties", later, null, true); Tile(r2, "menu.training", later, null, false);
+            var r2 = Row(); Tile(r2, "menu.penalties", L.Get("menu.penalties.sub"), () => Host.Open(new TeamSelectScreen(_flow, true)), true); Tile(r2, "menu.training", later, null, false);
             var r3 = Row(true); Tile(r3, "menu.settings", later, null, true); Tile(r3, "menu.quit", null, Cancel, false);
 
             var last = _flow.LastResult;
@@ -239,9 +260,10 @@ namespace Hadaf.Modes
                 strip.style.backgroundColor = ctx.Colours.Panel;
                 ctx.TextKey(strip, "menu.last_match", UiContext.LabelSize, ctx.Colours.TextDim).style.marginRight = 28f;
                 ctx.TextKey(strip, last.Teams.HomeClubKey, UiContext.LabelSize, ctx.Colours.Text, true);
-                ctx.Text(strip, Parts.Number(ctx, last.Report.Home.Goals), UiContext.LabelSize, ctx.Colours.Accent, true).style.marginLeft = 16f;
+                var (hg, ag) = last.Request.Shootout ? (last.Score.HomePenalties, last.Score.AwayPenalties) : (last.Report.Home.Goals, last.Report.Away.Goals);
+                ctx.Text(strip, Parts.Number(ctx, hg), UiContext.LabelSize, ctx.Colours.Accent, true).style.marginLeft = 16f;
                 var dash = ctx.Text(strip, "–", UiContext.LabelSize, ctx.Colours.TextDim); dash.style.marginLeft = dash.style.marginRight = 8f;
-                ctx.Text(strip, Parts.Number(ctx, last.Report.Away.Goals), UiContext.LabelSize, ctx.Colours.Accent, true).style.marginRight = 16f;
+                ctx.Text(strip, Parts.Number(ctx, ag), UiContext.LabelSize, ctx.Colours.Accent, true).style.marginRight = 16f;
                 ctx.TextKey(strip, last.Teams.AwayClubKey, UiContext.LabelSize, ctx.Colours.Text, true);
             }
             new UiHintBar(ctx, root);
@@ -299,9 +321,13 @@ namespace Hadaf.Modes
 
             var side = UiContext.Box(body, FlexDirection.Column);
             side.style.flexGrow = 1; side.style.flexBasis = 0; side.style.alignItems = Align.Stretch;
-            Parts.Scoreline(ctx, side, _teams, _report, UiContext.Title);
-            Parts.Scorers(ctx, side, _teams, _report, 16f);
-            Parts.Stats(ctx, side, _report);
+            var pk = _flow.Match ? _flow.Match.Sim.Penalties : null;
+            var score = pk == null ? default : new MatchScore { HomePenalties = pk.Goals(TeamSide.Home), AwayPenalties = pk.Goals(TeamSide.Away) };
+            if (pk != null) Parts.Centre(ctx.TextKey(side, "hud.shootout", UiContext.LabelSize, ctx.Colours.TextDim));
+            bool only = GameFlow.Request != null && GameFlow.Request.Shootout;
+            Parts.Scoreline(ctx, side, _teams, _report, UiContext.Title, score, only);
+            if (only) Parts.Kicks(ctx, side, pk);
+            else { Parts.Scorers(ctx, side, _teams, _report, 16f); Parts.Stats(ctx, side, _report); }
             new UiHintBar(ctx, root);
             return resume;
         }
@@ -318,13 +344,14 @@ namespace Hadaf.Modes
         {
             var s = _res.Score; var L = ctx.Loc;
             string how = L.Get(s.ExtraTime ? "result.extra_time" : "hud.full_time");
-            if (s.Shootout) how += "  ·  " + L.Format("result.on_penalties", ("club", L.Get(s.HomePenalties > s.AwayPenalties ? _res.Teams.HomeClubKey : _res.Teams.AwayClubKey)));
+            if (s.Shootout) how = (_res.Request.Shootout ? "" : how + "  ·  ") + L.Format("result.on_penalties", ("club", L.Get(s.HomePenalties > s.AwayPenalties ? _res.Teams.HomeClubKey : _res.Teams.AwayClubKey)));
             Parts.Centre(ctx.Text(root, how, UiContext.Title, ctx.Colours.TextDim));
-            Parts.Scoreline(ctx, root, _res.Teams, _res.Report, UiContext.Headline, s);
-            Parts.Scorers(ctx, root, _res.Teams, _res.Report, 20f);
+            bool only = _res.Request.Shootout;
+            Parts.Scoreline(ctx, root, _res.Teams, _res.Report, UiContext.Headline, s, only);
+            if (!only) Parts.Scorers(ctx, root, _res.Teams, _res.Report, 20f);
             var stats = UiContext.Box(root, FlexDirection.Column);
             stats.style.flexGrow = 1; stats.style.alignItems = Align.Stretch; stats.style.marginLeft = stats.style.marginRight = 220f;
-            Parts.Stats(ctx, stats, _res.Report);
+            if (only) Parts.Kicks(ctx, stats, _res.Penalties); else Parts.Stats(ctx, stats, _res.Report);
             var row = UiContext.Box(root, FlexDirection.Row);
             row.style.justifyContent = Justify.Center; row.style.marginTop = 20f;
             bool cup = _res.Request.Fixture != null;                  // its result stands: no second try

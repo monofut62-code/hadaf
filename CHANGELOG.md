@@ -10,7 +10,10 @@
 - Tournaments: a cup of 4, 8 or 16 clubs, or groups of four then a cup. Seeded draw, tables with tie-breakers, bracket, and the other matches simulated in the background.
 - Leagues of 4 to 20 clubs: one match or home and away, 3 or 2 points for a win, table, and the matches of every round. A league and a tournament can be in progress at the same time.
 - A competition match can be simulated instead of played.
-- Extra time in knockout matches that are level after 90 minutes (`MatchSimulation.ExtraTime`, off by default; existing matches and golden hashes unchanged). Shootouts follow Law 10 and are decided from the players' attributes until they can be played (P7).
+- Extra time in knockout matches that are level after 90 minutes (`MatchSimulation.ExtraTime`, off by default; existing matches and golden hashes unchanged).
+
+- Penalty shootout, as a mode of its own and after extra time in knockout matches: Law 10 order and sudden death, aim and power for the taker, steps and dives for the keeper, its own camera, kick and dive animations, a row of kicks for each team (`MatchShootout.cs`). Matches without one, and the golden hash, are unchanged. Matches played in the background are still decided from the attributes. `-shootout` starts one directly; `run-shell.ps1 -Part pens` tests it alone.
+- Goal nets.
 
 ### Changed
 - The match player opens on the title screen. Any match flag (for example `-match`, `-seed 1`, `-functest`) still starts the match directly, as before.

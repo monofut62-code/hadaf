@@ -10,12 +10,13 @@ namespace Hadaf.CameraRig
     ///   EndToEnd   behind the play, looking toward the goal the focus team attacks
     ///   Pro        behind the controlled player, looking where his team attacks
     ///   GoalLine   replays only: just behind the net (in front of the boards), looking back at the ball
+    ///   Penalty    the shootout: behind the taker and a little to his right, the whole goal in frame (does not follow the ball)
     /// Motion is damped in real (unscaled) time, so the cameras keep working in pause, slow motion and replays.
     [RequireComponent(typeof(Camera))]
     public sealed class BroadcastCamera : MonoBehaviour
     {
-        public enum CamMode { Broadcast, Tele, Dynamic, EndToEnd, Pro, GoalLine }
-        /// The modes the player can cycle through (GoalLine is for replays).
+        public enum CamMode { Broadcast, Tele, Dynamic, EndToEnd, Pro, GoalLine, Penalty }
+        /// The modes the player can cycle through (GoalLine is for replays, Penalty for shootouts).
         public static readonly CamMode[] Selectable = { CamMode.Broadcast, CamMode.Tele, CamMode.Dynamic, CamMode.EndToEnd, CamMode.Pro };
 
         public Transform Target;                 // the ball
@@ -98,6 +99,12 @@ namespace Hadaf.CameraRig
                     float s = Mathf.Sign(GoalX);
                     pos = new Vector3(GoalX + s * 2.9f, 3.2f, Mathf.Clamp(ball.z * 0.3f, -6f, 6f)); look = ball;   // just behind the net, in front of the boards
                     fov = 40f; smooth = 0.15f; break;
+                }
+                case CamMode.Penalty:
+                {
+                    float s = Mathf.Sign(GoalX);
+                    pos = new Vector3(GoalX - s * 23.5f, 3.6f, -1.3f * s); look = new Vector3(GoalX - s * 4f, 0.75f, -0.15f * s);
+                    fov = 25f; smooth = 0.2f; break;
                 }
                 default:
                 {

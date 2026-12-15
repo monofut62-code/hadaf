@@ -110,6 +110,11 @@ namespace Hadaf.Audio
             _subs.Add(sim.Events.Subscribe<ShotTaken>(e => { _lastShotTick = _shotTick = e.Tick; Kick(Speed(e.Velocity), false, e.Origin, 1.15f); _shotBoost = 1f; }));
             _subs.Add(sim.Events.Subscribe<WoodworkHit>(e => { Posts++; Play(_post, Mathf.Clamp01(0.45f + e.Speed / 30f), e.Position, 1f + UnityEngine.Random.Range(-0.03f, 0.03f)); Reaction(0.8f); }));
             _subs.Add(sim.Events.Subscribe<GoalScored>(OnGoal));
+            _subs.Add(sim.Events.Subscribe<PenaltyTaken>(e =>
+            {
+                if (e.Scored) { Nets++; Play(_net, 0.85f, _sim.Ball.Pos, 1f); Cheer(e.Side == TeamSide.Home, 6f); }
+                else if (_sim.LastTouchPlayer == _sim.Taker) Reaction(0.8f);             // saves have their own (SaveMade)
+            }));
             _subs.Add(sim.Events.Subscribe<SaveMade>(e => { if (_sim.Tick - _shotTick < 4 * _sim.Config.Clock.GameplayHz) Reaction(0.75f); }));
             _subs.Add(sim.Events.Subscribe<FoulCommitted>(e => Whistle(e.Card == CardColour.None ? _whistleShort : _whistleLong, 0.9f)));
             _subs.Add(sim.Events.Subscribe<OffsideCalled>(e => Whistle(_whistleShort, 0.85f)));
@@ -147,15 +152,21 @@ namespace Hadaf.Audio
 
         void OnGoal(GoalScored e)
         {
-            Nets++; Cheers++;
+            Nets++;
             Play(_net, 0.85f, _sim.Ball.Pos, 1f);
             Whistle(_whistleShort, 0.7f, 0.6f);
             // The home end is the bigger and louder; an away goal draws a smaller roar from the away section.
             bool homeCheers = e.Side == TeamSide.Home;
+            Cheer(homeCheers, homeCheers ? 22f : 14f);
+        }
+
+        void Cheer(bool homeCheers, float seconds)
+        {
+            Cheers++;
             _cheer.clip = homeCheers ? _cheerHome : _cheerAway;
             _cheer.volume = 0f;
             if (_cheer.clip) _cheer.Play();
-            _cheerLeft = homeCheers ? 22f : 14f;
+            _cheerLeft = seconds;
         }
 
         void Reaction(float vol)

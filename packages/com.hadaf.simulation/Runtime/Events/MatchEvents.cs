@@ -84,7 +84,7 @@ namespace Hadaf.Sim.Events
         public SaveMade(int tick, int keeper, bool caught) { Tick = tick; KeeperId = keeper; Caught = caught; }
     }
 
-    /// The match moved to a new period: 2 = second half, 3 = full time (Match.Period).
+    /// The match moved to a new period: 2 = second half, 3 = full time, 4 and 5 extra time, 6 = shootout (Match.Period).
     public readonly struct PeriodChanged : IMatchEvent
     {
         public int Tick { get; }
@@ -104,6 +104,14 @@ namespace Hadaf.Sim.Events
         public int Tick { get; }
         public readonly TeamSide Side; public readonly int ScorerId; public readonly bool OwnGoal;
         public GoalScored(int tick, TeamSide side, int scorer, bool ownGoal) { Tick = tick; Side = side; ScorerId = scorer; OwnGoal = ownGoal; }
+    }
+
+    /// A kick of a penalty shootout is decided. It does not count as a goal of the match (no GoalScored).
+    public readonly struct PenaltyTaken : IMatchEvent
+    {
+        public int Tick { get; }
+        public readonly TeamSide Side; public readonly int TakerId; public readonly bool Scored;
+        public PenaltyTaken(int tick, TeamSide side, int taker, bool scored) { Tick = tick; Side = side; TakerId = taker; Scored = scored; }
     }
 
     public readonly struct SubstitutionMade : IMatchEvent

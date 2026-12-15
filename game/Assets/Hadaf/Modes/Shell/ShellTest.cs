@@ -23,7 +23,7 @@ namespace Hadaf.Modes
     /// keyboard, standard gamepad, generic controller (after its setup in the menu) and mouse. All input goes through
     /// the Input System (the mouse through the UI panel). Writes report.txt, one picture per screen in both languages,
     /// the layout audit of each (also at 150 % text), and first.hadafreplay for the headless replay check.
-    /// Use -halfseconds to keep the matches short.
+    /// Use -halfseconds to keep the matches short. -part pens: only the penalty shootout, with a picture every few ticks of the first kicks.
     [DefaultExecutionOrder(-50)]
     public sealed class ShellTest : MonoBehaviour
     {
@@ -38,6 +38,7 @@ namespace Hadaf.Modes
         readonly StringBuilder _log = new StringBuilder();
         int _fails;
         IEnumerator<int> _script;
+        string _part;
         readonly List<long> _memory = new List<long>();
 
         void Start()
@@ -57,7 +58,8 @@ namespace Hadaf.Modes
             _pad = InputSystem.AddDevice<HadafTestPad>();
             _padFile = PadMapping.FileFor(_pad);
             if (File.Exists(_padFile)) File.Delete(_padFile);                           // the test pad's own file only
-            _script = Scenario();
+            _part = cl.Get("part", "");
+            _script = _part == "pens" ? PensOnly() : Scenario();
         }
 
         void Update()
@@ -266,9 +268,12 @@ namespace Hadaf.Modes
                     }
                     foreach (var f in Until(() => _flow.Match.Sim.PlayedExtraTime || _flow.At == GameFlow.Stage.Results, 120f, 8)) yield return f;
                     if (_flow.At == GameFlow.Stage.Playing) { for (int i = 0; i < 20; i++) yield return 4; ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "play_extra_time.png")); yield return 1; yield return 1; }
+                    foreach (var f in Until(() => _flow.Match.Sim.Period == Period.Shootout && _flow.Match.Sim.KickStage == KickStage.Flight || _flow.At == GameFlow.Stage.Results, 120f, 8)) yield return f;
+                    if (_flow.At == GameFlow.Stage.Playing) { ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "play_cup_shootout.png")); yield return 0; yield return 0; }
                     foreach (var f in ToFullTime(who)) yield return f;
                     var s = _flow.LastResult.Score; var sim = _flow.Match.Sim;
-                    Check(who + ": the score counts", mine.Played && mine.Score.Home == sim.HomeGoals && mine.Score.Away == sim.AwayGoals && mine.Winner != null && s.ExtraTime == sim.PlayedExtraTime && s.Shootout == (s.Home == s.Away),
+                    Check(who + ": the score counts", mine.Played && mine.Score.Home == sim.HomeGoals && mine.Score.Away == sim.AwayGoals && mine.Winner != null && s.ExtraTime == sim.PlayedExtraTime && s.Shootout == (s.Home == s.Away)
+                          && (sim.Penalties != null) == s.Shootout && (!s.Shootout || s.HomePenalties == sim.Penalties.Goals(TeamSide.Home) && s.AwayPenalties == sim.Penalties.Goals(TeamSide.Away)),
                           $"{s.Home}-{s.Away}{(s.ExtraTime ? " after extra time" : "")}{(s.Shootout ? $", penalties {s.HomePenalties}-{s.AwayPenalties}" : "")}");
                     File.Copy(_flow.LastResult.RecordingPath, Path.Combine(_dir, "cup.hadafreplay"), true);
                     foreach (var f in Wait(0.3f)) yield return f;
@@ -383,6 +388,91 @@ namespace Hadaf.Modes
             foreach (var f in Inspect("results_penalties")) yield return f;
             _menu.Show(new MainMenuScreen(_flow));
             yield return 1; yield return 1;
+        }
+
+        IEnumerator<int> PensOnly()
+        {
+            for (int i = 0; i < 5; i++) yield return 1;
+            foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;        // the pad setup
+            foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
+            foreach (var f in Pens()) yield return f;
+        }
+
+        /// The Penalty Shootout mode from its tile to the result: as taker the aim must go where the stick points, as keeper he must dive that way.
+        IEnumerable<int> Pens()
+        {
+            _menu.SetLocale("en"); for (int i = 0; i < 3; i++) yield return 1;
+            foreach (var f in Click<UiTile>("menu.penalties")) yield return f;
+            Check("Penalties: the tile opens the teams", _menu.Current is TeamSelectScreen);
+            foreach (var f in Click<UiButton>("setup.title")) yield return f;
+            Check("Penalties: match settings without halves and camera", _menu.Current is MatchSetupScreen && _menu.Root.Query<UiOption>().ToList().Count == 3);
+            foreach (var f in Inspect("pens_setup")) yield return f;
+            foreach (var f in Click<UiButton>("team.play")) yield return f;
+            foreach (var f in Until(() => Playing, 60f)) yield return f;
+            Check("Penalties: it starts", Playing && _flow.Match.Sim.ShootoutOnly && _flow.Match.Sim.Period == Period.Shootout);
+            if (!Playing) yield break;
+            var d = _flow.Match; var s = d.Sim; var side = _flow.Setup.Side;
+            var saves = new HashSet<string>(); bool paused = false; int took = 0, kept = 0, badAim = 0, badDive = 0;
+            void Shot(string n) => ScreenCapture.CaptureScreenshot(Path.Combine(_dir, n + ".png"));
+            while (s.Period == Period.Shootout && s.Penalties.Kicks.Count < 40)
+            {
+                int kick = s.Penalties.Kicks.Count; bool mine = s.Kicking == side; string who = mine ? "taker" : "keeper";
+                bool seen = mine ? took == 0 : kept == 0;
+                Check($"Penalties kick {kick + 1}: the human is the {who}", s.ControlledBy(0) == (mine ? s.Taker : s.KickKeeper));
+                for (int i = 0; i < 30; i++) yield return 1;
+                if (!paused)
+                {
+                    paused = true;
+                    foreach (var f in PauseWith(Dev.Keyboard)) yield return f;
+                    foreach (var f in Inspect("pens_pause")) yield return f;
+                    foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+                    foreach (var f in Resumed("Penalties")) yield return f;
+                }
+                var key = kick % 4 < 2 ? Key.D : Key.A; int way = key == Key.D ? -1 : 1;          // the screen's right is -Z
+                if (mine)
+                {
+                    _kbState = kick % 3 == 0 ? new KeyboardState(key, Key.W, Key.Space) : new KeyboardState(key, Key.Space);
+                    float until = Time.realtimeSinceStartup + 0.5f;
+                    while (Time.realtimeSinceStartup < until) yield return 0;
+                    if (seen) { Shot("play_pens_aim"); yield return 0; yield return 0; }
+                    _kbState = new KeyboardState(key); yield return 1; yield return 1;
+                    took++;
+                }
+                else kept++;
+                int frame = 0;
+                while (s.Penalties.Kicks.Count == kick && frame < 1500)
+                {
+                    if (!mine && s.KickStage == KickStage.Flight) _kbState = new KeyboardState(key);
+                    if (s.KickStage > KickStage.Ready)
+                    {
+                        if (seen && _part == "pens" && s.Tick % 6 == 0) { Shot($"seq_{who}_{s.Tick:00000}"); yield return 0; }
+                        if (seen && _part != "pens" && s.Tick == s.StrikeTick + 18) { Shot("play_pens_" + who); yield return 0; }
+                    }
+                    frame++; yield return 1;
+                }
+                if (!s.KickScored && s.LastTouchPlayer == s.KickKeeper)
+                {
+                    string how = s.KeeperHolding >= 0 ? "catch" : "parry";
+                    if (saves.Add(how)) foreach (int wait in _part == "pens" ? new[] { 2, 8, 12, 20, 30 } : new[] { 10 }) { for (int k = 0; k < wait; k++) yield return 1; Shot($"play_pens_{how}{(_part == "pens" ? "_" + s.Tick : "")}"); yield return 0; }
+                }
+                _kbState = new KeyboardState();
+                if (mine && s.KickAim.Z * way < 1f) badAim++;
+                if (!mine && s.DiveSide != way) badDive++;
+                if (seen && _part == "pens") for (int i = 0; i < 8; i++) { for (int k = 0; k < 8; k++) yield return 1; Shot($"seq_{who}_{s.Tick:00000}"); yield return 0; }
+                if (kick == 3) { foreach (var l in new[] { "ar", "en" }) { d.Hud.SetLanguage(l); yield return 0; yield return 0; Shot("play_pens_" + l); yield return 0; yield return 0; } }
+                foreach (var f in Until(() => s.KickStage != KickStage.Decided, 10f, 4)) yield return f;
+            }
+            Check("Penalties: every kick goes where the stick points", badAim == 0 && took >= 3, $"{took} kicks, {badAim} wrong");
+            Check("Penalties: every dive goes where the stick points", badDive == 0 && kept >= 3, $"{kept} dives, {badDive} wrong");
+            foreach (var f in Until(() => _flow.At == GameFlow.Stage.Results, 20f)) yield return f;
+            var r = _flow.LastResult;
+            Check("Penalties: the result is the shootout's", _flow.At == GameFlow.Stage.Results && r.Request.Shootout && r.Score.Shootout && r.Penalties.Over && r.Report.Home.Shots + r.Report.Away.Shots == 0, $"{r.Score.HomePenalties}-{r.Score.AwayPenalties}");
+            File.Copy(r.RecordingPath, Path.Combine(_dir, "pens.hadafreplay"), true);
+            foreach (var f in Inspect("pens_result")) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
+            foreach (var f in AtMenu("Penalties")) yield return f;
+            foreach (var f in Wait(0.3f)) yield return f;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "main_after_pens.png")); yield return 1; yield return 1;
         }
 
         IEnumerator<int> Scenario()
@@ -575,6 +665,7 @@ namespace Hadaf.Modes
             foreach (var f in Click<UiButton>("pause.leave")) yield return f;         // the dialog's own button (the last one drawn)
             foreach (var f in AtMenu("Mouse")) yield return f;
 
+            foreach (var f in Pens()) yield return f;
             foreach (var f in Cup()) yield return f;
 
             long a = _memory.Count > 1 ? _memory[1] : 0, b = _memory.Count > 0 ? _memory[_memory.Count - 1] : 0;

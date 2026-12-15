@@ -56,9 +56,9 @@ namespace Hadaf.Animation
 
             _graph = PlayableGraph.Create("Hadaf.Character." + name);
             _graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-            var output = AnimationPlayableOutput.Create(_graph, "Pose", _animator);
+            _output = AnimationPlayableOutput.Create(_graph, "Pose", _animator);
             _mixer = AnimationMixerPlayable.Create(_graph, _all.Length);
-            output.SetSourcePlayable(_mixer);
+            _output.SetSourcePlayable(_mixer);
             _clips = new AnimationClipPlayable[_all.Length];
             for (int i = 0; i < _all.Length; i++)
             {
@@ -91,6 +91,40 @@ namespace Hadaf.Animation
 
         /// True when the fastest clip is being played faster than MaxRate would allow for this speed.
         public bool RateCapped { get; private set; }
+
+        // ---- one-shot actions (M5 P7): a clip at a time given by the view, cross-faded over the locomotion
+        const float ActionFade = 0.12f;
+        AnimationPlayableOutput _output; AnimationMixerPlayable _top; AnimationClipPlayable _actionNode;
+        AnimationClip _action; float _actionWeight; bool _actionOn;
+
+        /// Shows `clip` at `seconds` (wrapped when it loops, held at its end when not); null goes back to the locomotion.
+        public void SetAction(AnimationClip clip, float seconds = 0f)
+        {
+            _actionOn = clip;
+            if (!clip) return;
+            if (!_top.IsValid())
+            {
+                _top = AnimationMixerPlayable.Create(_graph, 2);
+                _graph.Connect(_mixer, 0, _top, 0);
+                _output.SetSourcePlayable(_top);
+            }
+            if (_action != clip)
+            {
+                if (_actionNode.IsValid()) { _graph.Disconnect(_top, 1); _actionNode.Destroy(); }
+                _actionNode = AnimationClipPlayable.Create(_graph, clip);
+                _actionNode.SetSpeed(0); _actionNode.SetApplyFootIK(false);
+                _graph.Connect(_actionNode, 0, _top, 1);
+                if (_action && !_action.isLooping) _actionWeight = 1f;       // from one action straight into the next
+                _action = clip;
+            }
+            _actionNode.SetTime(clip.isLooping ? Mathf.Repeat(seconds, clip.length) : Mathf.Clamp(seconds, 0f, clip.length - 1e-3f));
+        }
+
+        /// Ends any action at once (the character has been put somewhere else).
+        public void CutAction() { _actionOn = false; _actionWeight = 0f; }
+
+        /// The point between the hands, where a held ball is.
+        public Vector3 Hands => (_animator.GetBoneTransform(HumanBodyBones.LeftHand).position + _animator.GetBoneTransform(HumanBodyBones.RightHand).position) * 0.5f;
 
         /// World-space velocity of the character this frame (m/s).
         public void SetVelocity(Vector3 v) { v.y = 0; _velocity = v; }
@@ -152,8 +186,14 @@ namespace Hadaf.Animation
                 float len = _all[i].Motion.length;
                 _clips[i].SetTime(i == 0 ? Mathf.Repeat(_idleTime, len) : _phase * len);
             }
+            if (_top.IsValid())
+            {
+                _actionWeight = Mathf.MoveTowards(_actionWeight, _actionOn ? 1f : 0f, dt / ActionFade);
+                _top.SetInputWeight(0, 1f - _actionWeight); _top.SetInputWeight(1, _actionWeight);
+            }
             _graph.Evaluate(0f);
-            if (UseFootLock && _footLock != null) _footLock.Step(dt, Rate);
+            if (!UseFootLock || _footLock == null) return;
+            if (_actionWeight > 0f) _footLock.Reset(); else _footLock.Step(dt, Rate);
         }
 
         void OnDestroy()

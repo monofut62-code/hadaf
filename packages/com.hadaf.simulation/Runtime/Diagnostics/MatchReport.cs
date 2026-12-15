@@ -43,9 +43,10 @@ namespace Hadaf.Sim.Diagnostics
             _s = s;
             var ev = s.Events;
             ev.Subscribe<PassAttempted>(e => { EndPass(FirstTime(e.PasserId)); _shot = Shot.None; _passTeam = (int)SideOf(e.PasserId); _passer = e.PasserId; Of(SideOf(e.PasserId)).Passes++; });
-            ev.Subscribe<ShotTaken>(e => { EndPass(FirstTime(e.ShooterId)); _shot = Shot.Live; _shotSide = SideOf(e.ShooterId); Of(_shotSide).Shots++; });
+            ev.Subscribe<ShotTaken>(e => { if (_s.Period == Period.Shootout) return; EndPass(FirstTime(e.ShooterId)); _shot = Shot.Live; _shotSide = SideOf(e.ShooterId); Of(_shotSide).Shots++; });
             ev.Subscribe<SaveMade>(e =>
             {
+                if (_s.Period == Period.Shootout) return;                    // Law 10: the kicks are not part of the match
                 var keeper = SideOf(e.KeeperId);
                 if (_shot == Shot.Live && _shotSide != keeper) { _shot = Shot.Counted; Of(_shotSide).OnTarget++; Of(keeper).Saves++; }
             });
@@ -93,7 +94,7 @@ namespace Hadaf.Sim.Diagnostics
 
         public void Observe()
         {
-            if (_s.Period == Period.FullTime || _s.RestartPending) return;
+            if (_s.Period == Period.FullTime || _s.Period == Period.Shootout || _s.RestartPending) return;
             int holder = _s.KeeperHolding >= 0 ? _s.KeeperHolding : _s.Possessor;
             if (holder >= 0) _lastTeam = (int)SideOf(holder);
             if (_lastTeam >= 0) Of((TeamSide)_lastTeam).PossessionTicks++;

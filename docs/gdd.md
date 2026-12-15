@@ -141,6 +141,7 @@ Implementation: `packages/com.hadaf.simulation/Runtime/Players/LocomotionModel.c
 **Tackling and fouls (M2 P5).**
 - **Standing tackle:** wins the ball when the ball is within reach (timing) and the challenge is not from behind. "From behind" means more than 120° from the opponent's facing.
 - **Fouls:** a standing challenge from behind with body contact (≤ 1.0 m) is a foul. So is a slide that reaches an opponent before the ball, or from behind.
+- **Penalty shootout** (`MatchShootout.cs`): teams take turns, five kicks each, then sudden death (Law 10). The taker aims with the stick (up for a high ball) and holds Shoot for power; wide and hard kicks miss more often. The keeper steps along the line and dives to the side pushed. AI against AI scores 0.72 (`AboutThreeInFourGoIn`).
 - **Free kicks:** a foul gives `FoulCommitted` and a direct free kick at the place of the offence (Law 13). Inside the offender's own penalty area it is a penalty (Law 14).
 - Cards and advantage come in M3.
 

@@ -594,7 +594,7 @@
     "stats.yellows": "Yellow cards",
     "stats.reds": "Red cards",
     "stats.saves": "Saves",
-    "stats.own_goal": "{name}\u00a0{minutes} (own goal)",
+    "stats.own_goal": "{name} {minutes} (own goal)",
     "stats.minute": "{n}'",
     "ui.list_separator": ", ",
     "ui.percent": "{n}%",
@@ -693,6 +693,12 @@
     "league.club": "Club",
     "league.tab.table": "Table",
     "league.champion": "{club} win the league",
-    "league.champion_you": "You win the league with {club}"
+    "league.champion_you": "You win the league with {club}",
+    "hud.shootout": "Penalties",
+    "hud.saved": "Saved!",
+    "hud.missed": "Missed!",
+    "hud.controls.taker": "Stick or WASD: aim, up for a high ball · Hold Shoot (Space) for power, let go to kick",
+    "hud.controls.keeper": "Stick or A/D: step along the line, then push a side as the ball is kicked to dive · Tackle (H) dives early",
+    "menu.penalties.sub": "Five kicks each, then sudden death"
   }
 }

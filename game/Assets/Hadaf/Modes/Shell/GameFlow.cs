@@ -56,7 +56,8 @@ namespace Hadaf.Modes
         public ulong Seed;                          // 0: from the clock
         public Fixture Fixture;                     // the competition match this is, or null
         public CompetitionRun Run;                  // and the competition
-        public MatchRequest With(ClubMatch clubs) { var r = (MatchRequest)MemberwiseClone(); r.Teams = clubs.ToString(); return r; }
+        public bool Shootout;                       // the Penalty Shootout mode: nothing but the kicks
+        public MatchRequest With(ClubMatch clubs, bool shootout = false) { var r = (MatchRequest)MemberwiseClone(); r.Teams = clubs.ToString(); r.Shootout = shootout; return r; }
         public MatchTeams LoadTeams() => ClubMatch.Parse(Teams).LineUps();
     }
 
@@ -69,6 +70,7 @@ namespace Hadaf.Modes
         public MatchScore Score;                    // with extra time and penalties
         public ulong Seed;
         public string RecordingPath;
+        public PenaltyShootout Penalties;           // the kicks, when a shootout was played
     }
 
     /// The game's one scene manager: title, main menu, loading, match, pause, results and back. It survives scene
@@ -80,7 +82,7 @@ namespace Hadaf.Modes
 
         static readonly string[] DirectFlags =
         {
-            "match", "teams", "functest", "autoplay", "padtest", "replay", "seed", "halfseconds", "difficulty", "characters", "camera",
+            "match", "teams", "shootout", "functest", "autoplay", "padtest", "replay", "seed", "halfseconds", "difficulty", "characters", "camera",
             "camerashots", "replayshots", "closeups", "charcheck", "aioverlays", "aioverlayshot", "audiorecord",
         };
 
@@ -136,7 +138,7 @@ namespace Hadaf.Modes
         }
 
         /// The friendly chosen on the team and match settings screens.
-        public void StartNext() => StartMatch(Setup.With(Clubs));
+        public void StartNext(bool shootout) => StartMatch(Setup.With(Clubs, shootout));
 
         public void StartCompetition(CompetitionRun run)
         {
@@ -245,7 +247,7 @@ namespace Hadaf.Modes
             if (At != Stage.Playing || Match.Sim.Period != Period.FullTime || Match.ReplayPending) return;
             _overFor += Time.unscaledDeltaTime;
             if (_overFor < ResultsDelay) return;
-            LastResult = new MatchResult { Request = Request, Teams = Match.Sim.Teams, Report = Match.Report, Score = HeadlessMatch.Score(Match.Sim, Match.Seed), Seed = Match.Seed, RecordingPath = Match.RecordingPath };
+            LastResult = new MatchResult { Request = Request, Teams = Match.Sim.Teams, Report = Match.Report, Score = HeadlessMatch.Score(Match.Sim, Match.Seed), Seed = Match.Seed, RecordingPath = Match.RecordingPath, Penalties = Match.Sim.Penalties };
             if (Request.Fixture != null)
             {
                 Request.Run.C.Record(Request.Fixture, LastResult.Score);

@@ -598,7 +598,7 @@
     "stats.minute": "{n}\u00a0د",
     "ui.list_separator": "، ",
     "ui.percent": "{n}٪",
-    "menu.pad.skip": "⁦Esc⁩: تخطٍّ",
+    "menu.pad.skip": "\u2066Esc\u2069: تخطٍّ",
     "kit.home": "الأساسي",
     "kit.away": "الاحتياطي",
     "kit.third": "الثالث",
@@ -693,6 +693,12 @@
     "league.club": "النادي",
     "league.tab.table": "الترتيب",
     "league.champion": "{club} بطل الدوري",
-    "league.champion_you": "فزت بالدوري مع {club}"
+    "league.champion_you": "فزت بالدوري مع {club}",
+    "hud.shootout": "ركلات الترجيح",
+    "hud.saved": "تصدٍّ!",
+    "hud.missed": "ضاعت!",
+    "hud.controls.taker": "العصا أو WASD: توجيه، وللأعلى كرة عالية · اضغط التسديد (Space) مطولًا للقوة واتركه لتسدد",
+    "hud.controls.keeper": "العصا أو A/D: تحرك على الخط، ثم ادفع نحو جهة لحظة التسديد لترتمي · الافتكاك (H) للارتماء مبكرًا",
+    "menu.penalties.sub": "خمس ركلات لكل فريق ثم الموت المفاجئ"
   }
 }

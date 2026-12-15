@@ -73,7 +73,7 @@ namespace Hadaf.Sim.Diagnostics
         public void Observe()
         {
             var s = _s;
-            if (s.Period == Period.FullTime) return;
+            if (s.Period == Period.FullTime || s.Period == Period.Shootout) return;
             Ticks++;
             if (s.RestartPending) { Array.Clear(_idle, 0, 22); return; }
             int holder = s.KeeperHolding >= 0 ? s.KeeperHolding : s.Possessor;

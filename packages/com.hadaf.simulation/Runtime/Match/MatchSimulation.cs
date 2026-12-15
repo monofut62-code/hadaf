@@ -21,7 +21,7 @@ namespace Hadaf.Sim.Match
     }
 
     /// Match periods (Law 7). Graybox halves last ClockConfig.MatchHalfSeconds of game time.
-    public enum Period : byte { FirstHalf = 1, SecondHalf = 2, FullTime = 3, ExtraFirst = 4, ExtraSecond = 5 }
+    public enum Period : byte { FirstHalf = 1, SecondHalf = 2, FullTime = 3, ExtraFirst = 4, ExtraSecond = 5, Shootout = 6 }
 
     /// Deterministic match simulation (M2: control, possession, passing, shooting, goalkeeper,
     /// tackling and fouls, restarts, clock and halves, placeholder team behaviour). Owns all mutable match state.
@@ -65,7 +65,7 @@ namespace Hadaf.Sim.Match
         {
             get
             {
-                if (Period == Period.FullTime) return PlayedExtraTime ? 7200 : 5400;
+                if (Period == Period.FullTime || Period == Period.Shootout) return PlayedExtraTime ? 7200 : 5400;
                 int start = Period == Period.FirstHalf ? 0 : Period == Period.SecondHalf ? 2700 : Period == Period.ExtraFirst ? 5400 : 6300;
                 return start + (int)(2700L * PeriodTick / HalfTicks);
             }
@@ -152,7 +152,7 @@ namespace Hadaf.Sim.Match
         // ---- Geometry helpers ----
 
         /// +1 if the team attacks the +X goal in the current period, else -1 (teams change ends at half-time, Law 8).
-        public int AttackSign(TeamSide side) => (side == TeamSide.Home ? 1 : -1) * (Period == Period.SecondHalf || Period == Period.ExtraSecond ? -1 : 1);
+        public int AttackSign(TeamSide side) => Period == Period.Shootout ? (side == Kicking ? 1 : -1) : (side == TeamSide.Home ? 1 : -1) * (Period == Period.SecondHalf || Period == Period.ExtraSecond ? -1 : 1);
         public float HalfLength => Config.Rules.PitchLength * 0.5f;
         public float HalfWidth => Config.Rules.PitchWidth * 0.5f;
         public ref readonly PlayerAttributes Attr(int i) => ref Teams.Players[i].Attr;
@@ -263,6 +263,7 @@ namespace Hadaf.Sim.Match
         {
             Tick++;
             if (Period == Period.FullTime) return;
+            if (Period == Period.Shootout) { ShootoutStep(frame); return; }
             float dt = Config.Clock.GameplayDt;
 
             UpdateControl(frame);
@@ -867,6 +868,7 @@ namespace Hadaf.Sim.Match
                 Events.Publish(new PeriodChanged(Tick, (byte)Period.ExtraSecond));
                 KickOff(TeamSide.Away);
             }
+            else if (ShootoutIfLevel && HomeGoals == AwayGoals) StartShootout();
             else
             {
                 Period = Period.FullTime;
@@ -892,6 +894,7 @@ namespace Hadaf.Sim.Match
             h.Add(AutoSwitch ? 1 : 0); h.Add(AiEnabled ? 1 : 0); h.Add((int)Assist);
             h.Add(_rng.State); h.Add(_aiRng.State); h.Add(_ballRng.State);
             HashLaws(ref h);
+            HashShootout(ref h);
             Brain.Hash(ref h);
             Ball.Hash(ref h);
             for (int i = 0; i < Players.Length; i++) { h.Add(Players[i].Pos); h.Add(Players[i].Vel); h.Add(Players[i].Heading); h.Add(Players[i].Target); }

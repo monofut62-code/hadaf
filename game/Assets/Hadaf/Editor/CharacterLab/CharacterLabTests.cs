@@ -393,6 +393,54 @@ namespace Hadaf.EditorTools
             rt.Release();
         }
 
+        /// One-shot clips on the player model: a frame every 0.2 s in place, and where the hips, hands and feet are
+        /// (x = his right, z = forwards, from where he stood), to time them against the simulation.
+        public static void ActionSheet(AnimationClip[] clips)
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(CharacterLabSetup.PlayerFbx));
+            var anim = go.GetComponent<Animator>();
+            var light = new GameObject("Key").AddComponent<Light>();
+            light.type = LightType.Directional; light.intensity = 1.6f; light.transform.rotation = Quaternion.Euler(35, 150, 0);
+            RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.5f);
+            var cam = new GameObject("LabCam").AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.16f, 0.17f, 0.2f);
+            cam.fieldOfView = 40; cam.nearClipPlane = 0.1f;
+            const int W = 220, H = 220, Cols = 14;
+            var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; cam.targetTexture = rt;
+            var sheet = new Texture2D(W * Cols, H * clips.Length, TextureFormat.RGB24, false); var tile = new Texture2D(W, H, TextureFormat.RGB24, false);
+            var smr = go.GetComponentInChildren<SkinnedMeshRenderer>();
+            var shown = new GameObject("LabBaked"); var baked = new Mesh();
+            shown.AddComponent<MeshFilter>().sharedMesh = baked; shown.AddComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials;
+            smr.enabled = false;
+            Vector3 P(HumanBodyBones b) => anim.GetBoneTransform(b).position;
+            string F(Vector3 v) => $"{v.x:0.00},{v.y:0.00},{v.z:0.00}";
+            for (int c = 0; c < clips.Length; c++)
+            {
+                clips[c].SampleAnimation(go, 0f);
+                Debug.Log($"HADAF_LAB action {clips[c].name} length={clips[c].length:0.00}");
+                for (float t = 0f; t < clips[c].length; t += 1f / 15f)
+                {
+                    clips[c].SampleAnimation(go, t);
+                    Debug.Log($"HADAF_LAB   t={t:0.00} root={F(go.transform.position)} hips={F(P(HumanBodyBones.Hips))} handL={F(P(HumanBodyBones.LeftHand))} handR={F(P(HumanBodyBones.RightHand))} toeL={F(P(HumanBodyBones.LeftToes))} toeR={F(P(HumanBodyBones.RightToes))}");
+                }
+                for (int i = 0; i < Cols; i++)
+                {
+                    clips[c].SampleAnimation(go, Mathf.Min(i * 0.2f, clips[c].length));
+                    smr.BakeMesh(baked, true); baked.RecalculateBounds();
+                    shown.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+                    var at = go.transform.position; at.y = 0.9f;
+                    cam.transform.position = at + new Vector3(0.8f, 0.5f, 5f); cam.transform.LookAt(at);
+                    if (i == 0 && c == 0) cam.Render();
+                    cam.Render();
+                    RenderTexture.active = rt; tile.ReadPixels(new Rect(0, 0, W, H), 0, 0); tile.Apply(); RenderTexture.active = null;
+                    sheet.SetPixels(W * i, H * (clips.Length - 1 - c), W, H, tile.GetPixels());
+                }
+            }
+            sheet.Apply();
+            File.WriteAllBytes(Path.Combine(OutDir, "actions_sheet.png"), sheet.EncodeToPNG());
+        }
+
         static void RestPose(GameObject go, (Transform t, Vector3 p, Quaternion r, Vector3 s)[] rest)
         {
             foreach (var x in rest) { x.t.localPosition = x.p; x.t.localRotation = x.r; x.t.localScale = x.s; }

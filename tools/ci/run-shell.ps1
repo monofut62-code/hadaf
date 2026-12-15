@@ -5,16 +5,17 @@
   both languages, then a whole tournament. Then the first match's recording and a cup match's are replayed headless and every tick's hash must match.
   Writes captures/m5/shell/. Exits non-zero on any failure.
 .PARAMETER SkipBuild    Reuse game/Builds/Match.
+.PARAMETER Part         "pens": only the penalty shootout, with a picture every few ticks, into captures/m5/pens.
 .PARAMETER HalfSeconds  Half length of the test matches. Default 30.
 #>
-param([switch]$SkipBuild, [int]$HalfSeconds = 30, [int]$Width = 1920, [int]$Height = 1080)
+param([switch]$SkipBuild, [string]$Part = "", [int]$HalfSeconds = 30, [int]$Width = 1920, [int]$Height = 1080)
 $ErrorActionPreference = "Stop"
 $root  = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $ver   = (Get-Content "$root\game\ProjectSettings\ProjectVersion.txt" | Select-String 'm_EditorVersion: (.+)').Matches[0].Groups[1].Value
 $unity = "C:\Program Files\Unity\Hub\Editor\$ver\Editor\Unity.exe"
 $exe   = "$root\game\Builds\Match\Hadaf.exe"
 $log   = "$root\captures\tests"; New-Item -ItemType Directory -Force $log | Out-Null
-$out   = "$root\captures\m5\shell"; New-Item -ItemType Directory -Force $out | Out-Null
+$out   = "$root\captures\m5\$(if ($Part) { $Part } else { 'shell' })"; New-Item -ItemType Directory -Force $out | Out-Null
 $fail  = 0
 if (-not $SkipBuild) {
   $p = Start-Process -FilePath $unity -Wait -PassThru -ArgumentList @("-batchmode", "-quit", "-projectPath", "`"$root\game`"",
@@ -26,7 +27,7 @@ if (-not $SkipBuild) {
   }
 }
 Get-ChildItem $out -File | ForEach-Object { $_.IsReadOnly = $false; Remove-Item $_.FullName }       # this script's own output
-$p = Start-Process -FilePath $exe -PassThru -ArgumentList @("-shelltest", "`"$out`"", "-halfseconds", $HalfSeconds, "-lang", "en", "-audio", "off",
+$p = Start-Process -FilePath $exe -PassThru -ArgumentList @("-shelltest", "`"$out`"", "-part", "$(if ($Part) { $Part } else { 'all' })", "-halfseconds", $HalfSeconds, "-lang", "en", "-audio", "off",
   "-screen-width", $Width, "-screen-height", $Height, "-screen-fullscreen", "0", "-logFile", "`"$log\shelltest.log`"")
 $null = $p.Handle
 if (-not $p.WaitForExit(900000)) { $p.Kill(); Write-Host "Shell test timed out; see captures/tests/shelltest.log"; exit 1 }
@@ -35,8 +36,9 @@ if ($p.ExitCode -ne 0) { $fail++ }
 $bad = Select-String -Path "$log\shelltest.log" -Pattern "Exception|NullReference|\[Error\]"
 if ($bad) { Write-Host "Errors in the player log:"; $bad | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Line)" }; $fail++ }
 
-if (-not (Test-Path "$out\first.hadafreplay")) { Write-Host "SHELL: FAIL (no recording to replay)"; exit 1 }
-foreach ($rec in "first", "cup") {                      # a friendly, and a knockout match (with extra time when it was level)
+$recs = @(if ($Part) { $Part } else { "first", "cup", "pens" })
+if (-not (Test-Path "$out\$($recs[0]).hadafreplay")) { Write-Host "SHELL: FAIL (no recording to replay)"; exit 1 }
+foreach ($rec in $recs) {              # a friendly, a knockout match (extra time and shootout when it was level), the shootout mode
   if (-not (Test-Path "$out\$rec.hadafreplay")) { Write-Host "No $rec recording"; $fail++; continue }
   $p = Start-Process -FilePath $exe -Wait -PassThru -ArgumentList @("-batchmode", "-nographics", "-replay", "`"$out\$rec.hadafreplay`"", "-verify", "-logFile", "`"$log\shell-replay.log`"")
   $line = Select-String -Path "$log\shell-replay.log" -Pattern "HADAF_REPLAY ticks" | Select-Object -Last 1

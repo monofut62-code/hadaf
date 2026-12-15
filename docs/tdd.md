@@ -93,6 +93,7 @@ Quantising at the boundary makes the stream exact. A replay is the match setup p
 | `GoalScored` | side, scorer, own goal | Match rules (Law 10) |
 | `SubstitutionMade` | off, on, side | Modes (M5) |
 | `InjuryOccurred` | player, severity | Match (M3) |
+| `PenaltyTaken` | side, taker, scored | Shootout (Law 10; not a match shot or goal) |
 | `WoodworkHit` | position, speed | Ball model |
 
 ## 7. Data

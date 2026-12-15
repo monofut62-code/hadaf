@@ -260,6 +260,31 @@ namespace Hadaf.EditorTools
             AssetDatabase.SaveAssets();
         }
 
+        /// M5 P7: add the one-shot action clips to an existing CharacterSet without re-running the whole setup.
+        public static void SetupActions()
+        {
+            try
+            {
+                var set = AssetDatabase.LoadAssetAtPath<CharacterSet>(SetPath);
+                if (!set) throw new Exception("no CharacterSet; run the full setup first");
+                AddActions(set);
+                EditorUtility.SetDirty(set);
+                AssetDatabase.SaveAssets();
+                Debug.Log($"HADAF_LAB actions ok {set.Penalty.name}, {set.KeeperIdle.name}, {set.DiveLeft.name}, {set.DiveRight.name}");
+                CharacterLabTests.ActionSheet(new[] { set.Penalty, set.DiveLeft, set.DiveRight });
+                EditorApplication.Exit(0);
+            }
+            catch (Exception e) { Debug.LogError("HADAF_LAB actions FAILED " + e); EditorApplication.Exit(1); }
+        }
+
+        static void AddActions(CharacterSet set)
+        {
+            var clips = LoadClips();
+            AnimationClip C(string n) => clips.First(c => c.name == n);
+            set.Penalty = C("soccer penalty kick"); set.KeeperIdle = C("goalkeeper idle");
+            set.DiveLeft = C("goalkeeper diving save"); set.DiveRight = C("goalkeeper diving save (2)");
+        }
+
         static CharacterSet BuildCharacterSet()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -286,6 +311,7 @@ namespace Hadaf.EditorTools
                 if (set.Forward[i].GroundSpeed <= set.Forward[i - 1].GroundSpeed) throw new Exception("forward ground speeds are not increasing: " + set.Forward[i].Motion.name);
             if (create) { Directory.CreateDirectory(Path.GetDirectoryName(SetPath)); AssetDatabase.CreateAsset(set, SetPath); }
             AddKits(set);
+            AddActions(set);
             EditorUtility.SetDirty(set);
             AssetDatabase.SaveAssets();
             return set;

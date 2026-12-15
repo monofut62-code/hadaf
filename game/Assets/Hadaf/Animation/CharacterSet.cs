@@ -21,6 +21,8 @@ namespace Hadaf.Animation
         /// Forward locomotion from slowest to fastest; the first is the idle.
         public Clip[] Forward;
         public Clip Backward, StrafeLeft, StrafeRight;
+        /// One-shot actions (M5 P7): the penalty kick, the keeper's stance, his dives to his left and right.
+        public AnimationClip Penalty, KeeperIdle, DiveLeft, DiveRight;
         /// Upper limit on the playback rate when the simulation runs faster than the fastest clip.
         public float MaxRate = 2.5f;
         /// Kit templates (T8): the kit maps with colour removed (brightness kept), tinted per team by _BaseColor.

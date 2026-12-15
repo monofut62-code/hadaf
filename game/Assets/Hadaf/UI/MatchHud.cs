@@ -19,6 +19,8 @@ namespace Hadaf.UI
         readonly Dictionary<string, StringTable> _tables = new Dictionary<string, StringTable>();
         Localiser _loc;
         VisualElement _root, _bar, _chargeBar, _chargeFill, _pausePanel, _padPanel;
+        VisualElement _kicks; readonly Label[] _kickNames = new Label[2]; readonly KickRow[] _kickRows = new KickRow[2];
+        string _hintKey = "hud.controls";
         Label _padTitle, _padStep, _padProgress, _padHint;
         string _padStepKey; int _padN, _padTotal;
         Label _home, _away, _homeScore, _awayScore, _clock, _period, _banner, _pauseText, _controls;
@@ -79,6 +81,21 @@ namespace Hadaf.UI
             _clock = L(_bar, 26, Text); _clock.style.marginLeft = 28;
             _period = L(_bar, 18, TextDim); _period.style.marginLeft = 10;
 
+            // The kicks of a shootout, under the score.
+            _kicks = new VisualElement();
+            _kicks.style.position = Position.Absolute; _kicks.style.top = 88; _kicks.style.left = 32;
+            _kicks.style.backgroundColor = Panel;
+            _kicks.style.paddingLeft = _kicks.style.paddingRight = 16; _kicks.style.paddingTop = _kicks.style.paddingBottom = 8;
+            for (int i = 0; i < 2; i++)
+            {
+                var row = new VisualElement(); row.style.flexDirection = FlexDirection.Row; row.style.alignItems = Align.Center; row.style.justifyContent = Justify.SpaceBetween;
+                _kickNames[i] = L(row, 20, Text); _kickNames[i].style.marginRight = 20;
+                _kickRows[i] = new KickRow(Accent, Hex(0xFF5C5C), TextDim); row.Add(_kickRows[i]);
+                _kicks.Add(row);
+            }
+            _kicks.style.display = DisplayStyle.None;
+            root.Add(_kicks);
+
             _banner = L(root, 44, Text);
             _banner.style.position = Position.Absolute; _banner.style.top = 120; _banner.style.left = 0; _banner.style.right = 0;
             _banner.style.unityTextAlign = TextAnchor.MiddleCenter;
@@ -91,6 +108,7 @@ namespace Hadaf.UI
 
             _controls = L(root, 16, TextDim);
             _controls.style.position = Position.Absolute; _controls.style.bottom = 20; _controls.style.left = 0; _controls.style.right = 0;
+            _controls.style.paddingTop = _controls.style.paddingBottom = 4;
             _controls.style.unityTextAlign = TextAnchor.MiddleCenter;
 
             _pausePanel = new VisualElement();
@@ -123,13 +141,28 @@ namespace Hadaf.UI
 
         public void SetScore(int home, int away) { if (home == _hs && away == _as && _homeScore.text.Length > 0) return; _hs = home; _as = away; Refresh(); }
 
-        /// period: as Sim.Match.Period (1 and 2 the halves, 3 full time, 4 and 5 extra time); seconds: game seconds since kick-off of the match.
+        /// period: as Sim.Match.Period (1 and 2 the halves, 3 full time, 4 and 5 extra time, 6 shootout); seconds: game seconds since kick-off of the match.
         public void SetClock(int period, int seconds)
         {
-            string key = period == 1 ? "hud.first_half" : period == 2 ? "hud.second_half" : period == 4 ? "hud.extra_first" : period == 5 ? "hud.extra_second" : "hud.full_time";
+            string key = period == 1 ? "hud.first_half" : period == 2 ? "hud.second_half" : period == 4 ? "hud.extra_first" : period == 5 ? "hud.extra_second" : period == 6 ? "hud.shootout" : "hud.full_time";
+            _clock.style.display = period == 6 ? DisplayStyle.None : DisplayStyle.Flex;
             if (key == _periodKey && seconds == _seconds) return;
             _periodKey = key; _seconds = seconds; Refresh();
         }
+
+        /// The kicks of a shootout so far (null hides them) and whose turn it is (0 home, 1 away, -1 nobody).
+        public void SetKicks(IReadOnlyList<bool> home, IReadOnlyList<bool> away, int turn)
+        {
+            _kicks.style.display = home == null ? DisplayStyle.None : DisplayStyle.Flex;
+            if (home == null) return;
+            // Five at a time: the second five, the third and so on start when both teams have filled the row.
+            int from = System.Math.Max(0, (System.Math.Max(home.Count, away.Count) - 1) / 5 * 5);
+            _kickRows[0].Set(home, from, turn == 0); _kickRows[1].Set(away, from, turn == 1);
+            for (int i = 0; i < 2; i++) _kickNames[i].style.color = turn == i ? Text : TextDim;
+        }
+
+        /// The controls line at the bottom.
+        public void SetHint(string key) { if (key == _hintKey) return; _hintKey = key; Refresh(); }
 
         public void SetBanner(string key) { if (key == _bannerKey) return; _bannerKey = key; Refresh(); }
 
@@ -160,13 +193,62 @@ namespace Hadaf.UI
             _period.text = _loc.Get(_periodKey);
             _banner.text = string.IsNullOrEmpty(_bannerKey) ? "" : _loc.Get(_bannerKey);
             _pauseText.text = _loc.Get("hud.paused");
-            _controls.text = _loc.Get("hud.controls");
+            _controls.text = _loc.Get(_hintKey);
+            // The shootout is played close to the grass: its hints need a ground of their own and a larger size.
+            bool own = _hintKey != "hud.controls";
+            _controls.style.backgroundColor = own ? Panel : Color.clear; _controls.style.color = own ? Text : TextDim; _controls.style.fontSize = own ? 20 : 16; _controls.style.bottom = own ? 0 : 20;
+            _kickNames[0].text = _home.text; _kickNames[1].text = _away.text;
             _padTitle.text = _loc.Get("hud.pad.title");
             _padStep.text = _padStepKey == null ? "" : _loc.Get("hud.pad.step." + _padStepKey);
             _padProgress.text = _padStepKey == null ? "" : _loc.Format("hud.pad.progress", ("n", _padN), ("total", _padTotal));
             _padHint.text = _loc.Get("hud.pad.hint");
             RtlMirror.Apply(_root, TextDirection.Ltr);
             RtlMirror.Apply(_root, _loc.Direction);
+        }
+    }
+
+    /// Five kicks of one team: a filled circle for a goal, a cross for a miss, a ring for one still to come.
+    public sealed class KickRow : VisualElement
+    {
+        const float Size = 22f, Gap = 8f;
+        IReadOnlyList<bool> _kicks; int _from, _count = -1; bool _turn;
+
+        public KickRow(Color goal, Color miss, Color open)
+        {
+            pickingMode = PickingMode.Ignore;
+            style.width = 5 * Size + 4 * Gap; style.height = 30f;
+            generateVisualContent += m =>
+            {
+                if (_kicks == null) return;
+                var p = m.painter2D; float r = Size * 0.5f - 2f;
+                bool rtl = resolvedStyle.unityTextAlign == TextAnchor.MiddleRight || parent.resolvedStyle.flexDirection == FlexDirection.RowReverse;
+                for (int i = 0; i < 5; i++)
+                {
+                    float x = Size * 0.5f + i * (Size + Gap);
+                    var c = new Vector2(rtl ? layout.width - x : x, layout.height * 0.5f);
+                    int k = _from + i;
+                    p.lineWidth = 3f;
+                    if (k >= _kicks.Count)
+                    {
+                        p.strokeColor = _turn && k == _kicks.Count ? Color.white : open;
+                        p.BeginPath(); p.Arc(c, r - 1f, 0f, 360f); p.Stroke();
+                    }
+                    else if (_kicks[k]) { p.fillColor = goal; p.BeginPath(); p.Arc(c, r, 0f, 360f); p.Fill(); }
+                    else
+                    {
+                        p.strokeColor = miss; p.lineWidth = 4f; p.lineCap = LineCap.Round; float d = r * 0.7f;
+                        p.BeginPath(); p.MoveTo(c + new Vector2(-d, -d)); p.LineTo(c + new Vector2(d, d)); p.Stroke();
+                        p.BeginPath(); p.MoveTo(c + new Vector2(d, -d)); p.LineTo(c + new Vector2(-d, d)); p.Stroke();
+                    }
+                }
+            };
+        }
+
+        public void Set(IReadOnlyList<bool> kicks, int from, bool turn)
+        {
+            if (kicks.Count == _count && from == _from && turn == _turn) return;
+            _kicks = kicks; _count = kicks.Count; _from = from; _turn = turn;
+            MarkDirtyRepaint();
         }
     }
 }
