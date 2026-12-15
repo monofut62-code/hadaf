@@ -1,5 +1,15 @@
 # Changelog
 
+## [M4] - 2026-12-15 (closed by the user; tag m4)
+
+### Added
+- Skinned reference player (`-characters ref`) with foot lock; original team kits with back, chest and shorts numbers and shirt names; referee figure.
+- Procedural pitch and ball; lighting presets day, evening and night, with painted sky and floodlights; quality presets low, medium and high.
+- First original stadium (two tiers, roof, tunnel, dugouts, fictional boards) and a crowd of 28,508 with goal celebrations.
+- Five cameras (C or right stick) and a two-pass instant goal replay.
+- Match audio: crowd mixed by the play, goal roar, whistles, strikes, woodwork, net (`Hadaf.Audio`).
+- Benchmark: sound on by default (`-audio off`), per-hitch log `HADAF_HITCH`.
+
 ## [M3] - 2026-12-12 (awaiting the user's review; no tag yet)
 
 ### Added

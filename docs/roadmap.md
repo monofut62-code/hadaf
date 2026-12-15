@@ -1,6 +1,6 @@
 # Production Roadmap: Hadaf (هدف)
 
-Version 0.1 · Last reviewed 2026-12-09
+Version 0.2 · Last reviewed 2026-12-15
 
 Each milestone lists its exit criteria **before** work starts (Master Prompt §11). A milestone closes only when every criterion has evidence (test log, metrics file, screenshots or video), it has no open S1/S2 bugs, and the user signs off.
 
@@ -10,7 +10,7 @@ Each milestone lists its exit criteria **before** work starts (Master Prompt §1
 | M1 Foundations | 3 | **Closed 2026-12-11**: signed off by the user; tag `m1` ([M1 report](reports/m1-report.md)) |
 | M2 Playable graybox | 4–5 | **Closed 2026-12-14**: play-tested and signed off by the user; tag `m2` ([report](reports/m2-report.md)) |
 | M3 Football brain | 6 | **Evidence complete; awaiting the user's review** ([M3 report](reports/m3-report.md)) |
-| M4 Looks and feels like football | 7–8 | Planned |
+| M4 Looks and feels like football | 7–8 | **Closed 2026-12-15** by the user's decision, with criteria 3 (action-clip contact alignment) and 6 (hitches) partly met and carried over; tag `m4` ([M4 report](reports/m4-report.md)) |
 | M5 Game shell | 9 | Planned |
 | M6 Career | 10 | Planned |
 | M7 Integration | 11 | Planned |

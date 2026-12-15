@@ -23,7 +23,7 @@ Direct3D:
     VRAM:     8013 MB
     Driver:   32.0.101.7076
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.010 seconds
+- Finished resetting the current domain, in  0.008 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -33,15 +33,15 @@ Begin MonoManager ReloadAssembly
 <RI> Initializing input.
 Using Windows.Gaming.Input
 <RI> Input initialized.
-UnloadTime: 2.386100 ms
+UnloadTime: 1.109500 ms
 HADAF_MATCH seed=7 half=60 difficulty=3
 HADAF_CROWD people=28508 seats=36355 chunks=30
 HADAF_STADIUM built loop=150 tris=39166
 HADAF_AUDIO crowd_clips=8/8 synth=9 rate=48000
-HADAF_AUDIO_STATS kicks=116 whistles=6 posts=0 nets=0 bounces=18 cheers=0 reactions=3
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.hadafreplay ticks=7200 final=a18b07cb6427f4d8
+HADAF_AUDIO_STATS kicks=116 whistles=6 posts=0 nets=0 bounces=14 cheers=0 reactions=2
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.hadafreplay ticks=7200 final=a8d0b6eebfc9d7ef
 HADAF_FUNC done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.txt
-HADAF_AUDIO_STATS kicks=116 whistles=6 posts=0 nets=0 bounces=18 cheers=0 reactions=3
+HADAF_AUDIO_STATS kicks=116 whistles=6 posts=0 nets=0 bounces=14 cheers=0 reactions=2
 [Physics::Module] Cleanup current backend.
 [Physics::Module] Id: 0xf2b8ea05
 Input System module state changed to: ShutdownInProgress.
