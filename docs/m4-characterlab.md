@@ -478,3 +478,38 @@ powershell -ExecutionPolicy Bypass -File tools/ci/run-characterlab.ps1
   | Off | 107.0 / 106.0 / 105.0 | 83.9 / 81.2 / 81.5 | 8.71–8.91 |
 
   The crowd costs about 0.4–0.5 GPU ms (median 101.8 against 106.0 FPS).
+
+### Cameras and instant replays
+
+- **Cameras** (`CameraRig/BroadcastCamera.cs`). Presentation only: they read the ball's and players' transforms. Motion is damped in real time, so they also work in pause, slow motion and replays.
+  - **Broadcast:** the M2 view, with look-ahead on the ball's travel and damped motion.
+  - **Wide (`tele`):** higher, in front of the roof edge; most of the pitch in frame.
+  - **Dynamic:** low and close, follows the ball.
+  - **End to end:** behind the play, toward the goal the human's team attacks.
+  - **Player (`pro`):** behind the controlled player.
+  - **Behind the net:** replays only.
+- **Switching:** C on the keyboard or the right stick button cycles the cameras, with a banner such as "Camera: Wide" (en/ar). `-camera name` picks the first one.
+- **Instant goal replays** (`MatchDirector`, `MatchView`):
+  - The view keeps its own state for the last 12 s: per tick, every player's position, heading and velocity, the ball and the referee (about 0.5 MB).
+  - The animation is driven by velocity and game time, so playing this state back looks exactly like live play. The simulation is not touched.
+  - Two seconds after a goal the match waits and the goal plays twice, with a "Replay" banner (en/ar):
+    1. The last 5 s of the move, at real speed, from the dynamic camera.
+    2. The finish in slow motion (0.45×), from just behind the net.
+  - Esc, Start or Enter skips. Afterwards the match continues from where it waited; nothing is recorded meanwhile.
+  - Replays are off in `-verify`, batch mode and the input-driven tests (`functest`, `autoplay`, `padtest`), and with `-noreplays`.
+  - They also play when watching a recording (`-replay file` without `-verify`).
+- **Recordings:** full-match replay from the recorded input stream already existed (M2). It now gets the camera choice and the goal replays as well.
+- **Checked by eye:**
+  - `captures/m4/look/cameras.png`: the five cameras (debug flag `-camerashots`).
+  - `captures/m4/look/replays.png`: six frames of the replays of the 1-0 goal in a recorded match (seed 11, 2 × 60 s; debug flag `-replayshots`).
+  - Fixed after the first look:
+    - The wide view looked almost like the broadcast one; it was widened.
+    - The behind-the-goal camera sat behind the advertising boards, whose dark backs filled the bottom of the frame. It now stands just behind the net.
+- **Checks:**
+  - Replay of that recording `MATCH` with capsules and with characters (`3574f5cb3edde320`).
+  - `run-match.ps1` PASS (the functional tests run with instant replays off).
+  - Simulation 173 and EditMode 14 passed, including the en/ar string tables.
+- **Performance** (on mains, characters, medium, 1920×1080, 6 × 20 s): 101.5 / 101.7 / 76.4 / 88.4 / 96.6 / 102.7 FPS.
+  - The four runs at about 9.15 GPU ms match the crowd measurement (101.8). The benchmark uses the broadcast camera, so no change was expected.
+  - The two slow runs (GPU 9.6–11.1 ms) came while other programs were running (Blender was open). They are kept here but not used as a result.
+

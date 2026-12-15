@@ -337,6 +337,56 @@ namespace Hadaf.Presentation
             Render(1f);
         }
 
+        // ---- instant replays: the view's own state per tick, for the last BufTicks ticks (presentation only;
+        // the animation is driven by velocity and game time, so playing these back looks the same as live).
+        const int BufTicks = 60 * 12;
+        Vector3[] _bufPos, _bufVel; float[] _bufHead; Vector3[] _bufRef; int[] _bufTick;
+        int _viewTick, _bufNewest = -1, _bufFirst;
+        public bool InReplay { get; private set; }
+        /// Oldest and newest ticks held for replays (-1 when empty).
+        public int ReplayOldest => _bufNewest < 0 ? -1 : Mathf.Max(_bufNewest - BufTicks + 1, _bufFirst);
+        public int ReplayNewest => _bufNewest;
+        public Transform PlayerTransform(int i) => _players != null && i >= 0 && i < _players.Length ? _players[i] : null;
+        /// The ball's position at a buffered tick (view space), for replay cameras.
+        public Vector3 BufferedBall(int tick) => _bufPos[(tick % BufTicks) * (_players.Length + 1) + _players.Length];
+
+        void Store(int tick)
+        {
+            int n = _players.Length + 1;
+            if (_bufPos == null || _bufPos.Length != BufTicks * n)
+            {
+                _bufPos = new Vector3[BufTicks * n]; _bufVel = new Vector3[BufTicks * n]; _bufHead = new float[BufTicks * n];
+                _bufRef = new Vector3[BufTicks]; _bufTick = new int[BufTicks];
+                for (int k = 0; k < BufTicks; k++) _bufTick[k] = -1;
+                _bufNewest = -1; _bufFirst = tick;
+            }
+            int b = tick % BufTicks;
+            System.Array.Copy(_cur, 0, _bufPos, b * n, n); System.Array.Copy(_vCur, 0, _bufVel, b * n, n); System.Array.Copy(_hCur, 0, _bufHead, b * n, n);
+            _bufRef[b] = _refCur; _bufTick[b] = tick;
+            _bufNewest = tick;
+        }
+
+        /// Replay: show the buffered state of `tick` as the newest captured state (call once per tick, in order).
+        public void ReplayCapture(int tick)
+        {
+            int n = _players.Length + 1, b = tick % BufTicks;
+            if (_bufTick == null || _bufTick[b] != tick) return;
+            if (!InReplay) { InReplay = true; _lastViewTime = -1; }
+            System.Array.Copy(_cur, _prev, n); System.Array.Copy(_hCur, _hPrev, n); System.Array.Copy(_vCur, _vPrev, n);
+            System.Array.Copy(_bufPos, b * n, _cur, 0, n); System.Array.Copy(_bufVel, b * n, _vCur, 0, n); System.Array.Copy(_bufHead, b * n, _hCur, 0, n);
+            _refPrev = _refCur; _refCur = _bufRef[b];
+            _viewTick = tick;
+        }
+
+        /// Back to the live match after a replay (the state jumps to the simulation's current tick).
+        public void EndReplay()
+        {
+            if (!InReplay) return;
+            InReplay = false;
+            Capture(); Capture();
+            _lastViewTime = -1;
+        }
+
         public void Capture()
         {
             for (int i = 0; i < _players.Length; i++)
@@ -350,6 +400,8 @@ namespace Hadaf.Presentation
             _prev[bi] = _cur[bi];
             _cur[bi] = ToUnity(_sim.Ball.Pos);
             _refPrev = _refCur; _refCur = ToUnity(_sim.RefereePos); _refCur.y = 0f;
+            _viewTick = _sim.Tick;
+            Store(_sim.Tick);
         }
 
         Transform _referee; CharacterAnimator _refAnim; Vector3 _refPrev, _refCur; float _refYaw;
@@ -375,7 +427,7 @@ namespace Hadaf.Presentation
 
         public void Render(float alpha)
         {
-            double viewTime = (_sim.Tick - 1 + alpha) * (double)_sim.Config.Clock.GameplayDt;   // time of the interpolated state
+            double viewTime = (_viewTick - 1 + alpha) * (double)_sim.Config.Clock.GameplayDt;   // time of the interpolated state
             FrameGameDt = _lastViewTime < 0 ? 0f : Mathf.Max(0f, (float)(viewTime - _lastViewTime));
             _lastViewTime = viewTime;
             for (int i = 0; i < _players.Length; i++)
@@ -420,6 +472,7 @@ namespace Hadaf.Presentation
             _numberMeshes.Clear();
             _kits = null;
             _marker = null; _markerTarget = -1; _anim = null; _lastViewTime = -1;
+            _bufPos = null; _bufNewest = -1; InReplay = false;
         }
 
         void BuildGoals(MatchSimulation sim)

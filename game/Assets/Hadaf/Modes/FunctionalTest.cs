@@ -49,6 +49,7 @@ namespace Hadaf.Modes
             // scripted key (8 of 9 checks failed). The scripted tests must not depend on focus.
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             Director.WatchPads = false;   // a real controller plugged in must not open the setup during a scripted run
+            Director.InstantReplays = false;   // the script drives the match tick by tick; a goal replay would stall it
             _kb = InputSystem.AddDevice<Keyboard>("HadafTestKeyboard");
             _kb.MakeCurrent();
             QualitySettings.vSyncCount = 0;

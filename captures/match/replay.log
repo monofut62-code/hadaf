@@ -14,7 +14,7 @@ NullGfxDevice:
     Renderer: Null Device
     Vendor:   Unity Technologies
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.011 seconds
+- Finished resetting the current domain, in  0.008 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -22,7 +22,7 @@ Begin MonoManager ReloadAssembly
 [Physics::Module] Integration Version: 1.0.0
 [Physics::Module] Threading Mode: Multi-Threaded
 Microsoft Media Foundation video decoding to texture disabled: graphics device is Null, only Direct3D 11 and Direct3D 12 (only on desktop) are supported for hardware-accelerated video decoding.
-UnloadTime: 0.380200 ms
+UnloadTime: 0.412500 ms
 HADAF_MATCH seed=7 half=60 difficulty=3
 HADAF_CROWD people=28508 seats=36355 chunks=30
 HADAF_STADIUM built loop=150 tris=39166

@@ -31,6 +31,8 @@ namespace Hadaf.Modes
     ///   -verify           with -replay: run as fast as possible, compare the hash at every tick, log, quit
     ///   -record file      where to write the recording (default: persistent data path/replays)
     ///   -lang ar          HUD language
+    ///   -camera name      first camera: broadcast, tele, dynamic, endtoend, pro (C / right stick cycles in play)
+    ///   -noreplays        no instant goal replays (they are also off in -verify, batch mode and the input-driven tests)
     public sealed class MatchDirector : MonoBehaviour
     {
         public MatchView View;
@@ -62,6 +64,10 @@ namespace Hadaf.Modes
         /// Where the last recording was written (null until saved).
         public string RecordingPath { get; private set; }
         public HumanInput Input => _input;
+        /// Instant goal replays (M4). Tests that drive the match frame by frame turn them off.
+        public bool InstantReplays = true;
+        /// The replay being shown (0: none, 1: first pass, 2: second pass).
+        public int ReplayPass => _rpPass;
 
         /// Generic-controller setup in progress (null when none). Play is paused while it runs.
         public PadSetup Setup { get; private set; }
@@ -128,7 +134,74 @@ namespace Hadaf.Modes
                 NewMatch(_replay.Seed);
             }
             else NewMatch(_cl.Has("seed") ? _cl.Get("seed", 1UL) : (ulong)DateTime.UtcNow.Ticks);
+            if (_cl.Has("noreplays") || _cl.Has("verify") || Application.isBatchMode) InstantReplays = false;
+            if (BroadcastCamera && _cl.Has("camera"))
+            {
+                string want = _cl.Get("camera", "broadcast").ToLowerInvariant();
+                foreach (var m in BroadcastCamera.Selectable) if (m.ToString().ToLowerInvariant() == want) BroadcastCamera.SetMode(m);
+            }
         }
+
+        // ---- instant goal replays (presentation only: the simulation waits, nothing is recorded meanwhile)
+        int _rpGoalTick = -1, _rpPass, _rpFrom, _rpTo; float _rpWait, _rpSpeed; double _rpPos;
+        BroadcastCamera.CamMode _rpCamBefore;
+
+        void OnGoal()
+        {
+            if (!InstantReplays) return;
+            _rpGoalTick = Sim.Tick; _rpWait = 2.0f;                      // let the live celebration run first
+        }
+
+        void StartPass(int pass)
+        {
+            _rpPass = pass;
+            int g = _rpGoalTick;
+            if (pass == 1) { _rpFrom = g - 5 * 60; _rpTo = g + 60; _rpSpeed = 1f; }          // the move, real speed
+            else { _rpFrom = g - 150; _rpTo = g + 45; _rpSpeed = 0.45f; }                   // the finish, slow motion
+            _rpFrom = Math.Max(_rpFrom, View.ReplayOldest); _rpTo = Math.Min(_rpTo, View.ReplayNewest);
+            _rpPos = _rpFrom;
+            View.ReplayCapture(_rpFrom); View.ReplayCapture(_rpFrom); _lastFed = _rpFrom;
+            if (BroadcastCamera)
+            {
+                if (pass == 1) BroadcastCamera.SetMode(BroadcastCamera.CamMode.Dynamic);
+                else { BroadcastCamera.GoalX = Mathf.Sign(View.BufferedBall(Math.Min(g, _rpTo)).x) * Sim.Config.Rules.PitchLength * 0.5f; BroadcastCamera.SetMode(BroadcastCamera.CamMode.GoalLine); }
+                BroadcastCamera.Cut();
+            }
+            Debug.Log($"HADAF_INSTANT_REPLAY pass={pass} from={_rpFrom} to={_rpTo} goal={g} speed={_rpSpeed}");
+        }
+
+        void EndInstantReplay()
+        {
+            _rpPass = 0; _rpGoalTick = -1;
+            View.EndReplay();
+            if (BroadcastCamera) { BroadcastCamera.SetMode(_rpCamBefore); BroadcastCamera.Cut(); }
+        }
+
+        /// Runs the replay state for this frame; true while a replay is on screen (the simulation then waits).
+        bool RunInstantReplay(float dt, bool skip)
+        {
+            if (_rpPass == 0)
+            {
+                if (_rpGoalTick < 0) return false;
+                _rpWait -= dt;
+                if (_rpWait > 0f) return false;
+                if (View.ReplayNewest - View.ReplayOldest < 60) { _rpGoalTick = -1; return false; }
+                _rpCamBefore = BroadcastCamera ? BroadcastCamera.Mode : default;
+                StartPass(1);
+            }
+            if (skip) { EndInstantReplay(); return false; }
+            _rpPos += dt * Sim.Config.Clock.GameplayHz * _rpSpeed;
+            int shown = (int)Math.Floor(_rpPos);
+            while (_lastFed < shown && _lastFed < _rpTo) View.ReplayCapture(++_lastFed);
+            if (_rpPos >= _rpTo)
+            {
+                if (_rpPass == 1) StartPass(2);
+                else { EndInstantReplay(); return false; }
+            }
+            View.Render(Mathf.Clamp01((float)(_rpPos - Math.Floor(_rpPos))));
+            return true;
+        }
+        int _lastFed;
 
         public void NewMatch(ulong seed)
         {
@@ -138,7 +211,7 @@ namespace Hadaf.Modes
             Sim = new MatchSimulation(_cfg, seed, "dry", _teams);
             if (Sim.Brain is FootballBrain brain) brain.Teams[0].Difficulty = brain.Teams[1].Difficulty = Difficulty.Of(_difficulty);
             Debug.Log($"HADAF_MATCH seed={seed} half={_cfg.Clock.MatchHalfSeconds} difficulty={_difficulty}");
-            Sim.Events.Subscribe<GoalScored>(e => Banner("hud.goal", 2.5f));
+            Sim.Events.Subscribe<GoalScored>(e => { Banner("hud.goal", 2.5f); OnGoal(); });
             // Referee decisions (M3): cards, offside and advantage.
             Sim.Events.Subscribe<FoulCommitted>(e =>
             {
@@ -155,6 +228,7 @@ namespace Hadaf.Modes
             if (Hud) Hud.SetTeams(_teams.HomeClubKey, _teams.AwayClubKey);
             _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = "graybox", Difficulty = _difficulty };
             _saved = false; _acc = 0f; Paused = false;
+            _rpPass = 0; _rpGoalTick = -1;
         }
 
         void Banner(string key, float seconds)
@@ -185,6 +259,12 @@ namespace Hadaf.Modes
                     return;
                 }
                 _input.BeginFrame();
+                if (_rpPass != 0)
+                {
+                    bool skip = _input.PausePressed() || (Keyboard.current != null && Keyboard.current.enterKey.wasPressedThisFrame);
+                    if (RunInstantReplay(Time.unscaledDeltaTime, skip)) { UpdateHud(now); return; }
+                }
+                CameraKeys();
                 if (_input.PausePressed() && Sim.Period != Period.FullTime) Paused = !Paused;
                 if ((Paused || Sim.Period == Period.FullTime) && _input.RestartPressed()) NewMatch((ulong)DateTime.UtcNow.Ticks);
                 if (HumanInput.LanguagePressed() && Hud) Hud.ToggleLanguage();
@@ -193,6 +273,9 @@ namespace Hadaf.Modes
                                                || Sim.KeeperHolding >= 0 && Sim.Players[Sim.KeeperHolding].Side == Sim.Players[c0].Side);
                 _input.Poll(now);
             }
+
+            if (_replay != null) CameraKeys();
+            if (!Paused && RunInstantReplay(Mathf.Min(Time.unscaledDeltaTime, 0.25f), false)) { UpdateHud(now); FocusCamera(); return; }
 
             int ticks;
             if (ForcedTicks >= 0) { ticks = ForcedTicks; ForcedTicks = -1; _acc = 0f; }
@@ -211,7 +294,30 @@ namespace Hadaf.Modes
 
             View.Render(Paused ? 1f : _acc / Sim.Config.Clock.GameplayDt);
             View.SetMarker(Sim.ControlledBy(0));
+            FocusCamera();
             UpdateHud(now);
+        }
+
+        /// C (keyboard) or the right stick button: next camera.
+        void CameraKeys()
+        {
+            if (!BroadcastCamera) return;
+            var kb = Keyboard.current; var gp = Gamepad.current;
+            if ((kb != null && kb.cKey.wasPressedThisFrame) || (gp != null && gp.rightStickButton.wasPressedThisFrame))
+            {
+                var m = BroadcastCamera.Next();
+                Banner("hud.camera." + m.ToString().ToLowerInvariant(), 1.5f);
+            }
+        }
+
+        /// Tells the camera who the focus player is and which way his team attacks.
+        void FocusCamera()
+        {
+            if (!BroadcastCamera) return;
+            int c = Sim.ControlledBy(0);
+            if (c < 0) c = Sim.Possessor;
+            BroadcastCamera.Focus = c >= 0 ? View.PlayerTransform(c) : null;
+            BroadcastCamera.AttackDir = Sim.AttackSign(TeamSide.Home);
         }
 
         void TickOnce()
@@ -254,6 +360,7 @@ namespace Hadaf.Modes
             Hud.SetClock((int)Sim.Period, seconds);
             string banner = null;
             if (Sim.Period == Period.FullTime) banner = "hud.full_time";
+            else if (_rpPass != 0) banner = "hud.replay";
             else if (_bannerKey != null && now < _bannerUntil) banner = _bannerKey;
             else if (Sim.RestartPending) banner = RestartKey(Sim.LastRestart.Type);
             Hud.SetBanner(banner);

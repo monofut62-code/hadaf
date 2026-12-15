@@ -69,6 +69,7 @@ namespace Hadaf.Modes
             var cl = CommandLine.Current;
             if (!cl.Has("padtest")) { enabled = false; return; }
             _report = cl.Get("padtest", "padtest.txt");
+            Director.InstantReplays = false;   // driven tick by tick: a goal replay would stall the script
             InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             foreach (var d in InputSystem.devices.ToList())
