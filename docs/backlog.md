@@ -9,9 +9,9 @@ Prioritised; P1 first. Each task has its acceptance criterion. Bugs carry a seve
 | B-001 | Done 2026-12-11 | Benchmark runner `tools/ci/run-benchmark.ps1` | Builds the player, runs a fixed seed, writes JSON with fps, percentiles, CPU, GPU, sim cost, memory, load time | M1 |
 | B-002 | Done 2026-12-11 | Localisation base | Tables with an equal key set, isolates, numerals, `RtlMirror` with tests; three screenshots | M1 |
 | B-003 | Done 2026-12-11 | Debug overlays | Frame-time graph, ball prediction, event log, visible in a capture | M1 |
-| B-004 | P2 | Recheck the FIFA ramp and rebound bands against the current FIFA test method (not an M2 exit criterion; moved 2026-12-12) | Physics Specification §6.2 closed with a citation | M4 (not done in M3) |
+| B-004 | P2 | Recheck the FIFA ramp and rebound bands against the current FIFA test method (not an M2 exit criterion; moved 2026-12-12) | Physics Specification §6.2 closed with a citation | M7 (not done in M3 or M4) |
 | B-005 | Done 2026-12-12 | Source the AI statistic ranges from a public dataset | AI Architecture §6 cites the data | M3 |
-| B-006 | P2 | Calibrate lift and spin decay against published trajectories | Physics Specification §6.1 closed | M4 |
+| B-006 | P2 | Calibrate lift and spin decay against published trajectories | Physics Specification §6.1 closed | M7 (not done in M4) |
 | B-007 | Done 2026-12-11 | Match restarts award the correct team (the placeholder gives every restart to Home) | Restart tests per Laws 15–17 | M2 |
 | B-008 | Done 2026-12-11 | Animation Bible skeleton | Document exists with clip metadata schema | M2 |
 | B-009 | Done 2026-12-11 | Repeat the M1 benchmark on mains power | `bench-latest.md` shows AC power | M1 |

@@ -1,8 +1,8 @@
 # M3 Football brain: milestone report
 
-Version 1.0 · Last reviewed 2026-12-12
+Version 1.1 · Last reviewed 2026-12-15
 
-Status: **evidence complete; awaiting the user's review.** The user asked on 2026-12-12 to run the milestones back to back and report at the end. These criteria were therefore written and checked without a separate approval. The `m3` tag is **not** created and waits for the user's sign-off, as M2 does.
+Status: **closed 2026-12-15: signed off by the user** ("نعم، أوقّع"), tag `m3`. Before the sign-off the evidence was rechecked on main after M4: the simulation and its config are unchanged since `3724d4c`; the 50-match AI-vs-AI run gave the same per-match results (all fields except the timing `usPerTick`), all six ranges PASS; .NET 173/0, EditMode 14/0, `run-match.ps1` PASS. The user played a short match (about 28 s of play, `-difficulty 3`) with no errors. The criteria were written and checked without a separate approval, because the user asked on 2026-12-12 to run milestones back to back.
 
 ## 1. Criteria and evidence
 
@@ -68,8 +68,8 @@ The fixes (a per-ball launch-speed table for the AI, cached show points, a 0.1 s
 
 | Item | Description | Milestone |
 |---|---|---|
-| B-004 | FIFA ramp and rebound recheck | M4 |
-| B-006 | Lift and spin calibration | M4 |
+| B-004 | FIFA ramp and rebound recheck | M7 (not done in M4) |
+| B-006 | Lift and spin calibration | M7 (not done in M4) |
 | B-011 | Reference A3 missing (waiting on the user) | — |
 | B-013 | Arabic decimal separator | M5 |
 | B-016 | Confirm with the user's real pad | M2 play-test |

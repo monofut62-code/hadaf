@@ -2,7 +2,7 @@
 
 Version 1.0 · Last reviewed 2026-12-15
 
-Status: **closed 2026-12-15 by the user's decision** ("أغلق M4 الآن"), tag `m4`. Criteria 3 and 6 are only partly met. The user chose to close with those gaps carried into the backlog (§3). M3 still awaits the user's review and has no tag.
+Status: **closed 2026-12-15 by the user's decision** ("أغلق M4 الآن"), tag `m4`. Criteria 3 and 6 are only partly met. The user chose to close with those gaps carried into the backlog (§3). M3 was signed off the same day (tag `m3`).
 
 ## 1. Criteria and evidence
 

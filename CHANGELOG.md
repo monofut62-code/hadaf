@@ -10,7 +10,7 @@
 - Match audio: crowd mixed by the play, goal roar, whistles, strikes, woodwork, net (`Hadaf.Audio`).
 - Benchmark: sound on by default (`-audio off`), per-hitch log `HADAF_HITCH`.
 
-## [M3] - 2026-12-12 (awaiting the user's review; no tag yet)
+## [M3] - 2026-12-12 (signed off by the user 2026-12-15; tag m3)
 
 ### Added
 - Referee (Laws 5, 11, 12, 13): offside, foul severity, cautions and sendings-off, DOGSO/SPA, advantage with call-back, referee position and line of sight, strictness; Law 12.2 (blocking a keeper's release).
