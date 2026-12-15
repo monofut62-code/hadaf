@@ -73,7 +73,8 @@ namespace Hadaf.Modes
         public void SetLocale(string locale) { if (_tables.ContainsKey(locale) && locale != Locale) { Locale = locale; Redraw(); } }
         public void SetTextScale(float s) { TextScale = Mathf.Clamp(s, 1f, 1.5f); Redraw(); }
         public void ToggleLocale() => SetLocale(Locale == "en" ? "ar" : "en");
-        void Redraw() { Remember(); Draw(); }
+        /// Builds the open screen again after its data changed; the focus stays where it is.
+        public void Redraw() { Remember(); Draw(); }
         void Remember() { if (Current != null && _nav.Depth == 1 && _nav.Focused != null) Current.FocusIndex = FocusNav.Controls(_root).IndexOf(_nav.Focused); }
 
         public UiContext Context()

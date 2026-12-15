@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Globalization;
 using System.Collections;
 using System.Linq;
 using Hadaf.Platform;
@@ -10,16 +12,46 @@ using UnityEngine.SceneManagement;
 
 namespace Hadaf.Modes
 {
-    /// What the menus ask the match scene to play. More choices join it as they exist: kits with the clubs (P3),
-    /// the stadium when there is a second one.
+    /// Two clubs and the kits they wear. The kits never clash: the away side's changes when the home side's does.
+    public sealed class ClubMatch
+    {
+        static ClubDatabase _db;
+        public static ClubDatabase Db => _db ??= ClubDatabase.FromJson(ConfigSource.Read("teams/clubs.json"), ConfigSource.Read("teams/formations.json"));
+
+        public Club Home { get; private set; } = Db.Clubs[0];
+        public Club Away { get; private set; } = Db.Clubs[1];
+        public int HomeKit { get; private set; }
+        public int AwayKit { get; private set; }
+
+        public void SetHome(Club c) { Home = c; SetHomeKit(0); }
+        public void SetAway(Club c) { Away = c; AwayKit = KitRules.AwayKit(Home.Kits[HomeKit], Away); }
+        public void SetHomeKit(int k) { HomeKit = k; AwayKit = KitRules.AwayKit(Home.Kits[k], Away); }
+        public void SetAwayKit(int k) => AwayKit = k;
+        /// The away kits that can be told apart from the home side's (and always the one being worn).
+        public List<int> AwayKits() => Enumerable.Range(0, Away.Kits.Length).Where(k => k == AwayKit || !KitRules.Clash(Home.Kits[HomeKit], Away.Kits[k])).ToList();
+
+        public MatchTeams LineUps() => Db.LineUps(Home, Away);
+        public ClubKit[] Kits() => KitRules.MatchKits(Home.Kits[HomeKit], Away.Kits[AwayKit]);
+
+        /// "home:away:homekit:awaykit", as written in recordings.
+        public override string ToString() => $"{Home.Id}:{Away.Id}:{HomeKit}:{AwayKit}";
+        /// Null when the text does not name two clubs (the graybox sides).
+        public static ClubMatch Parse(string s)
+        {
+            var f = s.Split(':');
+            return f.Length != 4 ? null : new ClubMatch { Home = Db.Find(f[0]), Away = Db.Find(f[1]), HomeKit = int.Parse(f[2], CultureInfo.InvariantCulture), AwayKit = int.Parse(f[3], CultureInfo.InvariantCulture) };
+        }
+    }
+
+    /// What the menus ask the match scene to play. The stadium joins it when there is a second one.
     public sealed class MatchRequest
     {
-        public string Teams = "graybox";            // data/teams/<name>.json
+        public string Teams = new ClubMatch().ToString();        // ClubMatch
         public int HalfSeconds = 300;
         public int Difficulty = 3;                  // 1 to 5
         public string Lighting = "day", Quality = "medium", Camera = "broadcast";
         public ulong Seed;                          // 0: from the clock
-        public MatchTeams LoadTeams() => MatchTeams.FromJson(ConfigSource.Read($"teams/{Teams}.json"));
+        public MatchTeams LoadTeams() => ClubMatch.Parse(Teams).LineUps();
     }
 
     /// What a finished match gives back to the menus.
@@ -41,7 +73,7 @@ namespace Hadaf.Modes
 
         static readonly string[] DirectFlags =
         {
-            "match", "functest", "autoplay", "padtest", "replay", "seed", "halfseconds", "difficulty", "characters", "camera",
+            "match", "teams", "functest", "autoplay", "padtest", "replay", "seed", "halfseconds", "difficulty", "characters", "camera",
             "camerashots", "replayshots", "closeups", "charcheck", "aioverlays", "aioverlayshot", "audiorecord",
         };
 
@@ -53,6 +85,8 @@ namespace Hadaf.Modes
         public Stage At { get; private set; }
         public MatchDirector Match { get; private set; }
         public MatchResult LastResult { get; private set; }
+        /// The clubs picked on the team screen, kept for the next match.
+        public readonly ClubMatch Clubs = new ClubMatch();
         /// From the choice in the menu to the first frame of play.
         public float LastLoadSeconds { get; private set; }
 

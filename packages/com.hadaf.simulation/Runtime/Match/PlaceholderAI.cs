@@ -92,7 +92,7 @@ namespace Hadaf.Sim.Match
         {
             var side = s.Players[i].Side;
             int sgn = s.AttackSign(side);
-            var b = s.Teams.Formation[i % 11];
+            var b = s.Teams.Slot(i);
             float hl = s.HalfLength, hw = s.HalfWidth;
             if (s.IsKeeper(i)) return new Vec3(-sgn * (hl - 1f), 0f, 0f);
             float bx = s.Ball.Pos.X * sgn / hl;

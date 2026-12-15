@@ -94,7 +94,21 @@ namespace Hadaf.EditorTools
                     outerTris.AddRange(new[] { a, b, c });
                 }
                 Debug.Log($"HADAF_KIT shirt inner faces skipped={inner} of {st.Length / 3}");
-                var shirtMask = Raster(outerTris.ToArray(), uv, (int a, int b, int c, Vector3 bary) =>
+                // Some inner faces pass that test (folds at the hem, the sleeves) and, mirrored, would paint the other side's
+                // pattern. So where faces share a texel, the one that faces most squarely away from its axis wins; a
+                // sleeve's axis is the mean of its vertices in each 1 cm slice.
+                var sleeve = new Dictionary<int, (Vector3 sum, int n)>();
+                int Slice(float x) => Mathf.RoundToInt(x * 100f);
+                foreach (var v in sv) if (W(v, Part.Arm) > 0.5f) { sleeve.TryGetValue(Slice(pos[v].x), out var e); sleeve[Slice(pos[v].x)] = (e.sum + pos[v], e.n + 1); }
+                var facing = new float[st.Length / 3];
+                for (int t = 0; t < st.Length; t += 3)
+                {
+                    int a = st[t], b = st[t + 1], c = st[t + 2];
+                    Vector3 cen = (pos[a] + pos[b] + pos[c]) / 3f, fn = Vector3.Cross(pos[b] - pos[a], pos[c] - pos[a]).normalized, axis = new Vector3(0, cen.y, zc);
+                    if (W(a, Part.Arm) + W(b, Part.Arm) + W(c, Part.Arm) > 1.5f && sleeve.TryGetValue(Slice(cen.x), out var e)) axis = new Vector3(cen.x, e.sum.y / e.n, e.sum.z / e.n);
+                    facing[t / 3] = Vector3.Dot(fn, (cen - axis).normalized);
+                }
+                var shirtMask = Raster(st, uv, (int a, int b, int c, Vector3 bary) =>
                 {
                     Vector3 p = pos[a] * bary.x + pos[b] * bary.y + pos[c] * bary.z;
                     Vector3 n = (nrm[a] * bary.x + nrm[b] * bary.y + nrm[c] * bary.z).normalized;
@@ -103,8 +117,11 @@ namespace Hadaf.EditorTools
                     if (arm > 0.5f) trim = Mathf.Abs(p.x) > armMax - 0.035f;                         // cuffs
                     else trim = (p.y > torsoTop - 0.035f && Mathf.Abs(p.x) < 0.10f)                  // collar
                              || (Mathf.Abs(p.x) > Profile(half, p.y) - 0.035f && Mathf.Abs(n.x) > 0.45f && p.y < torsoTop - 0.14f); // side panels
-                    return new Color(trim ? 1 : 0, 0, 0, 1);
-                });
+                    // G, B: where the texel lies on the torso, for the match's kit patterns (M5 P3): G = across (0.5 is the
+                    // centre line, 1 = 0.32 m to the player's left), B = up from the hem to the collar. Sleeves: 0, no pattern.
+                    if (arm > 0.5f) return new Color(trim ? 1 : 0, 0, 0, 1);
+                    return new Color(trim ? 1 : 0, Mathf.Clamp(0.5f - p.x / 0.64f, 0.02f, 1f), Mathf.Clamp01((p.y - torsoBottom) / (torsoTop - torsoBottom)), 1);
+                }, facing);
 
                 // ---- shorts and socks
                 var ht = mesh.GetTriangles(shorts);
@@ -139,6 +156,7 @@ namespace Hadaf.EditorTools
                 Save(shortsMask, $"{Out}/Kit_1002_mask.png");
                 var set = AssetDatabase.LoadAssetAtPath<CharacterSet>(CharacterLabSetup.SetPath);
                 set.KitNumberMesh = MarkingsMesh(mesh, pos, outerTris.ToArray(), mesh.GetTriangles(shorts));
+                set.KitBodyMesh = BodyMesh(mesh, pos, ht, torsoBottom, zc, m.inverse);
                 set.KitFabricNormal = FabricNormal();
                 set.KitMaskShirt = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Out}/Kit_1001_mask.png");
                 set.KitMaskShorts = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Out}/Kit_1002_mask.png");
@@ -178,6 +196,26 @@ namespace Hadaf.EditorTools
             const float lw = 0.032f, pitch = 0.034f, ly = 1.445f;
             for (int k = 0; k < 8; k++) yield return new Slot { X = (k - 3.5f) * pitch, Y = ly, W = lw, H = 0.05f };   // left to right as seen from behind = -X to +X
             for (int k = 0; k < 9; k++) yield return new Slot { X = (k - 4f) * pitch, Y = ly, W = lw, H = 0.05f };
+        }
+
+        /// A copy of the body mesh (the original is not touched) with the shorts' waistband, which the shirt covers, up to
+        /// 12 mm further in: in motion it came through the back of the shirt, as patches of one colour on a patterned kit.
+        static Mesh BodyMesh(Mesh body, Vector3[] world, int[] shorts, float hem, float zc, Matrix4x4 toMesh)
+        {
+            var copy = UnityEngine.Object.Instantiate(body); copy.name = "Kit_Body";
+            var v = copy.vertices; int moved = 0;
+            foreach (int i in shorts.Distinct())
+            {
+                float k = Mathf.InverseLerp(hem + 0.01f, hem + 0.04f, world[i].y);
+                if (k <= 0f) continue;
+                v[i] += toMesh.MultiplyVector(new Vector3(-world[i].x, 0f, zc - world[i].z).normalized * (0.012f * k)); moved++;
+            }
+            copy.vertices = v;
+            string path = CharacterLabSetup.Root + "/Kit_Body.asset";
+            if (AssetDatabase.LoadAssetAtPath<Mesh>(path)) AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(copy, path);
+            Debug.Log($"HADAF_KIT body mesh: {moved} waistband vertices moved in");
+            return copy;
         }
 
         static Mesh MarkingsMesh(Mesh body, Vector3[] world, int[] shirtTris, int[] shortsTris)
@@ -309,10 +347,16 @@ namespace Hadaf.EditorTools
 
         /// Rasterise triangles in UV space (UV wrapped to 0..1, 2x2 supersampled), then grow islands 8 texels into the
         /// gutters so mip levels and seams do not pick up unpainted texels.
-        static Color[] Raster(int[] tris, Vector2[] uv, Shade shade)
+        /// With `rank` (one value per triangle), only the highest-ranked triangles of a texel paint it.
+        static Color[] Raster(int[] tris, Vector2[] uv, Shade shade, float[] rank = null)
         {
             int N = Size;
             var acc = new Color[N * N]; var cnt = new int[N * N];
+            float[] top = null;
+            if (rank != null) { top = Enumerable.Repeat(-2f, N * N).ToArray(); Pass(true); }
+            Pass(false);
+            void Pass(bool ranking)
+            {
             for (int t = 0; t < tris.Length; t += 3)
             {
                 int a = tris[t], b = tris[t + 1], c = tris[t + 2];
@@ -332,8 +376,11 @@ namespace Hadaf.EditorTools
                             float w1 = ((pc.x - px) * (pa.y - py) - (pa.x - px) * (pc.y - py)) / area;
                             float w2 = 1 - w0 - w1;
                             if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+                            if (ranking) { top[y * N + x] = Mathf.Max(top[y * N + x], rank[t / 3]); continue; }
+                            if (top != null && rank[t / 3] < top[y * N + x] - 0.1f) continue;
                             acc[y * N + x] += shade(a, b, c, new Vector3(w0, w1, w2)); cnt[y * N + x]++;
                         }
+            }
             }
             var o = new Color[N * N];
             for (int i = 0; i < o.Length; i++) o[i] = cnt[i] > 0 ? acc[i] / cnt[i] : new Color(0, 0, 0, 0);

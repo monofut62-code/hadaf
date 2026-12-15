@@ -183,9 +183,7 @@ namespace Hadaf.Modes
     public sealed class MainMenuScreen : MenuScreen
     {
         readonly GameFlow _flow;
-        readonly MatchRequest _next = new MatchRequest();
-        readonly MatchTeams _teams;
-        public MainMenuScreen(GameFlow flow) { _flow = flow; _teams = _next.LoadTeams(); }
+        public MainMenuScreen(GameFlow flow) { _flow = flow; }
 
         public override void Cancel() => Host.Ask("menu.quit.title", "menu.quit.body", "menu.quit", _flow.QuitGame);
 
@@ -199,8 +197,8 @@ namespace Hadaf.Modes
 
             var body = UiContext.Box(root, FlexDirection.Row);
             body.style.flexGrow = 1; body.style.alignItems = Align.Stretch;
-            var play = new UiTile(ctx, body, "menu.kickoff", L.Format("menu.next_match", ("home", L.Get(_teams.HomeClubKey)), ("away", L.Get(_teams.AwayClubKey))),
-                                  () => _flow.StartMatch(_next), true);
+            var play = new UiTile(ctx, body, "menu.kickoff", L.Format("menu.next_match", ("home", L.Get(_flow.Clubs.Home.NameKey)), ("away", L.Get(_flow.Clubs.Away.NameKey))),
+                                  () => Host.Open(new TeamSelectScreen(_flow)), true);
             play.style.flexGrow = 1.1f; play.style.flexBasis = 0; play.style.marginRight = 28f;
             Parts.KickOffArt(ctx, play);
 

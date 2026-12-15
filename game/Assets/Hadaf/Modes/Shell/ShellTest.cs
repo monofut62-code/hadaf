@@ -241,11 +241,51 @@ namespace Hadaf.Modes
             Check("Keyboard: Esc asks before quitting", _menu.Nav.Depth == 2);
             foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
             Check("Keyboard: Esc again stays in the game", _menu.Nav.Depth == 1 && _flow.At == GameFlow.Stage.Menu);
+
+            // ---- choosing the teams
+            foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
+            Check("Keyboard: kick-off opens the team screen", _menu.Current is TeamSelectScreen);
+            var pick = _flow.Clubs;
+            foreach (var f in Press(Dev.Keyboard, Btn.Down)) yield return f;          // from Start, wraps to the first row
+            foreach (var f in Press(Dev.Keyboard, Btn.Right)) yield return f;
+            Check("Keyboard: right goes to the next home club", pick.Home == ClubMatch.Db.Clubs[2] && pick.Away == ClubMatch.Db.Clubs[1], pick.ToString());
+            foreach (var f in Press(Dev.Keyboard, Btn.Down)) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Right)) yield return f;
+            Check("Keyboard: the home kit changes", pick.HomeKit == 1, pick.ToString());
+            foreach (var f in Press(Dev.Keyboard, Btn.Down)) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Right)) yield return f;
+            Check("Keyboard: the away club changes", pick.Away == ClubMatch.Db.Clubs[3], pick.ToString());
+            foreach (var f in Inspect("teams")) yield return f;
+            // Every club once on each side, in both languages with large text: the layout must hold every name.
+            var clubs = ClubMatch.Db.Clubs; var bad = new List<string>();
+            _menu.SetTextScale(1.5f);
+            foreach (var locale in new[] { "ar", "en" })
+            {
+                _menu.SetLocale(locale);
+                for (int i = 0; i < clubs.Count; i++)
+                {
+                    pick.SetHome(clubs[i]); pick.SetAway(clubs[(i + 5) % clubs.Count]);
+                    _menu.Redraw();
+                    for (int k = 0; k < 12; k++) yield return 1;
+                    bad.AddRange(UiAudit.Check(_menu.Root).Select(x => $"{locale} {clubs[i].Id}: {x}"));
+                    if (locale == "en") { ScreenCapture.CaptureScreenshot(Path.Combine(_dir, $"club_{i:00}.png")); yield return 1; yield return 1; }
+                }
+            }
+            _menu.SetTextScale(1f);
+            Check("team screen holds every club", bad.Count == 0, string.Join(" | ", bad));
+            pick.SetHome(ClubMatch.Db.Find("azmira_sporting")); pick.SetAway(ClubMatch.Db.Find("montevar_city"));
+            string chosen = pick.ToString();
+            yield return 1; yield return 1;                                          // a press in the frame of a redraw is ignored
+            foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+            Check("Keyboard: back to the main menu", _menu.Current is MainMenuScreen);
+            foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
+            Check("Keyboard: the choice is kept", pick.ToString() == chosen);
             Set(Dev.Keyboard, Btn.Submit); yield return 1; yield return 1;
             Set(Dev.Keyboard, Btn.None);
             Check("loading screen", _menu.Current is LoadingScreen);
             ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "loading_en.png"));
             foreach (var f in KickOffTo("Keyboard")) yield return f;
+            Check("the match has the chosen clubs and kits", _flow.Match.Recording.Teams == chosen && _flow.Match.Sim.Teams.HomeClubKey == pick.Home.NameKey && _flow.Match.Sim.Teams.AwayClubKey == pick.Away.NameKey, _flow.Match.Recording.Teams);
             ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "play_en.png")); yield return 1; yield return 1;
             foreach (var f in PauseWith(Dev.Keyboard)) yield return f;
             foreach (var f in Inspect("pause")) yield return f;
@@ -279,6 +319,10 @@ namespace Hadaf.Modes
             _menu.SetLocale("ar"); for (int i = 0; i < 3; i++) yield return 1;
             var kept = _flow.LastResult;
             foreach (var f in Press(Dev.Gamepad, Btn.Submit)) yield return f;
+            foreach (var f in Press(Dev.Gamepad, Btn.Down)) yield return f;
+            foreach (var f in Press(Dev.Gamepad, Btn.Left)) yield return f;           // mirrored: left is forward
+            Check("Gamepad: left goes forward in Arabic", pick.Home == clubs[9], pick.ToString());
+            foreach (var f in Press(Dev.Gamepad, Btn.Pause)) yield return f;          // Start begins the match from any row
             foreach (var f in KickOffTo("Gamepad")) yield return f;
             Check("Gamepad: hints follow the device", _menu.Input.Kind == InputKind.Pad);
             Check("Gamepad: the match is in the menu's language", _flow.Match.Hud.Locale == "ar");
@@ -298,6 +342,7 @@ namespace Hadaf.Modes
 
             // ---- generic controller: restart, then finish
             _menu.SetLocale("en"); for (int i = 0; i < 3; i++) yield return 1;
+            foreach (var f in Press(Dev.Generic, Btn.Submit)) yield return f;
             foreach (var f in Press(Dev.Generic, Btn.Submit)) yield return f;
             foreach (var f in KickOffTo("Generic")) yield return f;
             foreach (var f in PauseWith(Dev.Generic)) yield return f;
@@ -319,6 +364,10 @@ namespace Hadaf.Modes
             foreach (var f in Click<UiButton>("settings.language.toggle")) yield return f;
             Check("Mouse: language button", _menu.Locale == "ar");
             foreach (var f in Click<UiTile>("menu.kickoff")) yield return f;
+            int kit = pick.HomeKit;
+            foreach (var f in Click<UiOption>("team.home_kit")) yield return f;
+            Check("Mouse: a click changes the kit", pick.HomeKit == (kit + 1) % 3, pick.ToString());
+            foreach (var f in Click<UiButton>("team.play")) yield return f;
             foreach (var f in KickOffTo("Mouse")) yield return f;
             foreach (var f in PauseWith(Dev.Keyboard)) yield return f;
             foreach (var f in Click<UiButton>("pause.resume")) yield return f;

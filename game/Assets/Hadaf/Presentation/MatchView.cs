@@ -4,6 +4,7 @@ using Hadaf.Animation;
 using Hadaf.Sim;
 using Hadaf.Sim.Data;
 using Hadaf.Sim.Match;
+using Hadaf.Sim.Players;
 using UnityEngine;
 
 namespace Hadaf.Presentation
@@ -40,8 +41,9 @@ namespace Hadaf.Presentation
 
         /// "-characters ref" on the command line.
         /// T8 kits (fictional Hadaf sides): shirt, trim (collar, cuffs, side panels, stripes, sock band), shorts, socks.
-        public struct Kit { public Color32 Shirt, Trim, Shorts, Socks; }
-        public static readonly Kit[] Kits =
+        /// Second is the pattern's other colour.
+        public struct Kit { public Color32 Shirt, Trim, Shorts, Socks, Second; public KitPattern Pattern; }
+        static readonly Kit[] GrayboxKits =
         {
             new Kit { Shirt = new Color32(22, 58, 150, 255), Trim = new Color32(240, 240, 236, 255), Shorts = new Color32(240, 240, 236, 255), Socks = new Color32(22, 58, 150, 255) },   // home
             new Kit { Shirt = new Color32(40, 150, 70, 255), Trim = new Color32(20, 22, 24, 255), Shorts = new Color32(20, 22, 24, 255), Socks = new Color32(40, 150, 70, 255) },      // home keeper
@@ -49,6 +51,14 @@ namespace Hadaf.Presentation
             new Kit { Shirt = new Color32(245, 140, 20, 255), Trim = new Color32(20, 22, 24, 255), Shorts = new Color32(20, 22, 24, 255), Socks = new Color32(245, 140, 20, 255) },    // away keeper
             new Kit { Shirt = new Color32(38, 38, 44, 255), Trim = new Color32(228, 186, 58, 255), Shorts = new Color32(24, 24, 28, 255), Socks = new Color32(24, 24, 28, 255) },      // referee
         };
+        /// The kits of the match being shown: home, home keeper, away, away keeper, referee. Set before Bind.
+        public static Kit[] Kits { get; private set; } = GrayboxKits;
+        /// Null: the two graybox sides' kits.
+        public static void SetKits(ClubKit[] kits)
+        {
+            Color32 C(KitColour c) => new Color32(c.R, c.G, c.B, 255);
+            Kits = kits == null ? GrayboxKits : kits.Select(k => new Kit { Shirt = C(k.Shirt), Trim = C(k.Trim), Shorts = C(k.Shorts), Socks = C(k.Socks), Second = C(k.Second), Pattern = k.Pattern }).ToArray();
+        }
         const int RefereeKit = 4;
         Material[] _kits;   // [kit * 2 + slot], one material per kit and slot, shared by the players wearing it
 
@@ -63,6 +73,7 @@ namespace Hadaf.Presentation
             {
                 Color32 c = a;
                 if (shorts && m[i].g > 0) c = Color32.Lerp(c, k.Socks, m[i].g / 255f);
+                if (!shorts && k.Pattern != KitPattern.Plain && m[i].g > 0) c = Color32.Lerp(c, k.Second, Pattern(k.Pattern, (m[i].g / 255f - 0.5f) * 0.64f, m[i].b / 255f));
                 if (m[i].r > 0) c = Color32.Lerp(c, k.Trim, m[i].r / 255f);
                 if (shorts && m[i].b > 0) c = Color32.Lerp(c, k.Shirt, m[i].b / 255f);   // waistband under the shirt
                 o[i] = c;
@@ -70,6 +81,32 @@ namespace Hadaf.Presentation
             var t = new Texture2D(mask.width, mask.height, TextureFormat.RGBA32, true) { anisoLevel = 4, name = "Kit" };
             t.SetPixels32(o); t.Apply(true); t.Compress(false); t.Apply(false, true);
             return t;
+        }
+
+        /// Share of the second colour at a place on the torso: x metres from the centre line, y from 0 (hem) to 1 (collar).
+        /// The edges are blended over 4 mm.
+        public static float Pattern(KitPattern p, float x, float y)
+        {
+            float Inside(float d) => Mathf.Clamp01(0.5f + d / 0.004f);           // d: metres inside the edge
+            const float Height = 0.62f;                                          // hem to collar, near enough for a width in metres
+            switch (p)
+            {
+                case KitPattern.Stripes: return Inside(Mathf.Abs(Mathf.Repeat(x + 0.07f, 0.14f) - 0.07f) - 0.035f);        // 7 cm, shirt colour in the middle
+                case KitPattern.Hoops: return Inside(Mathf.Abs(Mathf.Repeat(y * Height, 0.16f) - 0.08f) - 0.04f);          // 8 cm
+                case KitPattern.Halves: return Inside(x);
+                case KitPattern.Sash: return Inside(0.055f - Mathf.Abs(x * 0.8f - (y - 0.55f) * Height * 0.6f));           // 11 cm, shoulder to hip
+                case KitPattern.Band: return Inside(0.05f - Mathf.Abs(y - 0.60f) * Height);                                // 10 cm across the chest
+                default: return 0f;
+            }
+        }
+
+        /// Number and name colour: the trim, or where that does not read on every colour of the shirt, the best of white and black.
+        static Color32 MarkingColour(Kit k)
+        {
+            float Worst(Color32 c) => k.Pattern == KitPattern.Plain ? Contrast(c, k.Shirt) : Mathf.Min(Contrast(c, k.Shirt), Contrast(c, k.Second));
+            if (Worst(k.Trim) >= 60f) return k.Trim;
+            Color32 white = new Color32(245, 245, 242, 255), black = new Color32(16, 18, 22, 255);
+            return Worst(white) >= Worst(black) ? white : black;
         }
 
         // ---- back numbers
@@ -216,6 +253,7 @@ namespace Hadaf.Presentation
                     if (mats[j] && mats[j].name.StartsWith("M4_Shirt")) mats[j] = K(0);
                     else if (mats[j] && mats[j].name.StartsWith("M4_ShortsSocks")) mats[j] = K(1);
                 r.sharedMaterials = mats;
+                if (set.KitBodyMesh && r is SkinnedMeshRenderer sk && sk.sharedMesh.vertexCount == set.KitBodyMesh.vertexCount) sk.sharedMesh = set.KitBodyMesh;
             }
             if (kit != RefereeKit && set.KitNumberMesh && set.KitNumber)
             {
@@ -226,9 +264,9 @@ namespace Hadaf.Presentation
                     return nm;
                 }
                 var k = Kits[kit];
-                // On the shirt: the trim colour. On the shorts: trim or shirt colour, whichever reads better.
+                // On the shirt: see MarkingColour. On the shorts: trim or shirt colour, whichever reads better.
                 var shortsCol = Contrast(k.Trim, k.Shorts) >= Contrast(k.Shirt, k.Shorts) ? k.Trim : k.Shirt;
-                AddMarkings(c, set, N(0, k.Trim), N(1, shortsCol), number, name);
+                AddMarkings(c, set, N(0, MarkingColour(k)), N(1, shortsCol), number, name);
             }
         }
 
@@ -298,6 +336,7 @@ namespace Hadaf.Presentation
                 go.transform.SetParent(transform, false);
                 go.transform.localScale = new Vector3(0.5f, 0.9f, 0.5f);             // 1.8 m tall
                 go.GetComponent<Renderer>().sharedMaterial = sim.Players[i].Side == Sim.Events.TeamSide.Home ? HomeMaterial : AwayMaterial;
+                if (Kits != GrayboxKits) go.GetComponent<Renderer>().material.color = Kits[(i < 11 ? 0 : 2) + (i % 11 == 0 ? 1 : 0)].Shirt;
                 _players[i] = go.transform;
             }
             _referee = null; _refAnim = null;

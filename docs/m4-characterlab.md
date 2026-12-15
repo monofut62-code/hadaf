@@ -239,6 +239,7 @@ Date: 2026-12-14. Status: **done** (front numbers and the referee are not includ
 | Shirt | Cuffs (last 3.5 cm of the sleeve) | Trim |
 | Shirt | Side panels (outer 3.5 cm of the torso outline, side-facing only) | Trim |
 | Shirt | Everything else | Primary |
+| Shirt | Pattern on the torso (M5 P3): mask G = across, B = up; stripes, hoops, halves, sash or band from `clubs.json` | Second |
 | Shorts | Hem, outer side stripes | Trim |
 | Shorts | Body | Shorts colour |
 | Socks | Socks | Socks colour |
@@ -246,6 +247,7 @@ Date: 2026-12-14. Status: **done** (front numbers and the referee are not includ
 | Shorts (waistband) | Part hidden under the shirt | Shirt colour |
 
 - **Problems found up close and fixed:**
+  - (M5 P3) The shorts' waistband came through the shirt in motion, which patterned kits made visible. `KitDesign` writes a copy of the body mesh (`Kit_Body.asset`, local) with the waistband up to 12 mm further in.
   - Side panels drawn from the normal alone were patchy (cloth wrinkles). They now use the smoothed body outline per 1 cm band.
   - The shirt has an inner layer sharing the outer layer's UVs. Only the outer faces are drawn (5,063 of 12,666 faces skipped).
   - The shorts' waistband poked through the shirt while running, which showed as broken patches on the lower back. It is now painted in the shirt colour.

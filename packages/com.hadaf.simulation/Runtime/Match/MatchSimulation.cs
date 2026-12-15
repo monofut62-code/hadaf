@@ -741,7 +741,7 @@ namespace Hadaf.Sim.Match
             {
                 ref var p = ref Players[i];
                 if (_sentOff[i]) continue;
-                var slot = Teams.KickOffSlot(i % 11);
+                var slot = Teams.KickOffSlot(i);
                 int sgn = AttackSign(p.Side);
                 p.Pos = new Vec3(slot.X * HalfLength * sgn, 0f, slot.Z * HalfWidth);
                 if (p.Side == team && i % 11 == 10) p.Pos = new Vec3(-0.5f * sgn, 0f, 0f);   // the kicker

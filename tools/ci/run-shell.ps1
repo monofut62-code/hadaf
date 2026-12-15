@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  M5 P2 player check: title, main menu, match, pause, results and back, driven by keyboard, gamepad, generic
+  M5 player check: title, main menu, team select, match, pause, results and back, driven by keyboard, gamepad, generic
   controller and mouse in the real Windows player (ShellTest), with pictures and a layout audit of every screen in
   both languages. Then the first match's recording is replayed headless and every tick's hash must match.
   Writes captures/m5/shell/. Exits non-zero on any failure.
@@ -35,6 +35,7 @@ if ($p.ExitCode -ne 0) { $fail++ }
 $bad = Select-String -Path "$log\shelltest.log" -Pattern "Exception|NullReference|\[Error\]"
 if ($bad) { Write-Host "Errors in the player log:"; $bad | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Line)" }; $fail++ }
 
+if (-not (Test-Path "$out\first.hadafreplay")) { Write-Host "SHELL: FAIL (no recording to replay)"; exit 1 }
 $p = Start-Process -FilePath $exe -Wait -PassThru -ArgumentList @("-batchmode", "-nographics", "-replay", "`"$out\first.hadafreplay`"", "-verify", "-logFile", "`"$log\shell-replay.log`"")
 $line = Select-String -Path "$log\shell-replay.log" -Pattern "HADAF_REPLAY ticks" | Select-Object -Last 1
 Write-Host "Replay of the menu match: $($line.Line)"

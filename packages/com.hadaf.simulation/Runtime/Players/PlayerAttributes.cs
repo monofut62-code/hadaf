@@ -39,6 +39,11 @@ namespace Hadaf.Sim.Players
         /// as a fraction of half the pitch length, Z from -1 to 1 as a fraction of half the width. Index = shirt order.
         public Vec3[] Formation = (Vec3[])Default442.Clone();
 
+        /// The away team's own slots (club matches, M5); null: both teams use Formation.
+        public Vec3[] AwayFormation;
+        /// The slot of player 0-21.
+        public Vec3 Slot(int player) => (player >= 11 && AwayFormation != null ? AwayFormation : Formation)[player % 11];
+
         public static readonly Vec3[] Default442 =
         {
             new Vec3(-0.95f, 0f, 0f),
@@ -48,9 +53,9 @@ namespace Hadaf.Sim.Players
         };
 
         /// Kick-off position (Law 8): the slot, inside the team's own half and outside the centre circle.
-        public Vec3 KickOffSlot(int k)
+        public Vec3 KickOffSlot(int player)
         {
-            var f = Formation[k];
+            var f = Slot(player);
             return new Vec3(Math.Min(f.X, -0.2f), 0f, f.Z);
         }
 
@@ -74,23 +79,7 @@ namespace Hadaf.Sim.Players
                 if (side == "home") t.HomeClubKey = JsonRead.S(team, "club"); else t.AwayClubKey = JsonRead.S(team, "club");
                 var list = (List<object>)JsonRead.Get(team, "players");
                 if (list.Count != 11) throw new FormatException($"{side} must list 11 players, found {list.Count}");
-                foreach (var p in list)
-                {
-                    var a = JsonRead.Obj(p, "attr");
-                    byte B(string k) { int v = JsonRead.I(a, k); if (v < 0 || v > 99) throw new FormatException($"{k}={v} outside 0..99"); return (byte)v; }
-                    t.Players[i++] = new PlayerInfo
-                    {
-                        Number = JsonRead.I(p, "number"),
-                        Role = (Role)Enum.Parse(typeof(Role), JsonRead.S(p, "role")),
-                        NameKey = JsonRead.S(p, "name"),
-                        Attr = new PlayerAttributes
-                        {
-                            Acceleration = B("acceleration"), SprintSpeed = B("sprintSpeed"), Agility = B("agility"), Balance = B("balance"),
-                            BallControl = B("ballControl"), ShortPassing = B("shortPassing"), LongPassing = B("longPassing"),
-                            Finishing = B("finishing"), ShotPower = B("shotPower"), StandingTackle = B("standingTackle"), SlidingTackle = B("slidingTackle"),
-                        },
-                    };
-                }
+                foreach (var p in list) t.Players[i++] = ReadPlayer(p);
             }
             if (t.Players[0].Role != Role.GK || t.Players[11].Role != Role.GK) throw new FormatException("first player of each team must be the GK");
             if (root is Dictionary<string, object> rd && rd.ContainsKey("formation"))
@@ -106,6 +95,24 @@ namespace Hadaf.Sim.Players
                 }
             }
             return t;
+        }
+
+        internal static PlayerInfo ReadPlayer(object p)
+        {
+            var a = JsonRead.Obj(p, "attr");
+            byte B(string k) { int v = JsonRead.I(a, k); if (v < 0 || v > 99) throw new FormatException($"{k}={v} outside 0..99"); return (byte)v; }
+            return new PlayerInfo
+            {
+                Number = JsonRead.I(p, "number"),
+                Role = (Role)Enum.Parse(typeof(Role), JsonRead.S(p, "role")),
+                NameKey = JsonRead.S(p, "name"),
+                Attr = new PlayerAttributes
+                {
+                    Acceleration = B("acceleration"), SprintSpeed = B("sprintSpeed"), Agility = B("agility"), Balance = B("balance"),
+                    BallControl = B("ballControl"), ShortPassing = B("shortPassing"), LongPassing = B("longPassing"),
+                    Finishing = B("finishing"), ShotPower = B("shotPower"), StandingTackle = B("standingTackle"), SlidingTackle = B("slidingTackle"),
+                },
+            };
         }
 
         public TeamSide SideOf(int index) => index < 11 ? TeamSide.Home : TeamSide.Away;

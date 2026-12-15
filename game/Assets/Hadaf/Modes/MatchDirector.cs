@@ -31,6 +31,7 @@ namespace Hadaf.Modes
     ///   -halfseconds n    graybox half length (default from data/config/clocks.json)
     ///   -replay file      play a recording instead of live input
     ///   -verify           with -replay: run as fast as possible, compare the hash at every tick, log, quit
+    ///   -teams code       two clubs and their kits, home:away:kit:kit (for example port_selmira:velmora:0:2)
     ///   -record file      where to write the recording (default: persistent data path/replays)
     ///   -lang ar          HUD language
     ///   -camera name      first camera: broadcast, tele, dynamic, endtoend, pro (C / right stick cycles in play)
@@ -141,7 +142,6 @@ namespace Hadaf.Modes
             if (MenuOwned) { _cfg.Clock.MatchHalfSeconds = Request.HalfSeconds; _difficulty = Request.Difficulty; }
             if (_cl.Has("halfseconds")) _cfg.Clock.MatchHalfSeconds = (int)_cl.Get("halfseconds", (float)_cfg.Clock.MatchHalfSeconds);
             if (_cl.Has("difficulty")) _difficulty = Math.Max(1, Math.Min(5, (int)_cl.Get("difficulty", 3f)));
-            _teams = MatchTeams.FromJson(ConfigSource.Read($"teams/{(MenuOwned ? Request.Teams : "graybox")}.json"));
             QualitySettings.vSyncCount = 1;
             Application.targetFrameRate = -1;
             if (_cl.Has("replay"))
@@ -149,18 +149,31 @@ namespace Hadaf.Modes
                 _replay = Replay.Load(_cl.Get("replay", ""));
                 _cfg.Clock.MatchHalfSeconds = _replay.HalfSeconds;
                 _difficulty = _replay.Difficulty;
+                LoadTeams(_replay.Teams);
                 _replayMismatches = 0;
                 if (_cl.Has("verify")) { MaxTicksPerFrame = 100000; QualitySettings.vSyncCount = 0; }
                 NewMatch(_replay.Seed);
             }
-            else if (MenuOwned) { NewMatch(Request.Seed != 0 ? Request.Seed : (ulong)DateTime.UtcNow.Ticks); Paused = true; }   // GameFlow starts it when the loading screen goes
-            else NewMatch(_cl.Has("seed") ? _cl.Get("seed", 1UL) : (ulong)DateTime.UtcNow.Ticks);
+            else if (MenuOwned) { LoadTeams(Request.Teams); NewMatch(Request.Seed != 0 ? Request.Seed : (ulong)DateTime.UtcNow.Ticks); Paused = true; }   // GameFlow starts it when the loading screen goes
+            else { LoadTeams(_cl.Get("teams", "graybox")); NewMatch(_cl.Has("seed") ? _cl.Get("seed", 1UL) : (ulong)DateTime.UtcNow.Ticks); }
             if (_cl.Has("noreplays") || _cl.Has("verify") || Application.isBatchMode) InstantReplays = false;
             if (BroadcastCamera && (_cl.Has("camera") || MenuOwned))
             {
                 string want = _cl.Get("camera", MenuOwned ? Request.Camera : "broadcast").ToLowerInvariant();
                 foreach (var m in BroadcastCamera.Selectable) if (m.ToString().ToLowerInvariant() == want) BroadcastCamera.SetMode(m);
             }
+        }
+
+        string _teamsCode = "graybox"; Formation[] _formations;
+
+        /// "graybox", or two clubs and their kits (ClubMatch): line-ups, formations and kit colours.
+        void LoadTeams(string code)
+        {
+            _teamsCode = code;
+            var m = ClubMatch.Parse(code);
+            _teams = m == null ? MatchTeams.FromJson(ConfigSource.Read("teams/graybox.json")) : m.LineUps();
+            _formations = m == null ? null : new[] { ClubMatch.Db.FormationOf(m.Home), ClubMatch.Db.FormationOf(m.Away) };
+            MatchView.SetKits(m?.Kits());
         }
 
         // ---- instant goal replays (presentation only: the simulation waits, nothing is recorded meanwhile)
@@ -232,7 +245,8 @@ namespace Hadaf.Modes
             View.Clear();
             Sim = new MatchSimulation(_cfg, seed, "dry", _teams);
             if (Sim.Brain is FootballBrain brain) brain.Teams[0].Difficulty = brain.Teams[1].Difficulty = Difficulty.Of(_difficulty);
-            Debug.Log($"HADAF_MATCH seed={seed} half={_cfg.Clock.MatchHalfSeconds} difficulty={_difficulty}");
+            if (_formations != null && Sim.Brain is FootballBrain b) for (int t = 0; t < 2; t++) b.Teams[t].Formation = _formations[t];
+            Debug.Log($"HADAF_MATCH teams={_teamsCode} seed={seed} half={_cfg.Clock.MatchHalfSeconds} difficulty={_difficulty}");
             Sim.Events.Subscribe<GoalScored>(e => { Banner("hud.goal", 2.5f); OnGoal(); });
             // Referee decisions (M3): cards, offside and advantage.
             Sim.Events.Subscribe<FoulCommitted>(e =>
@@ -260,7 +274,7 @@ namespace Hadaf.Modes
             else if (_audio) _audio.Bind(Sim, null);
             if (BroadcastCamera) BroadcastCamera.Target = View.Ball;
             if (Hud) Hud.SetTeams(_teams.HomeClubKey, _teams.AwayClubKey);
-            _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = MenuOwned ? Request.Teams : "graybox", Difficulty = _difficulty };
+            _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = _teamsCode, Difficulty = _difficulty };
             _saved = false; _acc = 0f; Paused = false;
             _rpPass = 0; _rpGoalTick = -1;
         }
