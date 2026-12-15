@@ -1,6 +1,6 @@
 # Performance Budget
 
-Version 0.3 · Last reviewed 2026-12-11
+Version 0.4 · Last reviewed 2026-12-15
 
 This budget is a **constraint every system must meet**, not a runtime module (Master Prompt §9).
 
@@ -12,10 +12,10 @@ HP Laptop 15-fd0xxx: Intel Core i5-1334U, Intel Iris Xe (integrated, shared memo
 
 | Item | Target (art direction) | Realistic on this PC (estimate, to be measured) | Achieved (measured) |
 |---|---|---|---|
-| Visual style | Realistic, broadcast-style | Broadcast framing and presentation; simple lighting; textured pitch; card/impostor crowds | — |
-| Resolution | Native 1080p | 720p–900p internal, upscaled to 1080p | Graybox: native 1080p at 223 fps (Unity URP) |
-| Frame rate | 60 fps avg, 1% low ≥ 50 fps | 60 fps on Low/Medium preset with graybox and first stadium; to be confirmed | Graybox (20k crowd cards, 22 players): 223 fps avg, 1% low 149 fps, GPU 2.0 ms |
-| Hitches | none > 50 ms in play | same | 0 in 30 s runs (worst 49 ms in one run; watch) |
+| Visual style | Realistic, broadcast-style | Broadcast framing and presentation; simple lighting; textured pitch; card/impostor crowds | M4: skinned players with kits, numbers and names, referee, two-tier stadium with roof, 28,508 card fans, painted sky, floodlights, five cameras, goal replays, crowd and pitch audio |
+| Resolution | Native 1080p | 720p–900p internal, upscaled to 1080p | Graybox: native 1080p at 223 fps (Unity URP). M4 (§4.3): native 1080p, render scale 1 |
+| Frame rate | 60 fps avg, 1% low ≥ 50 fps | 60 fps on Low/Medium preset with graybox and first stadium; to be confirmed | Graybox (20k crowd cards, 22 players): 223 fps avg, 1% low 149 fps, GPU 2.0 ms. **M4 full scene, Medium: 80–95 fps avg, 1% low 53–78 fps: met** (§4.3) |
+| Hitches | none > 50 ms in play | same | 0 in 30 s runs (worst 49 ms in one run; watch). **M4: 6 over 50 ms in 2 of 13 runs (worst 78 ms), none in the last 8 min of measuring: not yet proven met** (§4.3) |
 | Input to visible response | ≤ 100 ms | same | — |
 | Menu to kick-off | ≤ 15 s on SSD | same | — |
 | Memory | no growth over 90 min match + 30 min menus | same; total process ≤ 6 GB RAM incl. shared GPU memory (estimate) | — |
@@ -84,6 +84,27 @@ Evidence:
 Earlier GPU averages (before 18:18) included the zero readings, so they were slightly low.
 
 The battery measurement (223 fps, 1% low 116) is not directly comparable: it was taken on battery and on an earlier commit.
+
+### 4.3 M4 final measurement (2026-12-15, after commit `0d9fa9e`)
+
+Full M4 scene: reference characters, stadium, crowd (28,508), sky, floodlights, broadcast camera, sound on. Benchmark player, windowed 1920×1080, render scale 1, Direct3D 11, seed 2026, 3 s warm-up. Mains power, Blender closed; a browser (Brave) and the usual background services were open (about 13 % CPU in total). The `quality_level` field in the JSON reads "Ultra" because it is Unity's level. The Hadaf preset is the `-quality` flag.
+
+| Run | Length | Avg fps | 1% low | Worst frame | Hitches > 50 ms | GPU ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Medium, day ×3 | 30 s | 94.6 / 91.6 / 93.0 | 71.9 / 66.8 / 53.1 | 25 / 78 / 35 ms | 0 / 2 / 0 | 9.5–9.6 |
+| Low, day | 30 s | 118.1 | 81.4 | 41 ms | 0 | 5.8 |
+| High, day | 30 s | 71.0 | 55.1 | 35 ms | 0 | 13.6 |
+| Medium, night | 30 s | 89.4 | 71.0 | 36 ms | 0 | 10.6 |
+| Medium, evening | 30 s | 79.9 | 57.8 | 47 ms | 0 | 11.8 |
+| Medium, day | 120 s | 80.0 | 58.7 | 52 ms | 4 | 11.7 |
+| Medium, day, hitch logging ×2 | 60 s | 82.9 / 87.9 | 63.9 / 76.6 | 49 / 42 ms | 0 / 0 | 11.0–11.5 |
+| Medium, day, hitch logging ×3 | 120 s | 89.4 / 88.0 / 89.1 | 77.5 / 75.8 / 78.2 | 45 / 45 / 42 ms | 0 / 0 / 0 | 10.8–10.9 |
+
+- **Frame rate: met** on every preset, including High. The average frame rate is at least 60 fps in every run, and the 1% low is at least 53 fps in every run.
+- **Hitches: not yet proven.** Two early runs had hitches over 50 ms: 2 in a 30 s run (worst 78 ms) and 4 in a 120 s run (all near 52 ms). The benchmark now logs every hitch with its time and whether a garbage collection ran (`HADAF_HITCH`). The next 8 minutes of runs had none. Their cause is unknown: they may be outside the game (the laptop has been running for hours, and the GPU time drifts between 9.5 and 11.8 ms from run to run), or a rare spike inside it. Re-check with a long run on a cool machine, then read the `HADAF_HITCH` lines.
+- **Sound:** costs nothing measurable. With sound on, 88.6–89.0 fps; with sound off, 88.8–89.2 fps (§ audio in `m4-characterlab.md`).
+- **Memory:** private bytes are about 1.0–1.1 GB and do not grow over 120 s. The 90-minute check belongs to a later milestone.
+- **Variance:** the same configuration ranges from 80 to 95 fps between runs (GPU 9.5–11.8 ms). The averages above are not one number. Compare only runs taken in the same session.
 
 ### 4.2 What this benchmark proves, and what it does not
 

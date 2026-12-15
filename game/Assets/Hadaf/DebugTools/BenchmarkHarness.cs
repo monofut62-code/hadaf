@@ -28,6 +28,7 @@ namespace Hadaf.DebugTools
     public sealed class BenchmarkHarness : MonoBehaviour
     {
         public MatchView View;
+        int _gcSeen;
         public CameraRig.BroadcastCamera BroadcastCamera;
 
         public MatchSimulation Sim { get; private set; }
@@ -95,6 +96,10 @@ namespace Hadaf.DebugTools
             else if (measuring)
             {
                 _frameMs.Add(dt * 1000f);
+                // Hitch evidence: when it happened and whether a garbage collection ran in that frame.
+                int gc = GC.CollectionCount(0);
+                if (dt > 0.05f) Debug.Log($"HADAF_HITCH t={Time.realtimeSinceStartup - _readyAt:F2} ms={dt * 1000f:F1} gc={(gc != _gcSeen ? "yes" : "no")} tick={Sim.Tick}");
+                _gcSeen = gc;
                 if (FrameTimingManager.GetLatestTimings(1, _ft) > 0)
                 {
                     // 2026-12-11: one GPU sample of ~1.2e12 ms appeared in a 30 s run (driver timer glitch).
