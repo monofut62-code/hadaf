@@ -11,7 +11,7 @@ Each milestone lists its exit criteria **before** work starts (Master Prompt §1
 | M2 Playable graybox | 4–5 | **Closed 2026-12-14**: play-tested and signed off by the user; tag `m2` ([report](reports/m2-report.md)) |
 | M3 Football brain | 6 | **Closed 2026-12-15**: signed off by the user; tag `m3` ([M3 report](reports/m3-report.md)) |
 | M4 Looks and feels like football | 7–8 | **Closed 2026-12-15** by the user's decision, with criteria 3 (action-clip contact alignment) and 6 (hitches) partly met and carried over; tag `m4` ([M4 report](reports/m4-report.md)) |
-| M5 Game shell | 9 | Planned |
+| M5 Game shell | 9 | **In progress**: plan and exit criteria written 2026-12-15 (below) |
 | M6 Career | 10 | Planned |
 | M7 Integration | 11 | Planned |
 | M8 QA | 12 | Planned |
@@ -194,6 +194,48 @@ Draft. It needs one decision from the user before work starts: where characters,
 5. Event-driven audio for ball, whistle and crowd at the documented loudness target.
 6. Performance Budget met on mains power in a full-match benchmark (median of 3 runs); replay hashes unchanged by presentation.
 7. Full suite green, no open S1/S2, docs updated.
+
+## M5 Game shell: plan and exit criteria (written 2026-12-15)
+
+Goal: Hadaf starts as a game, not as a match. You open it, choose a mode and teams from menus in Arabic or English, play, see the result, and your settings and progress are saved. The match itself (simulation, AI, referee, M4 presentation) does not change. Every mode drives it through `MatchSimulation` and the existing commands.
+
+### Decisions taken (safest option, recorded here)
+
+- **UI technology:** UI Toolkit, as the HUD and the localisation test screen already use. RTL through the existing `RtlMirror`, and the font is the IBM Plex Sans Arabic already in the game.
+- **Teams:** 16 original fictional clubs in data (`data/teams/clubs.json`). Each club has its own colours, kit pattern, 23 players with attributes, and Arabic and English names. They are written by a seeded generator script and checked in as data. No real club, player or league. The full world generator is M6.
+- **Matches the player does not play** (other fixtures in a tournament or league) run the full simulation headless with AI on both sides. Fifty 90-minute matches take about 20 s, so no statistical engine is needed before M6.
+- **Penalty shootout:** additive simulation support (a shootout state with the Law 10 ABAB order and sudden death). It is not a change to existing rules. The golden replay hashes must stay identical.
+- **Training:** drills are set up from a starting state (ball and player positions) and scored by the presentation layer from simulation events. The simulation only gains an additive "start from this state" entry point.
+- **Save format:** as TDD §8. Versioned JSON with a checksum, atomic write, a `.bak` copy and ordered migrations, in `Hadaf.Persistence`.
+- **Deferred:** Practice Arena, the Custom Competitions editor and the Team/Player editor to M7, and career to M6. They are in §7G but not in the M5 summary of Master Prompt §11.
+
+### Parts, in order
+
+| Part | Content | Tested by |
+|---|---|---|
+| P1 Design system | Tokens from UI Design System §1 as USS variables; components: tile, button, list, toggle, slider, tabs, dialog, button-hint bar, focus ring; controller, keyboard and mouse navigation; scaling 720–2160 | EditMode tests (focus order, RTL mirror, contrast of every token pair ≥ 4.5:1); screenshot sheet in both languages |
+| P2 Shell and flow | Boot → title → main menu (screen map §3); one scene manager carrying a `MatchRequest` (teams, kits, length, difficulty, stadium, lighting, camera) into the match and a `MatchResult` back; pause menu; full-time results with statistics | Player test: menu to kick-off to result and back, by keyboard and by pad (virtual pad) |
+| P3 Clubs | 16 fictional clubs, generator script, team select with kits and ratings, kit clash check | Data tests (unique names in both scripts, attribute ranges, kit contrast); capture |
+| P4 Exhibition | Kick-off: teams, sides, half length, difficulty, time of day, camera | Player test; replay MATCH |
+| P5 Tournament | Cup (knockout) and group + knockout; fixtures, tables, brackets; extra time and penalties in knockouts | .NET tests: fixture generation, tie-breakers, bracket advance; a full tournament simulated headless |
+| P6 League | 4–20 clubs, single or double round robin, points rules, table with tie-breakers, fixtures and results screens | .NET tests; a full season simulated headless |
+| P7 Penalty shootout | Mode and knockout tie-breaker; taker and keeper controls | .NET: Law 10 order, sudden death, winner; golden hashes unchanged |
+| P8 Training | At least four scored drills (passing, shooting, dribbling, defending) | Drill-scoring tests; player test |
+| P9 Settings | Graphics (preset, resolution, window mode, render scale), audio (master, crowd, effects), controls (remap keyboard and pad, hold-to-toggle), accessibility (text size up to 150 %, colour-blind palette, reduce motion), language | Settings persist across restarts; remap test; screenshot sheet |
+| P10 Save and load | Versioned saves for settings, tournament and league progress; autosave after each match; corruption fallback to `.bak` | .NET tests: round-trip, migration v1→v2, truncated file, wrong checksum |
+| P11 Credits and report | Credits screen with every CC BY notice and third-party notice (B-024); performance check of the menus; M5 report | Licence-log cross-check test; report |
+
+### Exit criteria
+
+1. Every M5 screen works by pad, by keyboard and by mouse. Focus is always visible, and screenshots in Arabic (RTL) and English show no clipped or overlapping text.
+2. Exhibition, Tournament (both formats), League, Penalty Shootout and Training can each be played from the main menu to a result and back, without command-line flags.
+3. Tournament and league rules are proven by tests: fixture generation, standings, tie-breakers, brackets, extra time and penalties. One full tournament and one full season run headless with no error.
+4. The simulation is unchanged for existing matches: golden hashes and the M2–M4 recordings replay MATCH. The new entry points (shootout, drill start) are deterministic and replay MATCH.
+5. Settings persist across restarts and apply live. Remapping works on keyboard and pad. Accessibility options are present and checked against UI Design System §4.
+6. Saves are versioned and survive a truncated or corrupt file (falling back to `.bak`). Autosave runs after every competition match.
+7. The credits screen lists every logged third-party asset and its notice. No real club, player, league or brand appears anywhere.
+8. Menus hold 60 fps on this PC. Opening a match from the menu takes 15 s or less on SSD (budget §2). Match performance is no worse than the M4 measurement.
+9. Full suite green, no open S1/S2, docs updated (UI Design System, TDD §8, GDD §7, Localisation Guide, status, changelog), M5 report delivered.
 
 ## M3 to M11
 
