@@ -1,0 +1,14 @@
+{
+  "about": "Shown on the credits screen. 'log' is the start of the asset's name in docs/asset-licence-log.md; a test checks the two against each other.",
+  "credits": [
+    { "id": "body", "log": "Male Character Base", "title": "Male Character Base – Rigged", "author": "Braingapps", "licence": "CC BY 4.0", "url": "https://creativecommons.org/licenses/by/4.0/", "changed": true },
+    { "id": "crowd", "log": "Free Crowd Cheering Sounds", "title": "Free Crowd Cheering Sounds", "author": "Gregor Quendel (www.gregorquendel.com)", "licence": "CC BY 4.0", "url": "https://creativecommons.org/licenses/by/4.0/", "changed": true },
+    { "id": "drums", "log": "drums-supporters_footballgame.wav", "title": "drums-supporters_footballgame · indoor-soccer-crowd", "author": "dyeshurun (indoor-soccer-crowd)", "licence": "", "url": "", "changed": true },
+    { "id": "kit", "log": "Soccer Outfit Kit 01", "title": "Soccer Outfit Kit 01", "author": "Paradoox", "licence": "Fab Standard License", "url": "https://www.fab.com/eula", "changed": true },
+    { "id": "clips", "log": "Mixamo Y Bot", "title": "Mixamo – Y Bot, Soccer Game Pack", "author": "Adobe", "licence": "Adobe Mixamo", "url": "https://www.mixamo.com", "changed": true },
+    { "id": "font", "log": "IBM Plex Sans Arabic", "title": "IBM Plex Sans Arabic", "author": "IBM Corp.", "licence": "SIL Open Font License 1.1", "url": "https://openfontlicense.org", "changed": false },
+    { "id": "engine", "log": "Unity Editor", "title": "Unity 6", "author": "Unity Technologies", "licence": "Unity Terms of Service", "url": "https://unity.com/legal", "changed": false },
+    { "id": "json", "log": "Json.NET", "title": "Json.NET", "author": "James Newton-King · Unity Technologies", "licence": "MIT · Unity Companion License", "url": "https://www.newtonsoft.com/json", "changed": false },
+    { "id": "bridge", "log": "MCP for Unity", "title": "MCP for Unity", "author": "CoplayDev", "licence": "MIT", "url": "https://github.com/CoplayDev/unity-mcp", "changed": false }
+  ]
+}

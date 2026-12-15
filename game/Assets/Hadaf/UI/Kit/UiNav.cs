@@ -45,7 +45,7 @@ namespace Hadaf.UI
             s.Focused?.SetFocused(false);
             s.Focused = c;
             c.SetFocused(true);
-            c.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(c);
+            c.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(c.ScrollTarget);
         }
 
         /// Returns true when the command did something.

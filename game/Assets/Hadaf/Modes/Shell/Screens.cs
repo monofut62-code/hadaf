@@ -222,7 +222,9 @@ namespace Hadaf.Modes
             var top = UiContext.Box(root, FlexDirection.Row, 24f);
             top.style.justifyContent = Justify.SpaceBetween;
             ctx.TextKey(top, "app.title", UiContext.Display, ctx.Colours.Accent, true);
-            new UiButton(ctx, top, "settings.language.toggle", Host.ToggleLocale);
+            var end = UiContext.Box(top, FlexDirection.Row);
+            new UiButton(ctx, end, "credits.title", () => Host.Open(new CreditsScreen())).style.marginRight = 20f;
+            new UiButton(ctx, end, "settings.language.toggle", Host.ToggleLocale);
 
             foreach (var n in _notices)
             {

@@ -62,7 +62,7 @@ namespace Hadaf.Modes
             _padFile = PadMapping.FileFor(_pad);
             if (File.Exists(_padFile)) File.Delete(_padFile);                           // the test pad's own file only
             _part = cl.Get("part", "");
-            _script = _part == "pens" ? Only(Pens()) : _part == "training" ? Only(Training()) : _part == "settings" ? Only(SettingsPart()) : _part == "restart" ? Only(RestartPart()) : _part == "saves" ? Only(SavesPart()) : _part == "saves2" ? Only(SavesSecond()) : _part == "saves3" ? Only(SavesThird()) : Scenario();
+            _script = _part == "pens" ? Only(Pens()) : _part == "training" ? Only(Training()) : _part == "settings" ? Only(SettingsPart()) : _part == "restart" ? Only(RestartPart()) : _part == "menus" ? Only(MenuSpeed()) : _part == "credits" ? Only(Credits()) : _part == "saves" ? Only(SavesPart()) : _part == "saves2" ? Only(SavesSecond()) : _part == "saves3" ? Only(SavesThird()) : Scenario();
         }
 
         void Update()
@@ -404,6 +404,109 @@ namespace Hadaf.Modes
             foreach (var f in Inspect("saves_notice")) yield return f;
             foreach (var f in Click<UiTile>("menu.league")) yield return f;
             Check("Saves 3: a new league can be started", _menu.Current is LeagueSetupScreen);
+        }
+
+        // ---- credits
+
+        IEnumerable<int> Credits()
+        {
+            _menu.SetLocale("en"); for (int i = 0; i < 3; i++) yield return 1;
+            foreach (var f in Click<UiButton>("credits.title")) yield return f;
+            Check("Credits: open from the main menu", _menu.Current is CreditsScreen);
+            foreach (var f in Inspect("credits")) yield return f;
+            var cards = _menu.Root.Query<UiCard>().ToList(); var all = CreditsScreen.All;
+            string seen = string.Join("\n", _menu.Root.Query<Label>().ToList().Select(l => l.text));
+            Check("Credits: every entry with its author and licence", cards.Count == all.Count + 1 && all.All(e => seen.Contains(e.Title) && seen.Contains(e.Author) && seen.Contains(e.Licence) && seen.Contains(e.Url)), $"{cards.Count} cards");
+            bool shown = true;
+            for (int i = 0; i < all.Count + 1; i++)
+            {
+                for (int k = 0; k < 6; k++) yield return 1;
+                var view = _menu.Root.Q<ScrollView>(); cards = _menu.Root.Query<UiCard>().ToList();          // built again when the device changes
+                Rect c = cards[i].worldBound, v = view.worldBound;
+                shown &= _menu.Nav.Focused == cards[i] && c.yMin >= v.yMin - 1f && c.yMax <= v.yMax + 1f;
+                if (i < cards.Count - 1) foreach (var f in Press(Dev.Gamepad, Btn.Down)) yield return f;
+            }
+            Check("Credits: the pad scrolls to every entry", shown);
+            foreach (var f in Wait(0.3f)) yield return f;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "credits_end.png")); yield return 1; yield return 1;
+            var files = Directory.Exists(CreditsScreen.NoticesFolder) ? Directory.GetFiles(CreditsScreen.NoticesFolder).Select(Path.GetFileName).ToList() : new List<string>();
+            Check("Credits: the licence texts are in the game's folder", files.Count >= 5, string.Join(", ", files));
+            foreach (var f in Press(Dev.Gamepad, Btn.Cancel)) yield return f;
+            Check("Credits: back to the main menu", _menu.Current is MainMenuScreen);
+        }
+
+        // ---- speed of the menus (run-shell.ps1 -Part menus): real time, no frame cap, the focus moving all the while
+
+        IEnumerable<int> MenuSpeed()
+        {
+            var frames = new List<float>(); var mem = new List<long>();
+            // The match is drawn behind the pause menu, so there the budget of the match counts (Performance Budget 2).
+            IEnumerable<int> Measure(string name, float lowest = 60f)
+            {
+                foreach (var f in Wait(1.5f)) yield return f;                        // fonts and shaders of a new screen
+                frames.Clear();
+                float t0 = Time.realtimeSinceStartup, press = 0f; int n = 0;
+                while (Time.realtimeSinceStartup - t0 < 6f)
+                {
+                    if (Time.realtimeSinceStartup - t0 > press) { press += 0.25f; Set(Dev.Keyboard, n++ % 2 == 0 ? (n % 4 == 1 ? Btn.Down : Btn.Up) : Btn.None); }
+                    yield return 1;
+                    frames.Add(Time.unscaledDeltaTime * 1000f);
+                }
+                Set(Dev.Keyboard, Btn.None); yield return 1;
+                var s = frames.OrderBy(x => x).ToList(); int tail = Math.Max(1, s.Count / 100);
+                float avg = 1000f / s.Average(), low = 1000f / s.Skip(s.Count - tail).Average();
+                Check($"Speed {name}: 60 fps on average, {lowest:0} in the slowest 1 %", avg >= 60f && low >= lowest, $"average {avg:0} fps, 1% low {low:0} fps, worst frame {s[s.Count - 1]:0.0} ms");
+            }
+            long Mb() { GC.Collect(); return UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1048576; }
+
+            _menu.SetLocale("ar"); _flow.ToMainMenu();
+            foreach (var f in Measure("main menu")) yield return f;
+            const string us = "azmira_sporting"; var set = new MatchRequest();
+            var cup = new CompetitionRun(new Tournament(TournamentFormat.GroupsThenCup, CompetitionRun.Entry(us, 16, 5), us, 5), set);
+            var league = new CompetitionRun(new League(CompetitionRun.Entry(us, 20, 6), us, 6), set);
+            var screens = new (string name, Func<MenuScreen> make)[]
+            {
+                ("teams", () => new TeamSelectScreen(_flow)), ("match settings", () => new MatchSetupScreen(_flow)), ("tournament", () => _flow.ScreenOf(cup)), ("league", () => _flow.ScreenOf(league)),
+                ("training", () => new TrainingScreen(_flow)), ("settings", () => new SettingsScreen(false)), ("credits", () => new CreditsScreen()),
+            };
+            foreach (var s in screens)
+            {
+                _menu.Open(s.make());
+                foreach (var f in Measure(s.name)) yield return f;
+                _menu.Back();
+            }
+            cup.PlayRound(); _menu.Open(_flow.ScreenOf(cup));
+            foreach (var f in Measure("tournament while a round is played")) yield return f;
+            Check("Speed: the round was still being played", cup.Busy);
+            foreach (var f in Until(() => { cup.Poll(); return !cup.Busy; }, 120f)) yield return f;
+            _menu.Back();
+
+            // Every screen again and again: nothing may be left behind.
+            for (int round = 0; round < 60; round++)
+            {
+                foreach (var s in screens) { _menu.Open(s.make()); yield return 1; yield return 1; _menu.Back(); yield return 1; }
+                if (round % 10 == 9) mem.Add(Mb());
+            }
+            Check("Memory: 420 screens opened and closed", mem[mem.Count - 1] <= mem[0] + 8, string.Join(", ", mem) + " MB every 70");
+
+            var loads = new List<float>(); mem.Clear();
+            for (int i = 0; i < 5; i++)
+            {
+                _flow.StartNext(false);
+                foreach (var f in Until(() => Playing, 60f)) yield return f;
+                if (!Playing) { Check("Load: the match starts", false); yield break; }
+                loads.Add(_flow.LastLoadSeconds);
+                for (int k = 0; k < 60; k++) yield return 2;
+                if (_flow.Match.Setup != null) foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;      // the generic test pad, not set up in this part
+                foreach (var f in PauseWith(Dev.Keyboard)) yield return f;
+                if (i == 0) foreach (var f in Measure("pause over the match", 50f)) yield return f;
+                _flow.QuitToMenu();
+                foreach (var f in Until(() => _flow.At == GameFlow.Stage.Menu && FindFirstObjectByType<MatchDirector>() == null, 20f)) yield return f;
+                foreach (var f in Wait(1f)) yield return f;
+                mem.Add(Mb());
+            }
+            Check("Load: menu to kick-off in 15 s or less, five times", loads.Max() <= 15f, string.Join(", ", loads.Select(x => x.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))) + " s");
+            Check("Memory: the same after every match", mem[4] <= mem[1] * 1.05f, string.Join(", ", mem) + " MB in the menu");
         }
 
         /// Every drill from the Training tile to its result and back, played on the gamepad the way a plain player would.
@@ -1072,6 +1175,7 @@ namespace Hadaf.Modes
             foreach (var f in Click<UiButton>("pause.leave")) yield return f;         // the dialog's own button (the last one drawn)
             foreach (var f in AtMenu("Mouse")) yield return f;
 
+            foreach (var f in Credits()) yield return f;
             foreach (var f in Pens()) yield return f;
             foreach (var f in Training()) yield return f;
             foreach (var f in Cup()) yield return f;

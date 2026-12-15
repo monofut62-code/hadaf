@@ -135,4 +135,6 @@ JSON document `{"format", "version", "sha256", "body"}`: the format name, its ve
 
 ## 9. Build targets
 
+The build copies `data/{config,loc,teams,credits}` to `StreamingAssets/data`, and the licence texts (`data/credits/licences` and the third-party notices of the packages in the player) to `StreamingAssets/notices`.
+
 Windows x64 standalone (development and release configurations). Mobile is gated (Roadmap M11). Build steps are in the [Release Checklist](release-checklist.md); the benchmark build is in [Testing Strategy](testing-strategy.md) §4.

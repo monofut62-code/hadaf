@@ -59,6 +59,8 @@ namespace Hadaf.UI
         /// A click at a panel position (the control already has the focus).
         protected virtual void OnPointer(Vector2 world) => Submit();
         public abstract void Submit();
+        /// What a list scrolls to when the control takes the focus.
+        public virtual VisualElement ScrollTarget => this;
         /// Left/right while focused: +1 towards the reading end. False lets the focus move instead.
         public virtual bool Adjust(int step) => false;
 
@@ -127,6 +129,23 @@ namespace Hadaf.UI
         }
         protected override float FocusScale => Primary ? 1.01f : base.FocusScale;     // the large tile would cover the gap to its neighbours
         public override void Submit() => _action?.Invoke();
+    }
+
+    /// A card to read, not to press: it takes the focus only so that a list of them scrolls with the pad and the keyboard.
+    public sealed class UiCard : UiControl
+    {
+        readonly VisualElement _frame;                                   // room for the focus ring inside the list
+        public override VisualElement ScrollTarget => _frame;
+        public UiCard(UiContext ctx, VisualElement parent) : base(ctx)
+        {
+            Pad(24f, 16f);
+            style.flexDirection = FlexDirection.Column; style.alignItems = Align.Stretch;
+            _frame = UiContext.Box(parent, FlexDirection.Column);
+            _frame.style.paddingLeft = _frame.style.paddingRight = _frame.style.paddingTop = _frame.style.paddingBottom = 9f;
+            _frame.Add(this);
+        }
+        protected override float FocusScale => 1f;
+        public override void Submit() { }
     }
 
     /// A settings row: the label at the reading start, the control at the end.

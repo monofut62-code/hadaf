@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Hadaf.CameraRig;
 using Hadaf.DebugTools;
 using Hadaf.Presentation;
@@ -351,14 +352,31 @@ namespace Hadaf.EditorTools
             string src = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "data"));
             string dst = Path.Combine(Application.dataPath, "StreamingAssets", "data");
             if (Directory.Exists(dst)) Directory.Delete(dst, true);
-            foreach (var sub in new[] { "config", "loc", "teams" })
+            foreach (var sub in new[] { "config", "loc", "teams", "credits" })
             {
                 string s = Path.Combine(src, sub);
                 if (!Directory.Exists(s)) continue;
                 Directory.CreateDirectory(Path.Combine(dst, sub));
                 foreach (var f in Directory.GetFiles(s, "*.json")) File.Copy(f, Path.Combine(dst, sub, Path.GetFileName(f)));
             }
+            CopyNotices(src);
             AssetDatabase.Refresh();
+        }
+
+        /// The licence texts that must travel with the game: ours to keep (data/credits/licences) and those of the packages in the build.
+        static void CopyNotices(string data)
+        {
+            string dst = Path.Combine(Application.dataPath, "StreamingAssets", "notices");
+            if (Directory.Exists(dst)) Directory.Delete(dst, true);
+            Directory.CreateDirectory(dst);
+            foreach (var f in Directory.GetFiles(Path.Combine(data, "credits", "licences"), "*.txt")) File.Copy(f, Path.Combine(dst, Path.GetFileName(f)));
+            foreach (var name in new[] { "com.unity.render-pipelines.core", "com.unity.render-pipelines.universal", "com.unity.nuget.newtonsoft-json" })
+            {
+                var package = UnityEditor.PackageManager.PackageInfo.FindForPackageName(name) ?? throw new Exception("package not found: " + name);
+                var found = Directory.GetFiles(package.resolvedPath, "*.md").Where(f => Path.GetFileName(f).StartsWith("third", StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (found.Length != 1) throw new Exception("no third-party notices in " + name);
+                File.Copy(found[0], Path.Combine(dst, name + ".txt"));
+            }
         }
 
         static void ApplyPlayerSettings()

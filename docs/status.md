@@ -2,7 +2,7 @@
 
 Last updated 2026-12-15
 
-**Current milestone:** M4 **closed 2026-12-15** by the user's decision (tag `m4`, [M4 report](reports/m4-report.md)); next M5 Game shell (plan and exit criteria in the roadmap, 2026-12-15). M3 closed 2026-12-15 (signed off by the user, tag `m3`). M2 closed 2026-12-14 (tag `m2`). M1 closed (tag `m1`).
+**Current milestone:** M4 **closed 2026-12-15** by the user's decision (tag `m4`, [M4 report](reports/m4-report.md)); M5 Game shell: all eleven parts done 2026-12-15, **waiting for the user to close it** ([M5 report](reports/m5-report.md)). M3 closed 2026-12-15 (signed off by the user, tag `m3`). M2 closed 2026-12-14 (tag `m2`). M1 closed (tag `m1`).
 
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.
@@ -11,7 +11,7 @@ Last updated 2026-12-15
 - Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. M5 P11 (see the roadmap). P1 design system, P2 shell and flow, P3 clubs, P4 exhibition, P5 tournament, P6 league, P7 penalty shootout, P8 training, P9 settings and P10 saves done 2026-12-15.
+1. Close M5 (the user's decision), then the M6 plan and exit criteria.
 2. B-017: frames over 50 ms (long run on a cool machine, read `HADAF_HITCH`).
 3. B-016: confirm with the user's real pad.
 

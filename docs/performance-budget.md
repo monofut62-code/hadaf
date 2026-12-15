@@ -17,8 +17,8 @@ HP Laptop 15-fd0xxx: Intel Core i5-1334U, Intel Iris Xe (integrated, shared memo
 | Frame rate | 60 fps avg, 1% low ≥ 50 fps | 60 fps on Low/Medium preset with graybox and first stadium; to be confirmed | Graybox (20k crowd cards, 22 players): 223 fps avg, 1% low 149 fps, GPU 2.0 ms. **M4 full scene, Medium: 80–95 fps avg, 1% low 53–78 fps: met** (§4.3) |
 | Hitches | none > 50 ms in play | same | 0 in 30 s runs (worst 49 ms in one run; watch). **M4: 6 over 50 ms in 2 of 13 runs (worst 78 ms), none in the last 8 min of measuring: not yet proven met** (§4.3) |
 | Input to visible response | ≤ 100 ms | same | — |
-| Menu to kick-off | ≤ 15 s on SSD | same | — |
-| Memory | no growth over 90 min match + 30 min menus | same; total process ≤ 6 GB RAM incl. shared GPU memory (estimate) | — |
+| Menu to kick-off | ≤ 15 s on SSD | same | **4.7–7.5 s in ten loads: met** (§4.4) |
+| Memory | no growth over 90 min match + 30 min menus | same; total process ≤ 6 GB RAM incl. shared GPU memory (estimate) | Process about 1.0–1.1 GB. No growth over 420 screens and five matches in a row (§4.4); the long soak test is still to do |
 
 ## 3. Frame budget at 60 fps (16.6 ms), first draft
 
@@ -105,6 +105,33 @@ Full M4 scene: reference characters, stadium, crowd (28,508), sky, floodlights, 
 - **Sound:** costs nothing measurable. With sound on, 88.6–89.0 fps; with sound off, 88.8–89.2 fps (§ audio in `m4-characterlab.md`).
 - **Memory:** private bytes are about 1.0–1.1 GB and do not grow over 120 s. The 90-minute check belongs to a later milestone.
 - **Variance:** the same configuration ranges from 80 to 95 fps between runs (GPU 9.5–11.8 ms). The averages above are not one number. Compare only runs taken in the same session.
+
+### 4.4 M5 measurement (2026-12-15)
+
+Mains power, windowed 1920×1080, Medium preset. A browser and an idle Blender window (unsaved work of the user, about 3 % of one core) were open.
+
+**Menus** (`tools/ci/run-shell.ps1 -Part menus`, results in `docs/metrics/menus-m5.txt`): no frame cap, six seconds a screen with the focus moving.
+
+| Screen | Avg fps | 1% low |
+|---|---:|---:|
+| Nine menu screens, one of them while seven matches are simulated in the background | 507–537 | 253–317 |
+| Pause menu, with the match drawn behind it | 84 | 54 |
+
+- Menu to kick-off: 4.9 / 4.7 / 5.5 / 5.3 / 5.3 s; an earlier run the same evening 7.5 / 5.8 / 5.6 / 5.6 / 5.5 s.
+- Memory: 465 to 449 MB (Unity's allocations) while 420 screens were opened and closed; 362 / 354 / 349 / 349 / 349 MB in the menu after each of five matches.
+
+**Match, M4 against M5.** A first set of runs gave 76–80 fps, under the 80–95 of §4.3. To tell the game from the state of the laptop, the M4 player was built again from its tag and both were run in turn (60 s each after 5 s, seed 2026, day, characters, crowd and sound; files in `docs/metrics/bench/m5/`):
+
+| Player | Avg fps | 1% low | Worst frame | Hitches > 50 ms | GPU ms |
+|---|---:|---:|---:|---:|---:|
+| M4 (tag `m4`), run 1 | 74.8 | 59.1 | 55 ms | 2 | 12.1 |
+| M5, run 1 | 75.1 | 59.1 | 58 ms | 1 | 12.2 |
+| M4 (tag `m4`), run 2 | 75.2 | 60.7 | 53 ms | 3 | 12.2 |
+| M5, run 2 | 75.7 | 60.7 | 54 ms | 1 | 12.0 |
+| M4 (tag `m4`), run 3 | 75.7 | 61.5 | 57 ms | 3 | 12.0 |
+| M5, run 3 | 75.2 | 58.9 | 54 ms | 1 | 12.1 |
+
+The two are the same within 1 %: M5 did not slow the match down. The laptop was slower that evening than in the night of §4.3. The hitches (B-017) are in both players, without a garbage collection at the time.
 
 ### 4.2 What this benchmark proves, and what it does not
 

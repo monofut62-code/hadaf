@@ -29,7 +29,7 @@ Used for every milestone build, and for release candidates from M9.
 
 ## 4. Release-only items (M9)
 
-- [ ] Third-party notices: Unity, the OFL font and every row of the [Asset Licence Log](asset-licence-log.md).
+- [ ] Third-party notices: the credits screen and `StreamingAssets/notices` exist since M5 P11 and are tested against the [Asset Licence Log](asset-licence-log.md). Still to do by hand: the source pages of the two sound files supplied by the user, and Unity's own notices for the player.
 - [ ] No real-world trademarks, names, likenesses or licensed music (review pass).
 - [ ] Crash reporting: local crash logs with the build ID; no data leaves the PC without consent.
 - [ ] Installer or zip runs on a clean account; uninstall leaves no files outside the save folder.

@@ -84,5 +84,7 @@ captures/m5/pens/
 captures/m5/training/
 captures/m5/settings/
 captures/m5/saves/
+captures/m5/credits/
+captures/m5/menus/
 captures/m5/shell/*.json
 captures/m5/shell/*.json.bak

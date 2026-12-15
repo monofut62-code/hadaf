@@ -7,6 +7,7 @@
 .PARAMETER SkipBuild    Reuse game/Builds/Match.
 .PARAMETER Part         "pens": only the penalty shootout, with a picture every few ticks, into captures/m5/pens; "training": only the drills;
                         "settings": only the settings, then a second start of the game that must find them as they were left.
+                        "credits"; "menus": frame rates of the menus, load times and memory.
                         "saves": a tournament, a league and a drill, then two more starts; before the last one the files are damaged.
 .PARAMETER HalfSeconds  Half length of the test matches. Default 30.
 #>
@@ -65,6 +66,7 @@ if ($Part -eq "saves") {
   if ($fail -eq 0) { Write-Host "SAVES: PASS" } else { Write-Host "SAVES: FAIL ($fail)" }
   exit $fail
 }
+if ($Part -eq "menus" -or $Part -eq "credits") { if ($fail -eq 0) { Write-Host "$($Part.ToUpper()): PASS" } else { Write-Host "$($Part.ToUpper()): FAIL ($fail)" }; exit $fail }
 $drills = "passing", "shooting", "dribbling", "defending"
 $recs = @(if ($Part -eq "training") { $drills } elseif ($Part) { $Part } else { @("first", "cup", "pens") + $drills })
 if (-not (Test-Path "$out\$($recs[0]).hadafreplay")) { Write-Host "SHELL: FAIL (no recording to replay)"; exit 1 }

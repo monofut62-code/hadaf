@@ -1,0 +1,21 @@
+PASS Speed main menu: 60 fps on average. 60 in the slowest 1 %: average 537 fps. 1% low 283 fps. worst frame 6.9 ms
+PASS Speed teams: 60 fps on average. 60 in the slowest 1 %: average 526 fps. 1% low 303 fps. worst frame 4.0 ms
+PASS Speed match settings: 60 fps on average. 60 in the slowest 1 %: average 507 fps. 1% low 280 fps. worst frame 4.2 ms
+PASS Speed tournament: 60 fps on average. 60 in the slowest 1 %: average 527 fps. 1% low 317 fps. worst frame 4.4 ms
+PASS Speed league: 60 fps on average. 60 in the slowest 1 %: average 521 fps. 1% low 297 fps. worst frame 5.1 ms
+PASS Speed training: 60 fps on average. 60 in the slowest 1 %: average 514 fps. 1% low 302 fps. worst frame 4.8 ms
+PASS Speed settings: 60 fps on average. 60 in the slowest 1 %: average 534 fps. 1% low 293 fps. worst frame 4.2 ms
+PASS Speed credits: 60 fps on average. 60 in the slowest 1 %: average 522 fps. 1% low 317 fps. worst frame 4.7 ms
+PASS Speed tournament while a round is played: 60 fps on average. 60 in the slowest 1 %: average 518 fps. 1% low 253 fps. worst frame 7.6 ms
+PASS Speed: the round was still being played
+PASS Memory: 420 screens opened and closed: 465. 461. 461. 461. 451. 449 MB every 70
+PASS Keyboard: pause opens and stops play: stage Paused
+PASS Speed pause over the match: 60 fps on average. 50 in the slowest 1 %: average 84 fps. 1% low 54 fps. worst frame 29.4 ms
+PASS Keyboard: pause opens and stops play: stage Paused
+PASS Keyboard: pause opens and stops play: stage Paused
+PASS Keyboard: pause opens and stops play: stage Paused
+PASS Keyboard: pause opens and stops play: stage Paused
+PASS Load: menu to kick-off in 15 s or less. five times: 4.9. 4.7. 5.5. 5.3. 5.3 s
+PASS Memory: the same after every match: 362. 354. 349. 349. 349 MB in the menu
+size=1920x1080
+RESULT PASS
