@@ -62,7 +62,7 @@ namespace Hadaf.Modes
             _padFile = PadMapping.FileFor(_pad);
             if (File.Exists(_padFile)) File.Delete(_padFile);                           // the test pad's own file only
             _part = cl.Get("part", "");
-            _script = _part == "pens" ? Only(Pens()) : _part == "training" ? Only(Training()) : _part == "settings" ? Only(SettingsPart()) : _part == "restart" ? Only(RestartPart()) : Scenario();
+            _script = _part == "pens" ? Only(Pens()) : _part == "training" ? Only(Training()) : _part == "settings" ? Only(SettingsPart()) : _part == "restart" ? Only(RestartPart()) : _part == "saves" ? Only(SavesPart()) : _part == "saves2" ? Only(SavesSecond()) : _part == "saves3" ? Only(SavesThird()) : Scenario();
         }
 
         void Update()
@@ -315,6 +315,95 @@ namespace Hadaf.Modes
             Check("Restart: the controls", InputBinds.Keys["pass"] == Key.Digit1 && InputBinds.Keys["lob"] == Key.L && InputBinds.Pad["swap"] == GamepadButton.RightShoulder && InputBinds.SprintToggle && InputBinds.ShotToggle);
             Check("Restart: the window", Screen.width == 1280 && Screen.height == 720 && !Screen.fullScreen, $"{Screen.width}x{Screen.height} {Screen.fullScreenMode}");
             ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "restart_main.png")); yield return 1; yield return 1; yield return 1;
+        }
+
+        // ---- saves: three starts of the game (run-shell.ps1 -Part saves)
+
+        string Expected(string name) => File.ReadAllText(Path.Combine(_dir, name));
+        void Expect(string name, string text) => File.WriteAllText(Path.Combine(_dir, name), text);
+        static string SavedBody(string file, Hadaf.Persistence.SaveFormat format) => format.Load(file).Body;
+
+        /// First start: one round of a cup simulated, one league match played to the end and the game closed while the others
+        /// of the round are still being worked out, and a drill.
+        IEnumerable<int> SavesPart()
+        {
+            _menu.SetLocale("en"); for (int i = 0; i < 3; i++) yield return 1;
+            const string us = "azmira_sporting";
+            Check("Saves: nothing is there at first", _flow.Cup == null && _flow.League == null && !File.Exists(GameSaves.FileOf(GameSaves.Cup)));
+
+            foreach (var f in Click<UiTile>("menu.training")) yield return f;
+            foreach (var f in Click<UiTile>(TrainingText.Name(DrillKind.Passing))) yield return f;
+            foreach (var f in Until(() => Playing, 60f)) yield return f;
+            var d = _flow.Match.Drill;
+            for (int i = 0; i < 5; i++) yield return 1;
+            if (_flow.Match.Setup != null) foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+            _gp.MakeCurrent();
+            while (!d.Over && _flow.At == GameFlow.Stage.Playing) { _gpState = TrainingPad(d); yield return 1; }
+            _gpState = new GamepadState();
+            foreach (var f in Until(() => _flow.At == GameFlow.Stage.Results, 20f)) yield return f;
+            Check("Saves: a drill's score is saved at its end", d.Score > 0 && SavedBody(GameSaves.FileOf(GameSaves.Training), Hadaf.Persistence.TrainingSave.Format) == $"{{\"Passing:3\":{d.Score}}}", d.Score.ToString());
+            _flow.QuitToMenu();
+            foreach (var f in Until(() => _flow.At == GameFlow.Stage.Menu && FindFirstObjectByType<MatchDirector>() == null, 20f)) yield return f;
+            for (int i = 0; i < 5; i++) yield return 1;
+
+            var set = new MatchRequest { HalfSeconds = 120, Difficulty = 4, Lighting = "evening", Camera = "tele" };
+            _flow.StartCompetition(new CompetitionRun(new Tournament(TournamentFormat.Cup, CompetitionRun.Entry(us, 8, 5), us, 5), set));
+            string cupFile = GameSaves.FileOf(GameSaves.Cup), leagueFile = GameSaves.FileOf(GameSaves.League);
+            Check("Saves: the draw is saved at once", SavedBody(cupFile, Hadaf.Persistence.CompetitionSave.Format) == GameSaves.Json(_flow.Cup));
+            _flow.Cup.PlayRound();
+            foreach (var f in Until(() => !_flow.Cup.Busy, 90f)) yield return f;
+            Check("Saves: and the round when it is over", _flow.Cup.C.Round == 1 && SavedBody(cupFile, Hadaf.Persistence.CompetitionSave.Format) == GameSaves.Json(_flow.Cup), $"round {_flow.Cup.C.Round}");
+
+            _flow.StartCompetition(new CompetitionRun(new League(CompetitionRun.Entry(us, 12, 6), us, 6), set));
+            var mine = _flow.League.C.Mine;
+            _flow.StartMatch(_flow.League.Next());
+            foreach (var f in KickOffTo("Saves: league match")) yield return f;
+            if (_flow.Match.Setup != null) foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;      // the generic test pad, not set up in this part
+            foreach (var f in ToFullTime("Saves: league match")) yield return f;
+            Expect("cup1.json", GameSaves.Json(_flow.Cup)); Expect("training.txt", d.Score.ToString());
+            string body = SavedBody(leagueFile, Hadaf.Persistence.CompetitionSave.Format);
+            var read = Hadaf.Persistence.CompetitionSave.FromJson(body, _ => true).Contest;
+            Check("Saves: the player's match is saved before the others of its round are done", mine.Played && _flow.League.Busy && read.Fixtures.Count(x => x.Played) == 1 && read.Fixtures.Single(x => x.Played).Has(us));
+            Expect("league1.json", body);
+        }
+
+        /// Second start: everything as it was left; the tournament goes on from there.
+        IEnumerable<int> SavesSecond()
+        {
+            for (int i = 0; i < 5; i++) yield return 1;
+            Check("Saves 2: the tournament is back", _flow.Cup != null && GameSaves.Json(_flow.Cup) == Expected("cup1.json"));
+            Check("Saves 2: the league is back, with the round half played", _flow.League != null && GameSaves.Json(_flow.League) == Expected("league1.json") && _flow.League.C.Mine == null && _flow.League.C.Others.Count == 5);
+            Check("Saves 2: the training score is back", _flow.BestAt(DrillKind.Passing, 3).ToString() == Expected("training.txt"));
+            if (_flow.Cup == null || _flow.League == null) yield break;
+            foreach (var f in Inspect("saves_main")) yield return f;
+            foreach (var f in Click<UiTile>("menu.league")) yield return f;
+            Check("Saves 2: the league's tile goes on with it", _menu.Current is LeagueScreen);
+            foreach (var f in Click<UiButton>("cup.play_round")) yield return f;
+            foreach (var f in Until(() => !_flow.League.Busy, 90f)) yield return f;
+            for (int i = 0; i < 4; i++) yield return 1;
+            Check("Saves 2: the rest of the round can be played", _flow.League.C.Round == 1 && _flow.League.C.Mine != null);
+            var rq = _flow.League.Next();
+            Check("Saves 2: its matches are played as they were set", rq.HalfSeconds == 120 && rq.Difficulty == 4 && rq.Lighting == "evening" && rq.Camera == "tele", $"{rq.HalfSeconds} s level {rq.Difficulty} {rq.Lighting} {rq.Camera}");
+            foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+            foreach (var f in Click<UiTile>("menu.tournament")) yield return f;
+            Check("Saves 2: the tournament's tile goes on with it", _menu.Current is TournamentScreen);
+            _flow.Cup.PlayRound();
+            foreach (var f in Until(() => !_flow.Cup.Busy, 90f)) yield return f;
+            Check("Saves 2: the next round is saved", _flow.Cup.C.Round == 2 && SavedBody(GameSaves.FileOf(GameSaves.Cup), Hadaf.Persistence.CompetitionSave.Format) == GameSaves.Json(_flow.Cup));
+        }
+
+        /// Third start: the script cut the tournament's file short and spoilt both files of the league.
+        IEnumerable<int> SavesThird()
+        {
+            for (int i = 0; i < 5; i++) yield return 1;
+            Check("Saves 3: the tournament is the save before", _flow.Cup != null && GameSaves.Json(_flow.Cup) == Expected("cup1.json"));
+            Check("Saves 3: the league could not be read", _flow.League == null);
+            Check("Saves 3: the training score is untouched", _flow.BestAt(DrillKind.Passing, 3).ToString() == Expected("training.txt"));
+            var L = _menu.Context().Loc; var shown = _menu.Root.Query<Label>().ToList().Select(l => l.text).ToList();
+            Check("Saves 3: the main menu says both", shown.Contains(GameSaves.Text(L, ("save.restored", GameSaves.Cup))) && shown.Contains(GameSaves.Text(L, ("save.lost", GameSaves.League))));
+            foreach (var f in Inspect("saves_notice")) yield return f;
+            foreach (var f in Click<UiTile>("menu.league")) yield return f;
+            Check("Saves 3: a new league can be started", _menu.Current is LeagueSetupScreen);
         }
 
         /// Every drill from the Training tile to its result and back, played on the gamepad the way a plain player would.
@@ -1008,7 +1097,7 @@ namespace Hadaf.Modes
         {
             _log.AppendLine($"size={Screen.width}x{Screen.height}");
             _log.AppendLine(_fails == 0 ? "RESULT PASS" : $"RESULT FAIL ({_fails})");
-            File.WriteAllText(Path.Combine(_dir, _part == "restart" ? "report_restart.txt" : "report.txt"), _log.ToString());
+            File.WriteAllText(Path.Combine(_dir, _part == "restart" || _part == "saves2" || _part == "saves3" ? $"report_{_part}.txt" : "report.txt"), _log.ToString());
             if (File.Exists(_padFile)) File.Delete(_padFile);
             Application.Quit(_fails == 0 ? 0 : 5);
         }

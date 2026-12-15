@@ -10,7 +10,7 @@ namespace Hadaf.Sim.Competition
     {
         public readonly string Human;
         public readonly ulong Seed;
-        public readonly string[] Clubs;                          // in the order drawn
+        public readonly string[] Entry, Clubs;                   // as entered (with the seed, all a save needs), and in the order drawn
         public readonly List<Fixture> Fixtures = new List<Fixture>();
 
         protected Contest(IReadOnlyList<string> clubs, string human, ulong seed)
@@ -18,7 +18,7 @@ namespace Hadaf.Sim.Competition
             if (clubs.Distinct().Count() != clubs.Count || !clubs.Contains(human)) throw new ArgumentException("clubs must differ and include the human's");
             Human = human; Seed = seed;
             var rng = new DetRng(seed, 5);
-            Clubs = clubs.ToArray();
+            Entry = clubs.ToArray(); Clubs = clubs.ToArray();
             for (int i = Clubs.Length - 1; i > 0; i--) { int j = rng.Range(0, i + 1); var t = Clubs[i]; Clubs[i] = Clubs[j]; Clubs[j] = t; }
         }
 

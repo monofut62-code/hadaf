@@ -127,9 +127,11 @@ Evidence: `tools/ci/run-overlay-shot.ps1` writes `captures/debug/overlays.png` a
 
 ## 8. Save format
 
-`Hadaf.Persistence.SaveFile` (engine-free; built for the tests by `sim/Hadaf.Persistence`). In use for the settings since M5 P9 (`GameSettings`, `settings.json` in `Application.persistentDataPath`, or the file given with `-settings`); competitions follow in P10.
+`Hadaf.Persistence.SaveFile` (engine-free; built for the tests by `sim/Hadaf.Persistence`). In use for the settings since M5 P9 (`GameSettings`, `settings.json` in `Application.persistentDataPath`, or the file given with `-settings`), and for the progress since P10: `tournament.json`, `league.json` and `training.json` beside it (`CompetitionSave`, `TrainingSave`; written by `GameSaves`).
 
-JSON document `{"format", "version", "sha256", "body"}`: the format name, its version as an integer, the checksum of the body text, the body. The file is written to a temporary name, then atomically replaced. The previous save is kept as `.bak`. Migrations run in order from old versions. Loading a corrupt file falls back to `.bak` and reports the error. A damaged file never takes the place of a good `.bak`. Each settings value that is missing or out of range reads as its original value.
+A competition is saved as its entry list, seed, rules and results; the draw, the rounds and the tables are worked out again from those. Changing `Contest`, `Schedule`, `Tournament.Pair` or `DetRng` so that an old seed gives another draw therefore needs a new version of the format with its migration.
+
+JSON document `{"format", "version", "sha256", "body"}`: the format name, its version as an integer, the checksum of the body text, the body. The file is written to a temporary name, then atomically replaced. The previous save is kept as `.bak`. Migrations run in order from old versions (`SaveFormat`); a version newer than the game is refused, not guessed at. Loading a corrupt file falls back to `.bak` and reports the error. A damaged file never takes the place of a good `.bak`. Each settings value that is missing or out of range reads as its original value.
 
 ## 9. Build targets
 

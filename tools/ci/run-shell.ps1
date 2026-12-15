@@ -7,6 +7,7 @@
 .PARAMETER SkipBuild    Reuse game/Builds/Match.
 .PARAMETER Part         "pens": only the penalty shootout, with a picture every few ticks, into captures/m5/pens; "training": only the drills;
                         "settings": only the settings, then a second start of the game that must find them as they were left.
+                        "saves": a tournament, a league and a drill, then two more starts; before the last one the files are damaged.
 .PARAMETER HalfSeconds  Half length of the test matches. Default 30.
 #>
 param([switch]$SkipBuild, [string]$Part = "", [int]$HalfSeconds = 30, [int]$Width = 1920, [int]$Height = 1080)
@@ -37,17 +38,31 @@ if ($p.ExitCode -ne 0) { $fail++ }
 $bad = Select-String -Path "$log\shelltest.log" -Pattern "Exception|NullReference|\[Error\]"
 if ($bad) { Write-Host "Errors in the player log:"; $bad | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Line)" }; $fail++ }
 
+# Starts the game again on what the last start left in $out.
+function Again([string]$again, [string[]]$more = @()) {
+  $p = Start-Process -FilePath $exe -PassThru -ArgumentList (@("-shelltest", "`"$out`"", "-part", $again, "-audio", "off", "-logFile", "`"$log\shelltest-$again.log`"") + $more)
+  $null = $p.Handle
+  if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Host "The start '$again' timed out"; return 1 }
+  $bad = Select-String -Path "$log\shelltest-$again.log" -Pattern "Exception|NullReference|\[Error\]"
+  if ($bad) { Write-Host "Errors in the log of '$again':"; $bad | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Line)" } }
+  if (Test-Path "$out\report_$again.txt") { Get-Content "$out\report_$again.txt" | ForEach-Object { Write-Host $_ } } else { Write-Host "No report of '$again'"; return 1 }
+  if ($p.ExitCode -ne 0 -or $bad) { return 1 }
+  return 0
+}
 if ($Part -eq "settings") {
-  if ($fail -eq 0) {       # no -lang and no size: they must come from the saved settings
-    $p = Start-Process -FilePath $exe -PassThru -ArgumentList @("-shelltest", "`"$out`"", "-part", "restart", "-audio", "off", "-logFile", "`"$log\shelltest-restart.log`"")
-    $null = $p.Handle
-    if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "The second start timed out"; $fail++ }
-    elseif ($p.ExitCode -ne 0) { $fail++ }
-    if (Test-Path "$out\report_restart.txt") { Get-Content "$out\report_restart.txt" | ForEach-Object { Write-Host $_ } } else { Write-Host "No report of the second start"; $fail++ }
-    $bad = Select-String -Path "$log\shelltest-restart.log" -Pattern "Exception|NullReference|\[Error\]"
-    if ($bad) { Write-Host "Errors in the second player log:"; $bad | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Line)" }; $fail++ }
-  }
+  if ($fail -eq 0) { $fail += Again "restart" }       # no -lang and no size: they must come from the saved settings
   if ($fail -eq 0) { Write-Host "SETTINGS: PASS" } else { Write-Host "SETTINGS: FAIL ($fail)" }
+  exit $fail
+}
+if ($Part -eq "saves") {
+  $size = @("-lang", "en", "-screen-width", "$Width", "-screen-height", "$Height", "-screen-fullscreen", "0")
+  if ($fail -eq 0) { $fail += Again "saves2" $size }
+  if ($fail -eq 0) {                                   # damage, as a crash or a bad disk would do it
+    $t = [IO.File]::ReadAllText("$out\tournament.json"); [IO.File]::WriteAllText("$out\tournament.json", $t.Substring(0, [int]($t.Length / 2)))
+    foreach ($f in "league.json", "league.json.bak") { $t = [IO.File]::ReadAllText("$out\$f"); [IO.File]::WriteAllText("$out\$f", $t.Replace('"twice":true', '"twice":false')) }
+    $fail += Again "saves3" $size
+  }
+  if ($fail -eq 0) { Write-Host "SAVES: PASS" } else { Write-Host "SAVES: FAIL ($fail)" }
   exit $fail
 }
 $drills = "passing", "shooting", "dribbling", "defending"

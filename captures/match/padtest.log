@@ -23,7 +23,7 @@ Direct3D:
     VRAM:     8013 MB
     Driver:   32.0.101.7076
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.014 seconds
+- Finished resetting the current domain, in  0.009 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -33,11 +33,12 @@ Begin MonoManager ReloadAssembly
 <RI> Initializing input.
 Using Windows.Gaming.Input
 <RI> Input initialized.
-UnloadTime: 1.422700 ms
+Direct3D: detected that IDXGISwapChain::GetFrameStatistics is broken (it does not return proper timestamps). Delta time will now be calculated using cpu-side time stampling until the game window is moved.
+UnloadTime: 2.860000 ms
 Unloading 6 Unused Serialized files (Serialized files now loaded: 0)
-UnloadTime: 0.853200 ms
-Unloading 6 unused Assets to reduce memory usage. Loaded Objects now: 1710.
-Total: 1.366700 ms (FindLiveObjects: 0.095000 ms CreateObjectMapping: 0.037800 ms MarkObjects: 1.171600 ms  DeleteObjects: 0.040400 ms)
+UnloadTime: 0.716400 ms
+Unloading 6 unused Assets to reduce memory usage. Loaded Objects now: 1713.
+Total: 1.597700 ms (FindLiveObjects: 0.083000 ms CreateObjectMapping: 0.024900 ms MarkObjects: 1.411600 ms  DeleteObjects: 0.054900 ms)
 
 HADAF_MATCH teams=graybox side=Home seed=11 half=300 difficulty=3
 HADAF_CROWD people=28508 seats=36355 chunks=30
@@ -70,12 +71,12 @@ HADAF_PADTEST PASS tackle (bottom button without the ball): carrier -1, tackler 
 HADAF_PADTEST PASS switch (left shoulder): 5 -> 10
 HADAF_PADTEST PASS pause (Start): paused True, ticks while paused 0
 HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=249 final=2df06a959bb5328a
-HADAF_MATCH teams=graybox side=Home seed=639329576598838382 half=300 difficulty=3
+HADAF_MATCH teams=graybox side=Home seed=639329602914855978 half=300 difficulty=3
 HADAF_CROWD people=28508 seats=36355 chunks=30
 HADAF_STADIUM built loop=150 tris=39166
 HADAF_PADTEST PASS new match (Select) from pause: new sim True, tick 0
 HADAF_PADTEST done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.txt
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=5 final=64b7eb27945c922f
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\padtest.hadafreplay ticks=5 final=6814ff9e94ae6e7e
 HADAF_AUDIO_STATS kicks=8 whistles=3 posts=0 nets=1 bounces=0 cheers=1 reactions=0
 [Physics::Module] Cleanup current backend.
 [Physics::Module] Id: 0xf2b8ea05

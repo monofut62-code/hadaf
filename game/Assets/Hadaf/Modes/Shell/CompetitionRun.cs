@@ -19,6 +19,7 @@ namespace Hadaf.Modes
 
         public readonly Contest C;
         readonly MatchRequest _settings;
+        public MatchRequest Settings => _settings;
         Task<MatchScore[]> _work;
         List<Fixture> _playing;
         float _startedAt;

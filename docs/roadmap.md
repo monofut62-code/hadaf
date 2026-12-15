@@ -222,7 +222,7 @@ Goal: Hadaf starts as a game, not as a match. You open it, choose a mode and tea
 | P7 Penalty shootout (**done 2026-12-15**) | Mode and knockout tie-breaker; taker and keeper controls | .NET: Law 10 order, sudden death, winner; golden hashes unchanged |
 | P8 Training (**done 2026-12-15**) | At least four scored drills (passing, shooting, dribbling, defending) | Drill-scoring tests; player test |
 | P9 Settings (**done 2026-12-15**) | Graphics (preset, resolution, window mode, render scale), audio (master, crowd, effects), controls (remap keyboard and pad, hold-to-toggle), accessibility (text size up to 150 %, colour-blind palette, reduce motion), language | Settings persist across restarts; remap test; screenshot sheet |
-| P10 Save and load | Versioned saves for settings, tournament and league progress; autosave after each match; corruption fallback to `.bak` | .NET tests: round-trip, migration v1→v2, truncated file, wrong checksum |
+| P10 Save and load (**done 2026-12-15**) | Versioned saves for settings, tournament and league progress; autosave after each match; corruption fallback to `.bak` | .NET tests: round-trip, migration v1→v2, truncated file, wrong checksum |
 | P11 Credits and report | Credits screen with every CC BY notice and third-party notice (B-024); performance check of the menus; M5 report | Licence-log cross-check test; report |
 
 ### Exit criteria

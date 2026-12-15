@@ -211,9 +211,10 @@ namespace Hadaf.Modes
     public sealed class MainMenuScreen : MenuScreen
     {
         readonly GameFlow _flow;
+        readonly System.Collections.Generic.List<(string key, string what)> _notices = GameSaves.TakeNotices();
         public MainMenuScreen(GameFlow flow) { _flow = flow; }
 
-        public override void Cancel() => Host.Ask("menu.quit.title", _flow.Unsaved ? "cup.quit.body" : "menu.quit.body", "menu.quit", _flow.QuitGame);
+        public override void Cancel() => Host.Ask("menu.quit.title", _flow.InCompetition ? "cup.quit.body" : "menu.quit.body", "menu.quit", _flow.QuitGame);
 
         public override UiControl Build(UiContext ctx, VisualElement root)
         {
@@ -223,6 +224,11 @@ namespace Hadaf.Modes
             ctx.TextKey(top, "app.title", UiContext.Display, ctx.Colours.Accent, true);
             new UiButton(ctx, top, "settings.language.toggle", Host.ToggleLocale);
 
+            foreach (var n in _notices)
+            {
+                var l = ctx.Text(root, GameSaves.Text(L, n), UiContext.LabelSize, ctx.Colours.Warn);
+                l.style.whiteSpace = WhiteSpace.Normal; l.style.marginBottom = 18f;
+            }
             var body = UiContext.Box(root, FlexDirection.Row);
             body.style.flexGrow = 1; body.style.alignItems = Align.Stretch;
             var play = new UiTile(ctx, body, "menu.kickoff", L.Format("menu.next_match", ("home", L.Get(_flow.Clubs.Home.NameKey)), ("away", L.Get(_flow.Clubs.Away.NameKey))),

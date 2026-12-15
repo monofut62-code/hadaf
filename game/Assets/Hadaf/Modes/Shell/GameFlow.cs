@@ -101,14 +101,14 @@ namespace Hadaf.Modes
         /// The match settings, kept the same way.
         public readonly MatchRequest Setup = new MatchRequest();
         /// The best score of each drill at each level, and the drill played last.
-        readonly Dictionary<(DrillKind, int), int> _best = new Dictionary<(DrillKind, int), int>();
+        Dictionary<(DrillKind kind, int level), int> _best = new Dictionary<(DrillKind kind, int level), int>();
         public int BestAt(DrillKind k, int level) => _best.TryGetValue((k, level), out int n) ? n : -1;
         public DrillKind LastDrillKind { get; private set; }
         public TrainingDrill LastDrill { get; private set; }
         /// The tournament and the league being played, or the last ones finished.
         public CompetitionRun Cup { get; private set; }
         public CompetitionRun League { get; private set; }
-        public bool Unsaved => Cup != null && !Cup.C.Over || League != null && !League.C.Over;
+        public bool InCompetition => Cup != null && !Cup.C.Over || League != null && !League.C.Over;
         /// From the choice in the menu to the first frame of play.
         public float LastLoadSeconds { get; private set; }
 
@@ -135,6 +135,7 @@ namespace Hadaf.Modes
             }
             QualitySettings.vSyncCount = 1;
             GameOptions.Apply(); GameOptions.ApplyDisplayAtStart();
+            Cup = GameSaves.LoadRun(GameSaves.Cup); League = GameSaves.LoadRun(GameSaves.League); _best = GameSaves.LoadTraining();
             At = Stage.Title;
             Menu.Show(new TitleScreen());
         }
@@ -159,6 +160,7 @@ namespace Hadaf.Modes
         public void StartCompetition(CompetitionRun run)
         {
             if (run.C is Tournament) Cup = run; else League = run;
+            GameSaves.Save(run);
             ToCompetition(run);
         }
 
@@ -261,8 +263,10 @@ namespace Hadaf.Modes
         {
             GameOptions.Tick();
             foreach (var run in new[] { Cup, League })
-                if (run != null && run.Poll() && Menu.Current is CompetitionScreen s && s.Run == run)
+                if (run != null && run.Poll())
                 {
+                    if (!run.Busy) GameSaves.Save(run);
+                    if (!(Menu.Current is CompetitionScreen s) || s.Run != run) continue;
                     // When the round is complete the focus goes to the next thing to do, not to the button it was pushed to.
                     if (run.Busy) Menu.Redraw(); else Menu.Refresh();
                 }
@@ -274,6 +278,7 @@ namespace Hadaf.Modes
             if (Request.Fixture != null)
             {
                 Request.Run.C.Record(Request.Fixture, LastResult.Score);
+                GameSaves.Save(Request.Run);                          // before the other matches: closing the game now must not lose this one
                 if (Request.Run.C.Round == Request.Fixture.Round) Request.Run.PlayRound();                                        // while the player looks at the result
             }
             ShowResults(new ResultsScreen(this, LastResult));
@@ -283,7 +288,7 @@ namespace Hadaf.Modes
         {
             var d = LastDrill = Match.Drill; int level = Request.Difficulty, before = BestAt(d.Kind, level);
             bool better = d.Score > before && d.Score > 0;
-            if (d.Score > before) _best[(d.Kind, level)] = d.Score;
+            if (d.Score > before) { _best[(d.Kind, level)] = d.Score; GameSaves.Save(_best); }
             ShowResults(new TrainingResultScreen(this, d, better, BestAt(d.Kind, level)));
         }
 

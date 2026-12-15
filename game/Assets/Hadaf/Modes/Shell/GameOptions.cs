@@ -27,7 +27,7 @@ namespace Hadaf.Modes
             var cl = CommandLine.Current;
             _path = cl.Get("settings", cl.Has("shelltest") ? Path.Combine(cl.Get("shelltest", "."), "settings.json") : Path.Combine(Application.persistentDataPath, "settings.json"));
             _data = GameSettings.Load(_path, out string error);
-            if (error != null) Debug.LogWarning("HADAF_SETTINGS the file could not be used as it was: " + error);
+            if (error != null) { Debug.LogWarning("HADAF_SETTINGS the file could not be used as it was: " + error); GameSaves.Notice("save.settings", GameSaves.Settings); }
         }
 
         /// After any change of Data.
@@ -46,7 +46,7 @@ namespace Hadaf.Modes
             if (_saveAt < 0f) return;
             _saveAt = -1f;
             try { _data.Save(_path); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("HADAF_SETTINGS not saved: " + e.Message); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("HADAF_SETTINGS not saved: " + e.Message); GameSaves.Notice("save.failed", GameSaves.Settings); }
         }
 
         public static void Apply()
