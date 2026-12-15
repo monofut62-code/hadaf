@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Hadaf.Localisation;
 using Hadaf.Presentation;
+using Hadaf.Sim.Events;
 using Hadaf.Sim.Players;
 using Hadaf.UI;
 using UnityEngine;
@@ -18,12 +19,11 @@ namespace Hadaf.Modes
         readonly GameFlow _flow;
         public TeamSelectScreen(GameFlow flow) { _flow = flow; }
 
-        void Play() => _flow.StartMatch(new MatchRequest { Teams = _flow.Clubs.ToString() });
-        public override void StartButton() => Play();
+        public override void StartButton() => _flow.StartNext();
 
         public override UiControl Build(UiContext ctx, VisualElement root)
         {
-            var m = _flow.Clubs; var L = ctx.Loc;
+            var m = _flow.Clubs; var L = ctx.Loc; var human = _flow.Setup.Side;
             Parts.Centre(ctx.TextKey(root, "team.title", UiContext.Headline, ctx.Colours.Text, true));
             var body = UiContext.Box(root, FlexDirection.Row);
             body.style.flexGrow = 1; body.style.flexShrink = 1; body.style.alignItems = Align.Stretch; body.style.marginTop = 20f;
@@ -41,15 +41,17 @@ namespace Hadaf.Modes
                 var clubs = ClubMatch.Db.Clubs.Where(c => c != other).ToList();      // a club does not play itself
                 Option(key, clubs.Select(c => c.NameKey).ToList(), clubs.IndexOf(club), i => pick(clubs[i]));
             }
-            ClubRow("team.home", m.Home, m.Away, m.SetHome);
+            ClubRow(human == TeamSide.Home ? "team.home_you" : "team.home", m.Home, m.Away, m.SetHome);
             Option("team.home_kit", KitNames.ToList(), m.HomeKit, m.SetHomeKit);
-            ClubRow("team.away", m.Away, m.Home, m.SetAway);
+            ClubRow(human == TeamSide.Away ? "team.away_you" : "team.away", m.Away, m.Home, m.SetAway);
             var kits = m.AwayKits();
             Option("team.away_kit", kits.Select(k => KitNames[k]).ToList(), kits.IndexOf(m.AwayKit), i => m.SetAwayKit(kits[i]));
             var note = ctx.TextKey(list, "team.kit_note", UiContext.Body, ctx.Colours.TextDim);
             note.style.whiteSpace = WhiteSpace.Normal; note.style.marginBottom = 28f;
             note.style.visibility = kits.Count < 3 ? Visibility.Visible : Visibility.Hidden;       // keeps its place: the rows do not jump
-            var play = new UiButton(ctx, list, "team.play", Play, true);
+            var setup = new UiButton(ctx, list, "setup.title", () => Host.Open(new MatchSetupScreen(_flow)));
+            setup.style.marginBottom = 20f;
+            var play = new UiButton(ctx, list, "team.play", _flow.StartNext, true);
             play.style.minHeight = 76f;
             new UiHintBar(ctx, root);
             return play;

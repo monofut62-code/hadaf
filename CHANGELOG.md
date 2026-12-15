@@ -6,6 +6,7 @@
 - UI design system (`Hadaf.UI` Kit): tokens with a colour-blind palette, text scaling to 150 %, buttons, tiles, options, toggles, sliders, tabs, dialogs, hint bar; focus movement by position, mirrored for Arabic; layout audit and pictures (`tools/ci/run-ui-shots.ps1`).
 - Game shell: title, main menu, loading, pause and results with statistics of both teams and scorers (`MatchReport`), in both languages, by keyboard, gamepad, generic controller (with its setup in the menu) and mouse. Player test `tools/ci/run-shell.ps1`.
 - 16 fictional clubs with three kits, a formation, 23 players and ratings each (`data/teams/clubs.json`, written by `tools/data/make_clubs.py`); team select screen; kit clash rule that also covers red-green colour blindness, the keepers and the referee; kit patterns on the players. `-teams home:away:kit:kit` starts such a match directly, and recordings store it.
+- Match settings for a friendly: side (home or away), half length, difficulty, time of day and camera. Recordings store the side when it is away.
 
 ### Changed
 - The match player opens on the title screen. Any match flag (for example `-match`, `-seed 1`, `-functest`) still starts the match directly, as before.

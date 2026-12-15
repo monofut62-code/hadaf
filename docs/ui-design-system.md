@@ -67,5 +67,6 @@ Each screen also gets a heuristic review against the ten usability heuristics (N
 - **`GameFlow`** is the one scene manager: title, menu, loading, playing, paused, results. It takes a `MatchRequest` into the match scene and gives a `MatchResult` back. A match flag on the command line skips it.
 - **`MenuHost`** draws a stack of `MenuScreen`s and sends them input. A screen holds only its data and is built again when the language, device or text size changes.
 - **Team select** (`TeamSelect.cs`): all choices in one middle column, so up and down reach everything and left and right change values. Kits are drawn from the same pattern function the match bakes (`MatchView.Pattern`), and are never mirrored. Away kits that clash with the home kit are not offered.
+- **Match settings** (`MatchSetup.cs`): side, half length (real minutes), difficulty, time of day, camera; kept in `GameFlow.Setup` until the game closes. Only the side-on cameras are offered (B-025).
 - **Guards:** the button that closes a menu does not also play the ball; leaving or restarting a match and quitting ask first, with the focus on Cancel.
 - **Check:** `tools/ci/run-shell.ps1` plays the whole loop with four devices, audits every screen in both languages at 100 % and 150 % text, and replays the menu match headless.

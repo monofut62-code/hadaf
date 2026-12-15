@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using Hadaf.InputBridge;
 using Hadaf.Platform;
+using Hadaf.Presentation;
 using Hadaf.Sim.Diagnostics;
 using Hadaf.Sim.Events;
 using Hadaf.Sim.Input;
@@ -280,12 +281,34 @@ namespace Hadaf.Modes
             Check("Keyboard: back to the main menu", _menu.Current is MainMenuScreen);
             foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
             Check("Keyboard: the choice is kept", pick.ToString() == chosen);
+            // ---- match settings: every row one step on (the half length and difficulty from their defaults)
+            foreach (var f in Press(Dev.Keyboard, Btn.Up)) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
+            Check("Keyboard: match settings open", _menu.Current is MatchSetupScreen);
+            for (int i = 0; i < 5; i++)
+            {
+                foreach (var f in Press(Dev.Keyboard, Btn.Right)) yield return f;
+                foreach (var f in Press(Dev.Keyboard, Btn.Down)) yield return f;
+            }
+            var set = _flow.Setup;
+            Check("Keyboard: every setting changes", set.Side == TeamSide.Away && set.HalfSeconds == 360 && set.Difficulty == 4 && set.Lighting == "evening" && set.Camera == "tele",
+                  $"{set.Side} {set.HalfSeconds} s level {set.Difficulty} {set.Lighting} {set.Camera}");
+            foreach (var f in Inspect("setup")) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+            Check("Keyboard: back to the teams", _menu.Current is TeamSelectScreen);
+            foreach (var f in Wait(0.3f)) yield return f;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "teams_away_en.png")); yield return 1; yield return 1;
+            foreach (var f in Press(Dev.Keyboard, Btn.Down)) yield return f;          // from Match settings to Start
             Set(Dev.Keyboard, Btn.Submit); yield return 1; yield return 1;
             Set(Dev.Keyboard, Btn.None);
             Check("loading screen", _menu.Current is LoadingScreen);
             ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "loading_en.png"));
             foreach (var f in KickOffTo("Keyboard")) yield return f;
             Check("the match has the chosen clubs and kits", _flow.Match.Recording.Teams == chosen && _flow.Match.Sim.Teams.HomeClubKey == pick.Home.NameKey && _flow.Match.Sim.Teams.AwayClubKey == pick.Away.NameKey, _flow.Match.Recording.Teams);
+            {
+                var d = _flow.Match; var cfg = new MatchDirectorState(d);
+                Check("the match has the chosen settings", cfg.Human == TeamSide.Away && d.Recording.Side == TeamSide.Away && d.Recording.Difficulty == 4 && LookSettings.Lighting == "evening" && cfg.Camera == "Tele" && d.Request.HalfSeconds == 360, cfg.ToString());
+            }
             ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "play_en.png")); yield return 1; yield return 1;
             foreach (var f in PauseWith(Dev.Keyboard)) yield return f;
             foreach (var f in Inspect("pause")) yield return f;
@@ -318,12 +341,15 @@ namespace Hadaf.Modes
             // ---- standard gamepad, in Arabic: leave a match half-way
             _menu.SetLocale("ar"); for (int i = 0; i < 3; i++) yield return 1;
             var kept = _flow.LastResult;
+            set.Side = TeamSide.Home; set.Lighting = "night"; set.Camera = "dynamic";
             foreach (var f in Press(Dev.Gamepad, Btn.Submit)) yield return f;
             foreach (var f in Press(Dev.Gamepad, Btn.Down)) yield return f;
             foreach (var f in Press(Dev.Gamepad, Btn.Left)) yield return f;           // mirrored: left is forward
             Check("Gamepad: left goes forward in Arabic", pick.Home == clubs[9], pick.ToString());
             foreach (var f in Press(Dev.Gamepad, Btn.Pause)) yield return f;          // Start begins the match from any row
             foreach (var f in KickOffTo("Gamepad")) yield return f;
+            Check("Gamepad: home side, night, dynamic camera", new MatchDirectorState(_flow.Match).Human == TeamSide.Home && LookSettings.Lighting == "night" && new MatchDirectorState(_flow.Match).Camera == "Dynamic");
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "play_night_ar.png")); yield return 1; yield return 1;
             Check("Gamepad: hints follow the device", _menu.Input.Kind == InputKind.Pad);
             Check("Gamepad: the match is in the menu's language", _flow.Match.Hud.Locale == "ar");
             foreach (var f in PauseWith(Dev.Gamepad)) yield return f;
@@ -380,6 +406,19 @@ namespace Hadaf.Modes
 
             long a = _memory.Count > 1 ? _memory[1] : 0, b = _memory.Count > 0 ? _memory[_memory.Count - 1] : 0;
             Check("memory does not grow from match to match", b <= a * 1.1f, string.Join(", ", _memory) + " MB at each kick-off");
+        }
+
+        /// What the running match really uses, read from the simulation and the camera, not from the request.
+        readonly struct MatchDirectorState
+        {
+            public readonly TeamSide? Human; public readonly string Camera;
+            public MatchDirectorState(MatchDirector d)
+            {
+                int c = d.Sim.ControlledBy(0);
+                Human = c < 0 ? (TeamSide?)null : d.Sim.Players[c].Side;
+                Camera = d.BroadcastCamera.Mode.ToString();
+            }
+            public override string ToString() => $"human {Human}, camera {Camera}, lighting {LookSettings.Lighting}";
         }
 
         void Finish()

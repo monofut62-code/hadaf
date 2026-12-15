@@ -25,12 +25,20 @@ PASS layout teams_ar_text150
 PASS team screen holds every club
 PASS Keyboard: back to the main menu
 PASS Keyboard: the choice is kept
+PASS Keyboard: match settings open
+PASS Keyboard: every setting changes: Away 360 s level 4 evening tele
+PASS layout setup_en
+PASS layout setup_en_text150
+PASS layout setup_ar
+PASS layout setup_ar_text150
+PASS Keyboard: back to the teams
 PASS loading screen
-PASS Keyboard: kick-off from the menu: load 4,7 s
-PASS Keyboard: loads in 15 s or less: 4,7 s
+PASS Keyboard: kick-off from the menu: load 4,4 s
+PASS Keyboard: loads in 15 s or less: 4,4 s
 PASS Keyboard: the menu button does not also play the ball
 PASS Keyboard: menu hidden, HUD shown
 PASS the match has the chosen clubs and kits: azmira_sporting:montevar_city:0:2
+PASS the match has the chosen settings: human Away, camera Tele, lighting evening
 PASS Keyboard: pause opens and stops play: stage Paused
 PASS layout pause_en
 PASS layout pause_en_text150
@@ -42,7 +50,7 @@ PASS Keyboard: pause opens and stops play: stage Paused
 PASS Keyboard (Enter): resume continues play: stage Playing, 20 ticks
 PASS Keyboard (Enter): the resume button does not also play the ball
 PASS Keyboard: results after full time
-PASS Keyboard: the result is the match's: 0-0, shots 0-0, possession 9 %
+PASS Keyboard: the result is the match's: 0-0, shots 0-0, possession 79 %
 PASS layout results_en
 PASS layout results_en_text150
 PASS layout results_ar
@@ -67,10 +75,11 @@ PASS layout main_after_match_en_text150
 PASS layout main_after_match_ar
 PASS layout main_after_match_ar_text150
 PASS Gamepad: left goes forward in Arabic: nordhaven:montevar_city:0:1
-PASS Gamepad: kick-off from the menu: load 4,0 s
-PASS Gamepad: loads in 15 s or less: 4,0 s
+PASS Gamepad: kick-off from the menu: load 3,6 s
+PASS Gamepad: loads in 15 s or less: 3,6 s
 PASS Gamepad: the menu button does not also play the ball
 PASS Gamepad: menu hidden, HUD shown
+PASS Gamepad: home side, night, dynamic camera
 PASS Gamepad: hints follow the device
 PASS Gamepad: the match is in the menu's language
 PASS Gamepad: pause opens and stops play: stage Paused
@@ -81,27 +90,27 @@ PASS Gamepad: leaving asks first
 PASS Gamepad: back at the main menu: stage Menu
 PASS Gamepad: one flow object
 PASS Gamepad: an abandoned match gives no result
-PASS Generic: kick-off from the menu: load 4,0 s
-PASS Generic: loads in 15 s or less: 4,0 s
+PASS Generic: kick-off from the menu: load 3,7 s
+PASS Generic: loads in 15 s or less: 3,7 s
 PASS Generic: the menu button does not also play the ball
 PASS Generic: menu hidden, HUD shown
 PASS Generic: pause opens and stops play: stage Paused
 PASS Generic: resume continues play: stage Playing, 20 ticks
 PASS Generic: the resume button does not also play the ball
 PASS Generic: pause opens and stops play: stage Paused
-PASS Generic restart: kick-off from the menu: load 4,1 s
-PASS Generic restart: loads in 15 s or less: 4,1 s
+PASS Generic restart: kick-off from the menu: load 3,8 s
+PASS Generic restart: loads in 15 s or less: 3,8 s
 PASS Generic restart: the menu button does not also play the ball
 PASS Generic restart: menu hidden, HUD shown
 PASS Generic: restart is a new match
 PASS Generic: results after full time
-PASS Generic: the result is the match's: 0-0, shots 0-0, possession 0 %
+PASS Generic: the result is the match's: 0-0, shots 0-0, possession 24 %
 PASS Generic: back at the main menu: stage Menu
 PASS Generic: one flow object
 PASS Mouse: language button
 PASS Mouse: a click changes the kit: nordhaven:montevar_city:1:0
-PASS Mouse: kick-off from the menu: load 3,9 s
-PASS Mouse: loads in 15 s or less: 3,9 s
+PASS Mouse: kick-off from the menu: load 3,6 s
+PASS Mouse: loads in 15 s or less: 3,6 s
 PASS Mouse: the menu button does not also play the ball
 PASS Mouse: menu hidden, HUD shown
 PASS Keyboard: pause opens and stops play: stage Paused
@@ -111,6 +120,6 @@ PASS Keyboard: pause opens and stops play: stage Paused
 PASS Mouse: leaving asks first
 PASS Mouse: back at the main menu: stage Menu
 PASS Mouse: one flow object
-PASS memory does not grow from match to match: 471, 445, 445, 452, 451 MB at each kick-off
+PASS memory does not grow from match to match: 471, 444, 445, 447, 435 MB at each kick-off
 size=1920x1080
 RESULT PASS

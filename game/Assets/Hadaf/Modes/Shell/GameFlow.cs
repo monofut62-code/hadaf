@@ -5,6 +5,7 @@ using System.Linq;
 using Hadaf.Platform;
 using Hadaf.Presentation;
 using Hadaf.Sim.Diagnostics;
+using Hadaf.Sim.Events;
 using Hadaf.Sim.Match;
 using Hadaf.Sim.Players;
 using UnityEngine;
@@ -49,8 +50,10 @@ namespace Hadaf.Modes
         public string Teams = new ClubMatch().ToString();        // ClubMatch
         public int HalfSeconds = 300;
         public int Difficulty = 3;                  // 1 to 5
+        public TeamSide Side = TeamSide.Home;       // the human's team
         public string Lighting = "day", Quality = "medium", Camera = "broadcast";
         public ulong Seed;                          // 0: from the clock
+        public MatchRequest With(ClubMatch clubs) { var r = (MatchRequest)MemberwiseClone(); r.Teams = clubs.ToString(); return r; }
         public MatchTeams LoadTeams() => ClubMatch.Parse(Teams).LineUps();
     }
 
@@ -87,6 +90,8 @@ namespace Hadaf.Modes
         public MatchResult LastResult { get; private set; }
         /// The clubs picked on the team screen, kept for the next match.
         public readonly ClubMatch Clubs = new ClubMatch();
+        /// The match settings, kept the same way.
+        public readonly MatchRequest Setup = new MatchRequest();
         /// From the choice in the menu to the first frame of play.
         public float LastLoadSeconds { get; private set; }
 
@@ -121,6 +126,9 @@ namespace Hadaf.Modes
             At = Stage.Menu;
             Menu.Show(new MainMenuScreen(this));
         }
+
+        /// The friendly chosen on the team and match settings screens.
+        public void StartNext() => StartMatch(Setup.With(Clubs));
 
         public void StartMatch(MatchRequest rq)
         {
