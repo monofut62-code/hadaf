@@ -52,10 +52,11 @@ namespace Hadaf.EditorTools
             {
                 EnsurePipeline();
                 EnsureMatchScene();
+                EnsureShellScene();
                 CopyData();
                 ApplyPlayerSettings();
                 string exe = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds", "Match", "Hadaf.exe"));
-                var s = BuildPipeline.BuildPlayer(new[] { MatchScenePath }, exe, BuildTarget.StandaloneWindows64, BuildOptions.None).summary;
+                var s = BuildPipeline.BuildPlayer(new[] { ShellScenePath, MatchScenePath }, exe, BuildTarget.StandaloneWindows64, BuildOptions.None).summary;
                 Debug.Log($"HADAF_BUILD result={s.result} errors={s.totalErrors} size_mb={s.totalSize / 1048576.0:0.0} time_s={s.totalTime.TotalSeconds:0} path={exe}");
                 code = s.result == BuildResult.Succeeded ? 0 : 2;
             }
@@ -122,6 +123,31 @@ namespace Hadaf.EditorTools
             AssetDatabase.SaveAssets();
             if (File.ReadAllText(MatchScenePath).Contains("m_PanelSettings: {fileID: 0}"))
                 throw new Exception("Match scene saved without PanelSettings");
+        }
+
+        public const string ShellScenePath = "Assets/Hadaf/Scenes/Shell.unity";
+
+        /// The menu scene (M5 P2), first in the match player: a camera and the GameFlow object with its UI document.
+        static void EnsureShellScene()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var cam = new GameObject("Camera").AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Hadaf.UI.UiPalette.Standard.Bg; cam.cullingMask = 0;
+            var go = new GameObject("GameFlow");
+            var doc = go.AddComponent<UnityEngine.UIElements.UIDocument>();
+            var so = new SerializedObject(doc);
+            so.FindProperty("m_PanelSettings").objectReferenceValue = AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.PanelSettings>(PanelSettingsPath);
+            so.FindProperty("m_SortingOrder").floatValue = 10f;       // over the match HUD, which shares the panel settings
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var menu = go.AddComponent<Hadaf.Modes.MenuHost>();
+            menu.Regular = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Regular.ttf");
+            menu.Bold = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Bold.ttf");
+            go.AddComponent<Hadaf.Modes.GameFlow>().Menu = menu;
+            go.AddComponent<Hadaf.Modes.ShellTest>();
+            if (!menu.Regular || !menu.Bold) throw new Exception("Shell scene: font missing");
+            EditorSceneManager.SaveScene(scene, ShellScenePath);
+            AssetDatabase.SaveAssets();
+            if (File.ReadAllText(ShellScenePath).Contains("m_PanelSettings: {fileID: 0}")) throw new Exception("Shell scene saved without PanelSettings");
         }
 
         const string SettingsDir = "Assets/Hadaf/Settings";

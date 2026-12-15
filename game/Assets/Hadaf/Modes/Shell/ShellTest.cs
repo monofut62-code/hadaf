@@ -1,0 +1,345 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Hadaf.InputBridge;
+using Hadaf.Platform;
+using Hadaf.Sim.Diagnostics;
+using Hadaf.Sim.Events;
+using Hadaf.Sim.Input;
+using Hadaf.Sim.Match;
+using Hadaf.UI;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.UIElements;
+
+namespace Hadaf.Modes
+{
+    /// -shelltest <dir>: the whole loop in the real player, title to kick-off to result and back, once with each of
+    /// keyboard, standard gamepad, generic controller (after its setup in the menu) and mouse. All input goes through
+    /// the Input System (the mouse through the UI panel). Writes report.txt, one picture per screen in both languages,
+    /// the layout audit of each (also at 150 % text), and first.hadafreplay for the headless replay check.
+    /// Use -halfseconds to keep the matches short.
+    [DefaultExecutionOrder(-50)]
+    public sealed class ShellTest : MonoBehaviour
+    {
+        enum Dev { Keyboard, Gamepad, Generic }
+        enum Btn { None, Up, Down, Left, Right, Submit, Cancel, Pause }
+
+        GameFlow _flow;
+        MenuHost _menu;
+        Keyboard _kb; Gamepad _gp; HadafTestPad _pad;
+        KeyboardState _kbState; GamepadState _gpState; HadafTestPadState _padState;
+        string _dir, _padFile;
+        readonly StringBuilder _log = new StringBuilder();
+        int _fails;
+        IEnumerator<int> _script;
+        readonly List<long> _memory = new List<long>();
+
+        void Start()
+        {
+            var cl = CommandLine.Current;
+            if (!cl.Has("shelltest")) { enabled = false; return; }
+            _dir = cl.Get("shelltest", "shelltest");
+            Directory.CreateDirectory(_dir);
+            _flow = GetComponent<GameFlow>(); _menu = GetComponent<MenuHost>();
+            InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            foreach (var d in InputSystem.devices.ToList())
+                if (d is Joystick || d is Gamepad) InputSystem.DisableDevice(d);        // real controllers stay out of the test
+            InputSystem.RegisterLayout<HadafTestPad>();
+            _kb = InputSystem.AddDevice<Keyboard>("HadafTestKeyboard"); _kb.MakeCurrent();
+            _gp = InputSystem.AddDevice<Gamepad>("HadafTestGamepad"); _gp.MakeCurrent();
+            _pad = InputSystem.AddDevice<HadafTestPad>();
+            _padFile = PadMapping.FileFor(_pad);
+            if (File.Exists(_padFile)) File.Delete(_padFile);                           // the test pad's own file only
+            _script = Scenario();
+        }
+
+        void Update()
+        {
+            QualitySettings.vSyncCount = 0;
+            bool more;
+            try { more = _script.MoveNext(); }
+            catch (Exception e) { Debug.LogException(e); Check("no exception", false, e.Message); more = false; }
+            if (!more) { Finish(); enabled = false; return; }
+            InputSystem.QueueStateEvent(_kb, _kbState); InputSystem.QueueStateEvent(_gp, _gpState); InputSystem.QueueStateEvent(_pad, _padState);
+            InputSystem.Update();
+            if (Playing) { _flow.Match.InstantReplays = false; _flow.Match.ForcedTicks = _script.Current; }
+        }
+
+        bool Playing => _flow.At == GameFlow.Stage.Playing && _flow.Match && !_flow.Match.Paused;
+
+        void Check(string name, bool ok, string detail = "")
+        {
+            if (!ok) _fails++;
+            string line = $"{(ok ? "PASS" : "FAIL")} {name}{(detail == "" ? "" : ": " + detail)}";
+            _log.AppendLine(line);
+            Debug.Log("HADAF_SHELLTEST " + line);
+        }
+
+        // ---- input: every yielded number is the simulation ticks to run in that frame when a match is being played
+        void Set(Dev d, Btn b)
+        {
+            _kbState = new KeyboardState(); _gpState = new GamepadState(); _padState = default;
+            if (b == Btn.None) return;
+            if (d == Dev.Keyboard)
+                _kbState = new KeyboardState(b == Btn.Up ? Key.UpArrow : b == Btn.Down ? Key.DownArrow : b == Btn.Left ? Key.LeftArrow : b == Btn.Right ? Key.RightArrow : b == Btn.Submit ? Key.Enter : Key.Escape);
+            else if (d == Dev.Gamepad)
+                _gpState = new GamepadState().WithButton(b == Btn.Up ? GamepadButton.DpadUp : b == Btn.Down ? GamepadButton.DpadDown : b == Btn.Left ? GamepadButton.DpadLeft : b == Btn.Right ? GamepadButton.DpadRight
+                    : b == Btn.Submit ? GamepadButton.South : b == Btn.Cancel ? GamepadButton.East : GamepadButton.Start);
+            else        // wired like PadFunctionalTest: Y inverted, bottom = 3, right = 2, Start = 10
+                _padState = b == Btn.Up ? Pad(y: -1f) : b == Btn.Down ? Pad(y: 1f) : b == Btn.Left ? Pad(x: -1f) : b == Btn.Right ? Pad(x: 1f) : Pad(button: b == Btn.Submit ? 3 : b == Btn.Cancel ? 2 : 10);
+        }
+
+        static HadafTestPadState Pad(float x = 0f, float y = 0f, int button = 0, float z = 0f) =>
+            new HadafTestPadState { stick = new Vector2(x, y), buttons = (ushort)(button > 0 ? 1 << (button - 1) : 0), z = z };
+
+        IEnumerable<int> Press(Dev d, Btn b, int hold = 3)
+        {
+            Set(d, b);
+            for (int i = 0; i < hold; i++) yield return 1;
+            Set(d, Btn.None);
+            for (int i = 0; i < 3; i++) yield return 1;
+        }
+
+        IEnumerable<int> Until(Func<bool> done, float seconds, int ticks = 1)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (!done() && Time.realtimeSinceStartup < end) yield return ticks;
+        }
+
+        IEnumerable<int> Wait(float seconds) => Until(() => false, seconds);
+
+        IEnumerable<int> Click<T>(string key) where T : UiControl
+        {
+            string text = _menu.Context().Loc.Get(key);
+            var c = _menu.Root.Query<T>().Where(x => x.Query<Label>().ToList().Any(l => l.text == text)).Last();
+            if (c == null) { Check("click " + key, false, "control not found"); yield break; }
+            var at = c.worldBound.center;
+            using (var e = PointerMoveEvent.GetPooled(new Event { type = EventType.MouseMove, mousePosition = at })) _menu.Root.panel.visualTree.SendEvent(e);
+            yield return 1;
+            using (var e = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = at })) _menu.Root.panel.visualTree.SendEvent(e);
+            using (var e = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = at })) _menu.Root.panel.visualTree.SendEvent(e);
+            for (int i = 0; i < 4; i++) yield return 1;
+        }
+
+        // ---- pictures and layout
+        IEnumerable<int> Inspect(string screen)
+        {
+            string before = _menu.Locale;
+            foreach (var locale in new[] { "en", "ar" })
+                foreach (var scale in new[] { 1f, 1.5f })
+                {
+                    _menu.SetLocale(locale); _menu.SetTextScale(scale);
+                    foreach (var f in Wait(0.3f)) yield return f;             // layout and the focus transition
+                    var faults = UiAudit.Check(_menu.Root);
+                    string name = $"{screen}_{locale}{(scale > 1f ? "_text150" : "")}";
+                    Check("layout " + name, faults.Count == 0, faults.Count == 0 ? "" : string.Join(" | ", faults));
+                    ScreenCapture.CaptureScreenshot(Path.Combine(_dir, name + ".png"));
+                    yield return 1; yield return 1; yield return 1;
+                }
+            _menu.SetTextScale(1f); _menu.SetLocale(before);
+            yield return 1; yield return 1;
+        }
+
+        static MatchResult AiMatch()
+        {
+            var rq = new MatchRequest();
+            for (ulong seed = 1; ; seed++)                      // the first seed where both teams score, or the tenth
+            {
+                var cfg = ConfigSource.LoadSim();
+                cfg.Clock.MatchHalfSeconds = 600;
+                var sim = new MatchSimulation(cfg, seed, "dry", rq.LoadTeams());
+                sim.Unbind(0);
+                var r = new MatchReport(sim);
+                while (sim.Period != Period.FullTime) { sim.Step(new InputFrame()); r.Observe(); }
+                if ((r.Home.Goals > 0 && r.Away.Goals > 0) || seed == 10) return new MatchResult { Request = rq, Teams = sim.Teams, Report = r, Seed = seed };
+            }
+        }
+
+        // ---- checks used by every device
+        IEnumerable<int> KickOffTo(string who)
+        {
+            foreach (var f in Until(() => Playing, 60f)) yield return f;
+            Check(who + ": kick-off from the menu", Playing, $"load {_flow.LastLoadSeconds:0.0} s");
+            Check(who + ": loads in 15 s or less", _flow.LastLoadSeconds <= 15f, $"{_flow.LastLoadSeconds:0.0} s");
+            _memory.Add(UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / 1048576);
+            if (!Playing) yield break;
+            for (int i = 0; i < 20; i++) yield return 1;
+            Check(who + ": the menu button does not also play the ball", NoActions(20), "");
+            Check(who + ": menu hidden, HUD shown", !_menu.Visible);
+            for (int i = 0; i < 60; i++) yield return 8;
+        }
+
+        bool NoActions(int ticks)
+        {
+            var c = _flow.Match.Recording.Commands;
+            return c.Skip(Math.Max(0, c.Count - ticks)).All(x => (x.Held & ~ActionButtons.Sprint) == ActionButtons.None);
+        }
+
+        IEnumerable<int> PauseWith(Dev d)
+        {
+            foreach (var f in Press(d, Btn.Pause)) yield return f;
+            int t = _flow.Match.Sim.Tick;
+            for (int i = 0; i < 20; i++) yield return 5;
+            Check($"{d}: pause opens and stops play", _flow.At == GameFlow.Stage.Paused && _menu.Current is PauseScreen && _flow.Match.Sim.Tick == t, $"stage {_flow.At}");
+        }
+
+        IEnumerable<int> Resumed(string who)
+        {
+            int t = _flow.Match.Sim.Tick;
+            for (int i = 0; i < 20; i++) yield return 1;
+            Check(who + ": resume continues play", Playing && _flow.Match.Sim.Tick > t + 10, $"stage {_flow.At}, {_flow.Match.Sim.Tick - t} ticks");
+            Check(who + ": the resume button does not also play the ball", NoActions(20));
+        }
+
+        IEnumerable<int> ToFullTime(string who)
+        {
+            foreach (var f in Until(() => _flow.At == GameFlow.Stage.Results, 120f, 8)) yield return f;
+            var s = _flow.Match.Sim; var r = _flow.LastResult;
+            Check(who + ": results after full time", _flow.At == GameFlow.Stage.Results && s.Period == Period.FullTime);
+            Check(who + ": the result is the match's", r != null && r.Report.Home.Goals == s.HomeGoals && r.Report.Away.Goals == s.AwayGoals && r.Report.Goals.Count == s.HomeGoals + s.AwayGoals && File.Exists(r.RecordingPath),
+                  r == null ? "none" : $"{r.Report.Home.Goals}-{r.Report.Away.Goals}, shots {r.Report.Home.Shots}-{r.Report.Away.Shots}, possession {r.Report.HomePossession} %");
+        }
+
+        IEnumerable<int> AtMenu(string who)
+        {
+            foreach (var f in Until(() => _flow.At == GameFlow.Stage.Menu && FindFirstObjectByType<MatchDirector>() == null, 20f)) yield return f;
+            for (int i = 0; i < 5; i++) yield return 1;
+            Check(who + ": back at the main menu", _flow.At == GameFlow.Stage.Menu && _menu.Current is MainMenuScreen && FindFirstObjectByType<MatchDirector>() == null, $"stage {_flow.At}");
+            Check(who + ": one flow object", FindObjectsByType<GameFlow>(FindObjectsSortMode.None).Length == 1);
+        }
+
+        IEnumerator<int> Scenario()
+        {
+            for (int i = 0; i < 5; i++) yield return 1;
+            // A new generic controller: its setup opens in the menu.
+            Check("generic: setup opens for a new controller", _menu.SettingUpPad);
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "pad_setup_en.png")); yield return 1; yield return 1;
+            foreach (var s in new[] { Pad(y: -1f), Pad(x: 1f), Pad(button: 3), Pad(button: 4), Pad(button: 2), Pad(button: 1), Pad(z: 1f), Pad(button: 5), Pad(button: 10), Pad(button: 9) })
+            {
+                _padState = s; for (int i = 0; i < 3; i++) yield return 1;
+                _padState = default; for (int i = 0; i < 3; i++) yield return 1;
+            }
+            Check("generic: setup finished and saved", !_menu.SettingUpPad && _menu.Input.Pad != null && File.Exists(_padFile));
+            Check("title is first", _flow.At == GameFlow.Stage.Title);
+            foreach (var f in Inspect("title")) yield return f;
+
+            // ---- keyboard: the full loop
+            foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
+            Check("Keyboard: title to main menu", _flow.At == GameFlow.Stage.Menu);
+            var first = _menu.Nav.Focused;
+            foreach (var f in Press(Dev.Keyboard, Btn.Right)) yield return f;
+            Check("Keyboard: focus moves", _menu.Nav.Focused != null && _menu.Nav.Focused != first);
+            foreach (var f in Press(Dev.Keyboard, Btn.Left)) yield return f;
+            Check("Keyboard: and back", _menu.Nav.Focused == first);
+            foreach (var f in Inspect("main")) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+            Check("Keyboard: Esc asks before quitting", _menu.Nav.Depth == 2);
+            foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;
+            Check("Keyboard: Esc again stays in the game", _menu.Nav.Depth == 1 && _flow.At == GameFlow.Stage.Menu);
+            Set(Dev.Keyboard, Btn.Submit); yield return 1; yield return 1;
+            Set(Dev.Keyboard, Btn.None);
+            Check("loading screen", _menu.Current is LoadingScreen);
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "loading_en.png"));
+            foreach (var f in KickOffTo("Keyboard")) yield return f;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "play_en.png")); yield return 1; yield return 1;
+            foreach (var f in PauseWith(Dev.Keyboard)) yield return f;
+            foreach (var f in Inspect("pause")) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Cancel)) yield return f;        // Esc opened it and closes it
+            foreach (var f in Resumed("Keyboard (Esc)")) yield return f;
+            foreach (var f in PauseWith(Dev.Keyboard)) yield return f;
+            foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
+            foreach (var f in Resumed("Keyboard (Enter)")) yield return f;
+            foreach (var f in ToFullTime("Keyboard")) yield return f;
+            if (_flow.LastResult != null) File.Copy(_flow.LastResult.RecordingPath, Path.Combine(_dir, "first.hadafreplay"), true);
+            foreach (var f in Inspect("results")) yield return f;
+            // The short matches above may end without a goal: the same screen with a full AI match that has some,
+            // then with seven scorers a side, the longest case the layout must hold.
+            var busy = AiMatch();
+            Check("results fixture has goals for both teams", busy.Report.Home.Goals > 0 && busy.Report.Away.Goals > 0, $"{busy.Report.Home.Goals}-{busy.Report.Away.Goals}");
+            _menu.Show(new ResultsScreen(_flow, busy));
+            foreach (var f in Inspect("results_goals")) yield return f;
+            for (int i = 0; busy.Report.Goals.Count < 14; i++)
+                busy.Report.Goals.Add(new MatchReport.Goal(i % 2 == 0 ? TeamSide.Home : TeamSide.Away, (i % 2 == 0 ? 4 : 15) + i / 2, i == 3, 60 + 2 * i));
+            _menu.Show(new ResultsScreen(_flow, busy));
+            foreach (var f in Inspect("results_many")) yield return f;
+            _menu.Show(new PauseScreen(_flow, busy.Teams, busy.Report));
+            foreach (var f in Inspect("pause_many")) yield return f;
+            _menu.Show(new ResultsScreen(_flow, _flow.LastResult));
+            yield return 1; yield return 1;
+            foreach (var f in Press(Dev.Keyboard, Btn.Submit)) yield return f;
+            foreach (var f in AtMenu("Keyboard")) yield return f;
+            foreach (var f in Inspect("main_after_match")) yield return f;
+
+            // ---- standard gamepad, in Arabic: leave a match half-way
+            _menu.SetLocale("ar"); for (int i = 0; i < 3; i++) yield return 1;
+            var kept = _flow.LastResult;
+            foreach (var f in Press(Dev.Gamepad, Btn.Submit)) yield return f;
+            foreach (var f in KickOffTo("Gamepad")) yield return f;
+            Check("Gamepad: hints follow the device", _menu.Input.Kind == InputKind.Pad);
+            Check("Gamepad: the match is in the menu's language", _flow.Match.Hud.Locale == "ar");
+            foreach (var f in PauseWith(Dev.Gamepad)) yield return f;
+            foreach (var f in Press(Dev.Gamepad, Btn.Pause)) yield return f;          // Start closes it too
+            foreach (var f in Resumed("Gamepad (Start)")) yield return f;
+            foreach (var f in PauseWith(Dev.Gamepad)) yield return f;
+            foreach (var f in Press(Dev.Gamepad, Btn.Up)) yield return f;             // wraps to the last item: leave
+            foreach (var f in Press(Dev.Gamepad, Btn.Submit)) yield return f;
+            Check("Gamepad: leaving asks first", _menu.Nav.Depth == 2 && _flow.At == GameFlow.Stage.Paused);
+            foreach (var f in Wait(0.3f)) yield return f;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "pause_leave_ar.png")); yield return 1; yield return 1;
+            foreach (var f in Press(Dev.Gamepad, Btn.Left)) yield return f;           // mirrored: "yes" is on the left
+            foreach (var f in Press(Dev.Gamepad, Btn.Submit)) yield return f;
+            foreach (var f in AtMenu("Gamepad")) yield return f;
+            Check("Gamepad: an abandoned match gives no result", _flow.LastResult == kept);
+
+            // ---- generic controller: restart, then finish
+            _menu.SetLocale("en"); for (int i = 0; i < 3; i++) yield return 1;
+            foreach (var f in Press(Dev.Generic, Btn.Submit)) yield return f;
+            foreach (var f in KickOffTo("Generic")) yield return f;
+            foreach (var f in PauseWith(Dev.Generic)) yield return f;
+            foreach (var f in Press(Dev.Generic, Btn.Submit)) yield return f;
+            foreach (var f in Resumed("Generic")) yield return f;
+            foreach (var f in PauseWith(Dev.Generic)) yield return f;
+            ulong seed = _flow.Match.Seed;
+            foreach (var f in Press(Dev.Generic, Btn.Down)) yield return f;
+            foreach (var f in Press(Dev.Generic, Btn.Submit)) yield return f;
+            foreach (var f in Press(Dev.Generic, Btn.Right)) yield return f;
+            foreach (var f in Press(Dev.Generic, Btn.Submit)) yield return f;
+            foreach (var f in KickOffTo("Generic restart")) yield return f;
+            Check("Generic: restart is a new match", _flow.Match && _flow.Match.Seed != seed);
+            foreach (var f in ToFullTime("Generic")) yield return f;
+            foreach (var f in Press(Dev.Generic, Btn.Cancel)) yield return f;
+            foreach (var f in AtMenu("Generic")) yield return f;
+
+            // ---- mouse
+            foreach (var f in Click<UiButton>("settings.language.toggle")) yield return f;
+            Check("Mouse: language button", _menu.Locale == "ar");
+            foreach (var f in Click<UiTile>("menu.kickoff")) yield return f;
+            foreach (var f in KickOffTo("Mouse")) yield return f;
+            foreach (var f in PauseWith(Dev.Keyboard)) yield return f;
+            foreach (var f in Click<UiButton>("pause.resume")) yield return f;
+            foreach (var f in Resumed("Mouse")) yield return f;
+            foreach (var f in PauseWith(Dev.Keyboard)) yield return f;
+            foreach (var f in Click<UiButton>("pause.leave")) yield return f;
+            Check("Mouse: leaving asks first", _menu.Nav.Depth == 2);
+            foreach (var f in Click<UiButton>("pause.leave")) yield return f;         // the dialog's own button (the last one drawn)
+            foreach (var f in AtMenu("Mouse")) yield return f;
+
+            long a = _memory.Count > 1 ? _memory[1] : 0, b = _memory.Count > 0 ? _memory[_memory.Count - 1] : 0;
+            Check("memory does not grow from match to match", b <= a * 1.1f, string.Join(", ", _memory) + " MB at each kick-off");
+        }
+
+        void Finish()
+        {
+            _log.AppendLine($"size={Screen.width}x{Screen.height}");
+            _log.AppendLine(_fails == 0 ? "RESULT PASS" : $"RESULT FAIL ({_fails})");
+            File.WriteAllText(Path.Combine(_dir, "report.txt"), _log.ToString());
+            if (File.Exists(_padFile)) File.Delete(_padFile);
+            Application.Quit(_fails == 0 ? 0 : 5);
+        }
+    }
+}

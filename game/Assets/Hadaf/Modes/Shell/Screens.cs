@@ -1,0 +1,325 @@
+using System.Collections.Generic;
+using System.Linq;
+using Hadaf.Localisation;
+using Hadaf.Sim.Diagnostics;
+using Hadaf.Sim.Events;
+using Hadaf.Sim.Players;
+using Hadaf.UI;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Hadaf.Modes
+{
+    /// Parts shared by the screens below.
+    static class Parts
+    {
+        /// Faint pitch markings behind the title and loading screens: our own line art, no image needed.
+        public static void Backdrop(UiContext ctx, VisualElement root)
+        {
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            e.style.position = Position.Absolute; e.style.left = e.style.right = e.style.top = e.style.bottom = 0f;
+            e.generateVisualContent += m =>
+            {
+                float w = e.layout.width, h = e.layout.height;
+                if (w < 1f) return;
+                var p = m.painter2D; var c = new Vector2(w * 0.5f, h * 0.5f); float r = h * 0.3f;
+                p.strokeColor = ctx.Colours.PanelFocus; p.lineWidth = 4f;
+                p.BeginPath(); p.Arc(c, r, 0f, 360f); p.Stroke();
+                // The halfway line stops at the circle: the text stands inside it.
+                p.BeginPath(); p.MoveTo(new Vector2(c.x, 0f)); p.LineTo(new Vector2(c.x, c.y - r)); p.Stroke();
+                p.BeginPath(); p.MoveTo(new Vector2(c.x, c.y + r)); p.LineTo(new Vector2(c.x, h)); p.Stroke();
+                // Penalty areas and arcs at both ends, to the pitch's own proportions (metres to pixels by the circle: 9.15 m).
+                float u = r / 9.15f;
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    float gx = s < 0 ? 0f : w, d = -s;
+                    p.BeginPath(); p.MoveTo(new Vector2(gx, c.y - 20.16f * u * 0.6f)); p.LineTo(new Vector2(gx + d * 5.5f * u, c.y - 20.16f * u * 0.6f));
+                    p.LineTo(new Vector2(gx + d * 5.5f * u, c.y + 20.16f * u * 0.6f)); p.LineTo(new Vector2(gx, c.y + 20.16f * u * 0.6f)); p.Stroke();
+                }
+            };
+            root.Add(e);
+        }
+
+        /// The kick-off spot, circle and halfway line in the upper part of the Kick-Off tile, clear of its text.
+        public static void KickOffArt(UiContext ctx, VisualElement tile)
+        {
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            e.style.position = Position.Absolute; e.style.left = e.style.right = e.style.top = e.style.bottom = 0f;
+            e.generateVisualContent += m =>
+            {
+                float w = e.layout.width, h = e.layout.height;
+                if (w < 1f) return;
+                var p = m.painter2D; var c = new Vector2(w * 0.5f, h * 0.4f); float r = h * 0.24f;
+                var ink = ctx.Colours.Bg; ink.a = 0.22f;
+                p.strokeColor = ink; p.fillColor = ink; p.lineWidth = 6f;
+                p.BeginPath(); p.Arc(c, r, 0f, 360f); p.Stroke();
+                p.BeginPath(); p.MoveTo(new Vector2(40f, c.y)); p.LineTo(new Vector2(c.x - 22f, c.y)); p.Stroke();
+                p.BeginPath(); p.MoveTo(new Vector2(c.x + 22f, c.y)); p.LineTo(new Vector2(w - 40f, c.y)); p.Stroke();
+                p.BeginPath(); p.Arc(c, 14f, 0f, 360f); p.Fill();
+            };
+            tile.Insert(0, e);
+        }
+
+        public static void Centre(Label l) { l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.Normal; }
+
+        /// "Home 2–1 Away" across the screen, home at the reading start.
+        public static void Scoreline(UiContext ctx, VisualElement parent, MatchTeams teams, MatchReport r, int size)
+        {
+            var row = UiContext.Box(parent, FlexDirection.Row);
+            row.style.justifyContent = Justify.Center;
+            Label Name(string key, TextAnchor a)
+            {
+                var l = ctx.TextKey(row, key, size, ctx.Colours.Text, true);
+                l.style.flexGrow = 1; l.style.flexBasis = 0; l.style.unityTextAlign = a; l.style.whiteSpace = WhiteSpace.Normal;
+                return l;
+            }
+            Name(teams.HomeClubKey, TextAnchor.MiddleRight);
+            // Two labels, not one text: in Arabic the home score must stay beside the home club (B-012).
+            Label Goals(int n)
+            {
+                var l = ctx.Text(row, Number(ctx, n), ctx.TextScale > 1.2f ? size + 8 : size + 24, ctx.Colours.Accent, true);
+                l.style.marginLeft = l.style.marginRight = 20f; l.style.unityTextAlign = TextAnchor.MiddleCenter;
+                return l;
+            }
+            Goals(r.Home.Goals).style.marginLeft = 40f;
+            ctx.Text(row, "–", size, ctx.Colours.TextDim);
+            Goals(r.Away.Goals).style.marginRight = 40f;
+            Name(teams.AwayClubKey, TextAnchor.MiddleLeft);
+        }
+
+        public static string Number(UiContext ctx, int n) => Bidi.Isolate(Digits.Apply(n.ToString(System.Globalization.CultureInfo.InvariantCulture), ctx.Loc.Numerals));
+
+        /// The scorers of each team under its name, in order.
+        public static void Scorers(UiContext ctx, VisualElement parent, MatchTeams teams, MatchReport r, float gap)
+        {
+            var row = UiContext.Box(parent, FlexDirection.Row, gap);
+            row.style.alignItems = Align.FlexStart;
+            foreach (var side in new[] { TeamSide.Home, TeamSide.Away })
+            {
+                // One entry for each scorer, with all of that player's minutes.
+                var names = new List<string>();
+                foreach (var g in r.Goals.Where(x => x.Side == side).GroupBy(x => (x.ScorerId, x.OwnGoal)))
+                {
+                    string name = g.Key.ScorerId >= 0 ? ctx.Loc.Get(teams.Players[g.Key.ScorerId].NameKey) : "";
+                    string minutes = string.Join(ctx.Loc.Get("ui.list_separator"), g.Select(x => ctx.Loc.Format("stats.minute", ("n", x.Minute))));
+                    names.Add(g.Key.OwnGoal ? ctx.Loc.Format("stats.own_goal", ("name", name), ("minutes", minutes)) : Bidi.Isolate(name) + "\u00a0" + Bidi.Isolate(minutes));
+                }
+                var l = ctx.Text(row, string.Join("  ·  ", names), UiContext.Body, ctx.Colours.TextDim);
+                l.style.flexGrow = 1; l.style.flexBasis = 0; l.style.whiteSpace = WhiteSpace.Normal;
+                l.style.unityTextAlign = side == TeamSide.Home ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+                if (side == TeamSide.Home) l.style.marginRight = 90f; else l.style.marginLeft = 90f;
+            }
+        }
+
+        /// Mirrored comparison bars: each grows from the middle towards its own team's side.
+        public static void Stats(UiContext ctx, VisualElement parent, MatchReport r)
+        {
+            var h = r.Home; var a = r.Away;
+            // Twelve rows must fit under a long scorer list: with large text the figures take the size of the names.
+            int size = ctx.TextScale > 1.2f ? UiContext.Body : UiContext.LabelSize;
+            void Row(string key, int hv, int av, bool percent = false)
+            {
+                var row = UiContext.Box(parent, FlexDirection.Row);
+                row.style.flexGrow = 1; row.style.flexShrink = 1; row.style.minHeight = 34f; row.style.maxHeight = 56f;
+                string Val(int v) => percent ? ctx.Loc.Format("ui.percent", ("n", v)) : Number(ctx, v);
+                void Value(int v, int other, TextAnchor align)
+                {
+                    var l = ctx.Text(row, Val(v), size, v >= other ? ctx.Colours.Text : ctx.Colours.TextDim, true);
+                    l.style.width = 84f * ctx.TextScale; l.style.unityTextAlign = align;
+                }
+                void Bar(int v, bool home)
+                {
+                    var track = UiContext.Box(row, FlexDirection.Row);
+                    track.style.flexGrow = 1; track.style.flexBasis = 0; track.style.height = 10f; track.style.backgroundColor = ctx.Colours.Panel;
+                    track.style.justifyContent = home ? Justify.FlexEnd : Justify.FlexStart;
+                    var fill = UiContext.Box(track, FlexDirection.Row);
+                    fill.style.height = 10f; fill.style.width = new Length(hv + av == 0 ? 0f : 100f * v / (hv + av), LengthUnit.Percent);
+                    fill.style.backgroundColor = home ? ctx.Colours.Accent : ctx.Colours.Warn;
+                }
+                Value(hv, av, TextAnchor.MiddleLeft);
+                Bar(hv, true);
+                var name = ctx.TextKey(row, key, UiContext.Body, ctx.Colours.TextDim);
+                name.style.width = 230f * ctx.TextScale; name.style.unityTextAlign = TextAnchor.MiddleCenter; name.style.flexShrink = 0;
+                Bar(av, false);
+                Value(av, hv, TextAnchor.MiddleRight);
+            }
+            Row("stats.possession", r.HomePossession, 100 - r.HomePossession, true);
+            Row("stats.shots", h.Shots, a.Shots);
+            Row("stats.on_target", h.OnTarget, a.OnTarget);
+            Row("stats.saves", h.Saves, a.Saves);
+            Row("stats.passes", h.Passes, a.Passes);
+            Row("stats.pass_accuracy", h.PassAccuracy, a.PassAccuracy, true);
+            Row("stats.tackles", h.TacklesWon, a.TacklesWon);
+            Row("stats.corners", h.Corners, a.Corners);
+            Row("stats.fouls", h.Fouls, a.Fouls);
+            Row("stats.offsides", h.Offsides, a.Offsides);
+            Row("stats.yellows", h.Yellows, a.Yellows);
+            Row("stats.reds", h.Reds, a.Reds);
+        }
+    }
+
+    public sealed class TitleScreen : MenuScreen
+    {
+        public override UiControl Build(UiContext ctx, VisualElement root)
+        {
+            Parts.Backdrop(ctx, root);
+            var box = UiContext.Box(root, FlexDirection.Column);
+            box.style.flexGrow = 1; box.style.justifyContent = Justify.Center;
+            Parts.Centre(ctx.TextKey(box, "app.title", 150, ctx.Colours.Accent, true));
+            var press = ctx.TextKey(box, "title.press", UiContext.Title, ctx.Colours.Text);
+            press.style.marginTop = 24f; Parts.Centre(press);
+            // A click anywhere counts as a press too.
+            var click = new VisualElement();
+            click.style.position = Position.Absolute; click.style.left = click.style.right = click.style.top = click.style.bottom = 0f;
+            click.RegisterCallback<PointerDownEvent>(_ => GameFlow.Instance.ToMainMenu());
+            root.Add(click);
+            return null;
+        }
+        public override void Cancel() { }
+        public override void StartButton() => GameFlow.Instance.ToMainMenu();
+        public override void AnyButton() => GameFlow.Instance.ToMainMenu();
+    }
+
+    public sealed class MainMenuScreen : MenuScreen
+    {
+        readonly GameFlow _flow;
+        readonly MatchRequest _next = new MatchRequest();
+        readonly MatchTeams _teams;
+        public MainMenuScreen(GameFlow flow) { _flow = flow; _teams = _next.LoadTeams(); }
+
+        public override void Cancel() => Host.Ask("menu.quit.title", "menu.quit.body", "menu.quit", _flow.QuitGame);
+
+        public override UiControl Build(UiContext ctx, VisualElement root)
+        {
+            var L = ctx.Loc;
+            var top = UiContext.Box(root, FlexDirection.Row, 24f);
+            top.style.justifyContent = Justify.SpaceBetween;
+            ctx.TextKey(top, "app.title", UiContext.Display, ctx.Colours.Accent, true);
+            new UiButton(ctx, top, "settings.language.toggle", Host.ToggleLocale);
+
+            var body = UiContext.Box(root, FlexDirection.Row);
+            body.style.flexGrow = 1; body.style.alignItems = Align.Stretch;
+            var play = new UiTile(ctx, body, "menu.kickoff", L.Format("menu.next_match", ("home", L.Get(_teams.HomeClubKey)), ("away", L.Get(_teams.AwayClubKey))),
+                                  () => _flow.StartMatch(_next), true);
+            play.style.flexGrow = 1.1f; play.style.flexBasis = 0; play.style.marginRight = 28f;
+            Parts.KickOffArt(ctx, play);
+
+            var grid = UiContext.Box(body, FlexDirection.Column);
+            grid.style.flexGrow = 1; grid.style.flexBasis = 0; grid.style.alignItems = Align.Stretch;
+            VisualElement Row(bool last = false)
+            {
+                var r = UiContext.Box(grid, FlexDirection.Row, last ? 0f : 28f);
+                r.style.flexGrow = 1; r.style.flexBasis = 0; r.style.alignItems = Align.Stretch;
+                return r;
+            }
+            void Tile(VisualElement row, string key, string sub, System.Action action, bool first)
+            {
+                var t = new UiTile(ctx, row, key, sub, action);
+                t.style.flexGrow = 1; t.style.flexBasis = 0;
+                if (first) t.style.marginRight = 28f;
+                if (action == null) t.SetEnabledState(false);      // its part of M5 is not built yet
+            }
+            string later = L.Get("ui.later");
+            var r1 = Row(); Tile(r1, "menu.tournament", later, null, true); Tile(r1, "menu.league", later, null, false);
+            var r2 = Row(); Tile(r2, "menu.penalties", later, null, true); Tile(r2, "menu.training", later, null, false);
+            var r3 = Row(true); Tile(r3, "menu.settings", later, null, true); Tile(r3, "menu.quit", null, Cancel, false);
+
+            var last = _flow.LastResult;
+            if (last != null)
+            {
+                var strip = UiContext.Box(root, FlexDirection.Row);
+                strip.style.marginTop = 28f; strip.style.paddingLeft = strip.style.paddingRight = 28f; strip.style.paddingTop = strip.style.paddingBottom = 12f;
+                strip.style.backgroundColor = ctx.Colours.Panel;
+                ctx.TextKey(strip, "menu.last_match", UiContext.LabelSize, ctx.Colours.TextDim).style.marginRight = 28f;
+                ctx.TextKey(strip, last.Teams.HomeClubKey, UiContext.LabelSize, ctx.Colours.Text, true);
+                ctx.Text(strip, Parts.Number(ctx, last.Report.Home.Goals), UiContext.LabelSize, ctx.Colours.Accent, true).style.marginLeft = 16f;
+                var dash = ctx.Text(strip, "–", UiContext.LabelSize, ctx.Colours.TextDim); dash.style.marginLeft = dash.style.marginRight = 8f;
+                ctx.Text(strip, Parts.Number(ctx, last.Report.Away.Goals), UiContext.LabelSize, ctx.Colours.Accent, true).style.marginRight = 16f;
+                ctx.TextKey(strip, last.Teams.AwayClubKey, UiContext.LabelSize, ctx.Colours.Text, true);
+            }
+            new UiHintBar(ctx, root);
+            return play;
+        }
+    }
+
+    public sealed class LoadingScreen : MenuScreen
+    {
+        readonly MatchTeams _teams;
+        public LoadingScreen(MatchRequest rq) { _teams = rq.LoadTeams(); }
+        public override void Cancel() { }
+        public override UiControl Build(UiContext ctx, VisualElement root)
+        {
+            Parts.Backdrop(ctx, root);
+            var box = UiContext.Box(root, FlexDirection.Column);
+            box.style.flexGrow = 1; box.style.justifyContent = Justify.Center; box.style.alignItems = Align.Stretch;
+            foreach (var key in new[] { _teams.HomeClubKey, _teams.AwayClubKey })
+            {
+                var l = ctx.TextKey(box, key, UiContext.Display, ctx.Colours.Text, true);
+                Parts.Centre(l); l.style.marginBottom = 24f;
+            }
+            var wait = ctx.TextKey(box, "loading.title", UiContext.LabelSize, ctx.Colours.TextDim);
+            Parts.Centre(wait); wait.style.marginTop = 24f;
+            return null;
+        }
+    }
+
+    public sealed class PauseScreen : MenuScreen
+    {
+        readonly GameFlow _flow; readonly MatchTeams _teams; readonly MatchReport _report;
+        public PauseScreen(GameFlow flow, MatchTeams teams, MatchReport report) { _flow = flow; _teams = teams; _report = report; }
+        public override bool OverMatch => true;
+        public override void Cancel() => _flow.ResumeMatch();
+        public override void StartButton() => _flow.ResumeMatch();
+
+        public override UiControl Build(UiContext ctx, VisualElement root)
+        {
+            ctx.TextKey(root, "pause.title", UiContext.Headline, ctx.Colours.Text, true).style.marginBottom = 24f;
+            var body = UiContext.Box(root, FlexDirection.Row);
+            body.style.flexGrow = 1; body.style.alignItems = Align.Stretch;
+            var menu = UiContext.Box(body, FlexDirection.Column);
+            menu.style.width = 480f; menu.style.marginRight = 72f; menu.style.alignItems = Align.Stretch; menu.style.flexShrink = 0;
+            UiButton Item(string key, System.Action a, bool primary = false)
+            {
+                var b = new UiButton(ctx, menu, key, a, primary);
+                b.style.minHeight = 76f; b.style.marginBottom = 20f;
+                return b;
+            }
+            var resume = Item("pause.resume", _flow.ResumeMatch, true);
+            Item("pause.restart", () => Host.Ask("pause.restart.title", "pause.restart.body", "pause.restart", _flow.Restart));
+            Item("settings.language.toggle", Host.ToggleLocale);
+            Item("pause.leave", () => Host.Ask("pause.leave.title", "pause.leave.body", "pause.leave", _flow.QuitToMenu));
+
+            var side = UiContext.Box(body, FlexDirection.Column);
+            side.style.flexGrow = 1; side.style.flexBasis = 0; side.style.alignItems = Align.Stretch;
+            Parts.Scoreline(ctx, side, _teams, _report, UiContext.Title);
+            Parts.Scorers(ctx, side, _teams, _report, 16f);
+            Parts.Stats(ctx, side, _report);
+            new UiHintBar(ctx, root);
+            return resume;
+        }
+    }
+
+    public sealed class ResultsScreen : MenuScreen
+    {
+        readonly GameFlow _flow; readonly MatchResult _res;
+        public ResultsScreen(GameFlow flow, MatchResult res) { _flow = flow; _res = res; }
+        public override bool OverMatch => true;
+        public override void Cancel() => _flow.QuitToMenu();
+
+        public override UiControl Build(UiContext ctx, VisualElement root)
+        {
+            Parts.Centre(ctx.TextKey(root, "hud.full_time", UiContext.Title, ctx.Colours.TextDim));
+            Parts.Scoreline(ctx, root, _res.Teams, _res.Report, UiContext.Headline);
+            Parts.Scorers(ctx, root, _res.Teams, _res.Report, 20f);
+            var stats = UiContext.Box(root, FlexDirection.Column);
+            stats.style.flexGrow = 1; stats.style.alignItems = Align.Stretch; stats.style.marginLeft = stats.style.marginRight = 220f;
+            Parts.Stats(ctx, stats, _res.Report);
+            var row = UiContext.Box(root, FlexDirection.Row);
+            row.style.justifyContent = Justify.Center; row.style.marginTop = 20f;
+            new UiButton(ctx, row, "result.again", _flow.Restart).style.marginRight = 28f;
+            var menu = new UiButton(ctx, row, "menu.main", _flow.QuitToMenu, true);
+            new UiHintBar(ctx, root);
+            return menu;
+        }
+    }
+}

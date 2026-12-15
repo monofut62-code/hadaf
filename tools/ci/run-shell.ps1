@@ -1,0 +1,43 @@
+<#
+.SYNOPSIS
+  M5 P2 player check: title, main menu, match, pause, results and back, driven by keyboard, gamepad, generic
+  controller and mouse in the real Windows player (ShellTest), with pictures and a layout audit of every screen in
+  both languages. Then the first match's recording is replayed headless and every tick's hash must match.
+  Writes captures/m5/shell/. Exits non-zero on any failure.
+.PARAMETER SkipBuild    Reuse game/Builds/Match.
+.PARAMETER HalfSeconds  Half length of the test matches. Default 30.
+#>
+param([switch]$SkipBuild, [int]$HalfSeconds = 30, [int]$Width = 1920, [int]$Height = 1080)
+$ErrorActionPreference = "Stop"
+$root  = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$ver   = (Get-Content "$root\game\ProjectSettings\ProjectVersion.txt" | Select-String 'm_EditorVersion: (.+)').Matches[0].Groups[1].Value
+$unity = "C:\Program Files\Unity\Hub\Editor\$ver\Editor\Unity.exe"
+$exe   = "$root\game\Builds\Match\Hadaf.exe"
+$log   = "$root\captures\tests"; New-Item -ItemType Directory -Force $log | Out-Null
+$out   = "$root\captures\m5\shell"; New-Item -ItemType Directory -Force $out | Out-Null
+$fail  = 0
+if (-not $SkipBuild) {
+  $p = Start-Process -FilePath $unity -Wait -PassThru -ArgumentList @("-batchmode", "-quit", "-projectPath", "`"$root\game`"",
+    "-executeMethod", "Hadaf.EditorTools.PlayerBuild.BuildMatch", "-logFile", "`"$log\build-match.log`"")
+  if ($p.ExitCode -ne 0) {
+    Write-Host "Build FAILED (exit $($p.ExitCode)); see captures/tests/build-match.log"
+    Select-String -Path "$log\build-match.log" -Pattern "error CS|Exception:" | Select-Object -First 20 -Unique | ForEach-Object { Write-Host $_.Line }
+    exit 1
+  }
+}
+Get-ChildItem $out -File | ForEach-Object { $_.IsReadOnly = $false; Remove-Item $_.FullName }       # this script's own output
+$p = Start-Process -FilePath $exe -PassThru -ArgumentList @("-shelltest", "`"$out`"", "-halfseconds", $HalfSeconds, "-lang", "en", "-audio", "off",
+  "-screen-width", $Width, "-screen-height", $Height, "-screen-fullscreen", "0", "-logFile", "`"$log\shelltest.log`"")
+$null = $p.Handle
+if (-not $p.WaitForExit(540000)) { $p.Kill(); Write-Host "Shell test timed out; see captures/tests/shelltest.log"; exit 1 }
+if (Test-Path "$out\report.txt") { Get-Content "$out\report.txt" | ForEach-Object { Write-Host $_ } } else { Write-Host "No report; see captures/tests/shelltest.log"; exit 1 }
+if ($p.ExitCode -ne 0) { $fail++ }
+$bad = Select-String -Path "$log\shelltest.log" -Pattern "Exception|NullReference|\[Error\]"
+if ($bad) { Write-Host "Errors in the player log:"; $bad | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Line)" }; $fail++ }
+
+$p = Start-Process -FilePath $exe -Wait -PassThru -ArgumentList @("-batchmode", "-nographics", "-replay", "`"$out\first.hadafreplay`"", "-verify", "-logFile", "`"$log\shell-replay.log`"")
+$line = Select-String -Path "$log\shell-replay.log" -Pattern "HADAF_REPLAY ticks" | Select-Object -Last 1
+Write-Host "Replay of the menu match: $($line.Line)"
+if ($p.ExitCode -ne 0 -or -not $line -or $line.Line -notmatch "result=MATCH") { $fail++ }
+if ($fail -eq 0) { Write-Host "SHELL: PASS" } else { Write-Host "SHELL: FAIL ($fail)" }
+exit $fail

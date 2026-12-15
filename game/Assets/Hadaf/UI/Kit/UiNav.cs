@@ -15,6 +15,8 @@ namespace Hadaf.UI
         sealed class Scope { public VisualElement Root; public UiControl Focused; public Action Cancel; public TabBar Tabs; }
         readonly Stack<Scope> _scopes = new Stack<Scope>();
 
+        /// 1 on a screen, 2 with a dialog open over it.
+        public int Depth => _scopes.Count;
         public UiControl Focused => _scopes.Count > 0 ? _scopes.Peek().Focused : null;
 
         /// Starts a screen (or, on top of it, a dialog): only controls under `root` take the focus until Pop.

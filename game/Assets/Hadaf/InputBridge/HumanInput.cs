@@ -31,6 +31,11 @@ namespace Hadaf.InputBridge
         public PadMapping Pad;
 
         ActionButtons _latched;
+        bool _muted;
+
+        /// After a menu closes: the button that closed it must not also pass or shoot, so actions stay off
+        /// until every action button has been released once. Movement is not affected.
+        public void MuteUntilReleased() { _muted = true; _latched = ActionButtons.None; _shootStart = _pendingPower = -1f; }
         bool _padPausePrev, _padRestartPrev, _padPauseEdge, _padRestartEdge;
 
         bool PadReady => Pad != null && PadDevice != null && PadDevice.added;
@@ -97,6 +102,11 @@ namespace Hadaf.InputBridge
                     if (PadDown(Pad.pass)) h |= ActionButtons.Tackle;
                     if (PadDown(Pad.shoot)) h |= ActionButtons.SlideTackle;
                 }
+            }
+            if (_muted)
+            {
+                if (h == ActionButtons.None && !shootDown) _muted = false;
+                h = ActionButtons.None; shootDown = false;
             }
             return h;
         }

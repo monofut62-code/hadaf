@@ -20,6 +20,7 @@ namespace Hadaf.Modes
             var cl = CommandLine.Current;
             if (!cl.Has("camerashots") && !cl.Has("replayshots")) return;
             var c = new GameObject("CameraShots").AddComponent<CameraShots>();
+            DontDestroyOnLoad(c.gameObject);       // the player starts in the menu scene and then loads the match
             c._cams = cl.Has("camerashots") ? cl.Get("camerashots", "") : null;
             c._replays = cl.Has("replayshots") ? cl.Get("replayshots", "") : null;
         }

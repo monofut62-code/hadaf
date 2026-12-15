@@ -232,12 +232,15 @@ namespace Hadaf.Presentation
             }
         }
 
+        /// Draw the reference character when the flag is absent (matches started from the menu).
+        public static bool DefaultCharacters;
+
         public static bool CharactersRequested()
         {
             var a = Environment.GetCommandLineArgs();
             for (int i = 0; i + 1 < a.Length; i++)
                 if (string.Equals(a[i], "-characters", StringComparison.OrdinalIgnoreCase)) return string.Equals(a[i + 1], "ref", StringComparison.OrdinalIgnoreCase);
-            return false;
+            return DefaultCharacters;
         }
 
         public Transform Ball => _ball;

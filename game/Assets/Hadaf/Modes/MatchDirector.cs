@@ -12,6 +12,7 @@ using Hadaf.Presentation;
 using Hadaf.Sim;
 using Hadaf.Sim.AI;
 using Hadaf.Sim.Data;
+using Hadaf.Sim.Diagnostics;
 using Hadaf.Sim.Events;
 using Hadaf.Sim.Input;
 using Hadaf.Sim.Match;
@@ -61,6 +62,21 @@ namespace Hadaf.Modes
         int _replayMismatches = -1;
         bool _saved;
         string _bannerKey; float _bannerUntil;
+
+        /// The match the menus asked for; null when the player was started straight into a match by a flag.
+        /// With a request, pausing, restarting and full time belong to the menus (GameFlow).
+        public MatchRequest Request { get; private set; }
+        public bool MenuOwned => Request != null;
+        /// Set while the human wants the pause menu (MenuOwned only); GameFlow answers with Resume or by leaving.
+        public event Action PauseOpened;
+        public MatchReport Report { get; private set; }
+        public ulong Seed => _seed;
+        /// True while a goal replay is running or about to.
+        public bool ReplayPending => _rpGoalTick >= 0;
+        int _resumeFrame = -1;
+
+        /// Closes the pause menu. The key that closed it is ignored by the match.
+        public void Resume() { Paused = false; _resumeFrame = Time.frameCount; _acc = 0f; _input.MuteUntilReleased(); }
 
         public Replay Recording => _record;
         /// Where the last recording was written (null until saved).
@@ -121,9 +137,11 @@ namespace Hadaf.Modes
         {
             _cl = CommandLine.Current;
             _cfg = ConfigSource.LoadSim();
+            Request = _cl.Has("replay") ? null : GameFlow.Request;
+            if (MenuOwned) { _cfg.Clock.MatchHalfSeconds = Request.HalfSeconds; _difficulty = Request.Difficulty; }
             if (_cl.Has("halfseconds")) _cfg.Clock.MatchHalfSeconds = (int)_cl.Get("halfseconds", (float)_cfg.Clock.MatchHalfSeconds);
             if (_cl.Has("difficulty")) _difficulty = Math.Max(1, Math.Min(5, (int)_cl.Get("difficulty", 3f)));
-            _teams = MatchTeams.FromJson(ConfigSource.Read("teams/graybox.json"));
+            _teams = MatchTeams.FromJson(ConfigSource.Read($"teams/{(MenuOwned ? Request.Teams : "graybox")}.json"));
             QualitySettings.vSyncCount = 1;
             Application.targetFrameRate = -1;
             if (_cl.Has("replay"))
@@ -135,11 +153,12 @@ namespace Hadaf.Modes
                 if (_cl.Has("verify")) { MaxTicksPerFrame = 100000; QualitySettings.vSyncCount = 0; }
                 NewMatch(_replay.Seed);
             }
+            else if (MenuOwned) { NewMatch(Request.Seed != 0 ? Request.Seed : (ulong)DateTime.UtcNow.Ticks); Paused = true; }   // GameFlow starts it when the loading screen goes
             else NewMatch(_cl.Has("seed") ? _cl.Get("seed", 1UL) : (ulong)DateTime.UtcNow.Ticks);
             if (_cl.Has("noreplays") || _cl.Has("verify") || Application.isBatchMode) InstantReplays = false;
-            if (BroadcastCamera && _cl.Has("camera"))
+            if (BroadcastCamera && (_cl.Has("camera") || MenuOwned))
             {
-                string want = _cl.Get("camera", "broadcast").ToLowerInvariant();
+                string want = _cl.Get("camera", MenuOwned ? Request.Camera : "broadcast").ToLowerInvariant();
                 foreach (var m in BroadcastCamera.Selectable) if (m.ToString().ToLowerInvariant() == want) BroadcastCamera.SetMode(m);
             }
         }
@@ -226,6 +245,7 @@ namespace Hadaf.Modes
             // Shirt names: the players' fictional names from the English table (printed in Latin capitals).
             var shirtNames = Hadaf.Localisation.StringTable.FromJson(ConfigSource.Read("loc/en.json"));
             View.ShirtName = i => shirtNames.Strings.TryGetValue(Sim.Teams.Players[i].NameKey ?? "", out var n) ? n : null;
+            Report = new MatchReport(Sim);
             View.Bind(Sim);
             if (_audio == null && !MatchAudio.Disabled())
             {
@@ -240,7 +260,7 @@ namespace Hadaf.Modes
             else if (_audio) _audio.Bind(Sim, null);
             if (BroadcastCamera) BroadcastCamera.Target = View.Ball;
             if (Hud) Hud.SetTeams(_teams.HomeClubKey, _teams.AwayClubKey);
-            _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = "graybox", Difficulty = _difficulty };
+            _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = MenuOwned ? Request.Teams : "graybox", Difficulty = _difficulty };
             _saved = false; _acc = 0f; Paused = false;
             _rpPass = 0; _rpGoalTick = -1;
         }
@@ -260,7 +280,7 @@ namespace Hadaf.Modes
             if (_audio) { _audio.Paused = Paused; _audio.InReplay = _rpPass != 0; }
             if (_replay == null)
             {
-                if (WatchPads)
+                if (WatchPads && !(MenuOwned && Paused))
                 {
                     WatchForPads();
                     if (Setup == null && HumanInput.SetupPressed())
@@ -280,13 +300,20 @@ namespace Hadaf.Modes
                     if (RunInstantReplay(Time.unscaledDeltaTime, skip)) { UpdateHud(now); return; }
                 }
                 CameraKeys();
-                if (_input.PausePressed() && Sim.Period != Period.FullTime) Paused = !Paused;
-                if ((Paused || Sim.Period == Period.FullTime) && _input.RestartPressed()) NewMatch((ulong)DateTime.UtcNow.Ticks);
-                if (HumanInput.LanguagePressed() && Hud) Hud.ToggleLanguage();
+                if (MenuOwned)
+                {
+                    if (!Paused && Time.frameCount != _resumeFrame && Sim.Period != Period.FullTime && _input.PausePressed()) { Paused = true; PauseOpened?.Invoke(); }
+                }
+                else
+                {
+                    if (_input.PausePressed() && Sim.Period != Period.FullTime) Paused = !Paused;
+                    if ((Paused || Sim.Period == Period.FullTime) && _input.RestartPressed()) NewMatch((ulong)DateTime.UtcNow.Ticks);
+                }
+                if (HumanInput.LanguagePressed() && Hud && !(MenuOwned && Paused)) Hud.ToggleLanguage();
                 int c0 = Sim.ControlledBy(0);
                 _input.Attacking = c0 >= 0 && (Sim.Possessor >= 0 && Sim.Players[Sim.Possessor].Side == Sim.Players[c0].Side
                                                || Sim.KeeperHolding >= 0 && Sim.Players[Sim.KeeperHolding].Side == Sim.Players[c0].Side);
-                _input.Poll(now);
+                if (!(MenuOwned && Paused)) _input.Poll(now);
             }
 
             if (_replay != null) CameraKeys();
@@ -353,6 +380,7 @@ namespace Hadaf.Modes
             ulong h = Sim.StateHash();
             if (_replay != null) { if (h != _replay.Hashes[next - 1]) { if (_replayMismatches == 0) Debug.LogError($"HADAF_REPLAY first mismatch at tick {next}"); _replayMismatches++; } }
             else _record.Add(cmd, h);
+            Report.Observe();
             View.Capture();
         }
 
@@ -373,7 +401,8 @@ namespace Hadaf.Modes
             if (!Hud) return;
             Hud.SetScore(Sim.HomeGoals, Sim.AwayGoals);
             int elapsed = Sim.Period == Period.FullTime ? 2 * Sim.HalfTicks : ((int)Sim.Period - 1) * Sim.HalfTicks + Sim.PeriodTick;
-            int seconds = elapsed / Sim.Config.Clock.GameplayHz;
+            // From the menus the clock counts football minutes (45 a half) whatever the half length.
+            int seconds = MenuOwned ? (int)(elapsed * 2700L / Sim.HalfTicks) : elapsed / Sim.Config.Clock.GameplayHz;
             Hud.SetClock((int)Sim.Period, seconds);
             string banner = null;
             if (Sim.Period == Period.FullTime) banner = "hud.full_time";
@@ -381,7 +410,7 @@ namespace Hadaf.Modes
             else if (_bannerKey != null && now < _bannerUntil) banner = _bannerKey;
             else if (Sim.RestartPending) banner = RestartKey(Sim.LastRestart.Type);
             Hud.SetBanner(banner);
-            Hud.SetPaused(Paused);
+            Hud.SetPaused(Paused && !MenuOwned);
             Hud.SetCharge(_input.Charge(now));
         }
 

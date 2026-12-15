@@ -59,5 +59,12 @@ Each screen also gets a heuristic review against the ten usability heuristics (N
 - **Tokens** are in C# (`UiPalette`, `UiContext`), not USS variables. The RTL mirror (`RtlMirror`) works on inline styles, so one source in code keeps both directions in step.
 - **`UiContext`** carries the language, palette, text scale, reduce-motion and last input device. A screen is rebuilt when one of them changes.
 - **Controls:** `UiButton`, `UiTile`, `UiOption`, `UiToggle`, `UiSlider`, `TabBar`, `UiDialog`, `UiHintBar`, `UiGlyph`. A list is a column of rows, inside a `ScrollView` when it is long.
-- **`FocusNav`** moves the focus by position on screen. Devices send it `NavCommand`s, so unmapped generic pads work the same way. The keyboard and pad are connected to it in P2; the mouse works now.
+- **`FocusNav`** moves the focus by position on screen. Devices send it `NavCommand`s, so unmapped generic pads work the same way. `MenuInput` connects the keyboard, standard gamepads and generic controllers (held directions repeat); the mouse works through the panel.
 - **Checks:** `UiKitTests` (contrast, focus movement, RTL values, dialogs) and `tools/ci/run-ui-shots.ps1` (pictures in `captures/m5/ui` at 720p, 1280x800, 1080p and 2160p; `UiAudit` looks for cut or overlapping text; mouse events).
+
+## 6. Shell (`game/Assets/Hadaf/Modes/Shell`)
+
+- **`GameFlow`** is the one scene manager: title, menu, loading, playing, paused, results. It takes a `MatchRequest` into the match scene and gives a `MatchResult` back. A match flag on the command line skips it.
+- **`MenuHost`** draws a stack of `MenuScreen`s and sends them input. A screen holds only its data and is built again when the language, device or text size changes.
+- **Guards:** the button that closes a menu does not also play the ball; leaving or restarting a match and quitting ask first, with the focus on Cancel.
+- **Check:** `tools/ci/run-shell.ps1` plays the whole loop with four devices, audits every screen in both languages at 100 % and 150 % text, and replays the menu match headless.

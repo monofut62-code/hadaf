@@ -15,12 +15,17 @@ namespace Hadaf.Presentation
     {
         public static string Lighting { get; private set; } = "";
         public static string Quality { get; private set; } = "";
+        /// What the next match scene uses when the flags are absent (set from the match request; empty = unchanged look).
+        public static string DefaultLighting = "", DefaultQuality = "";
+        static RenderPipelineAsset _project; static UniversalRenderPipelineAsset _clone;
 
         void Awake()
         {
             var args = Environment.GetCommandLineArgs();
             string Arg(string k) { for (int i = 0; i < args.Length - 1; i++) if (args[i] == "-" + k) return args[i + 1].ToLowerInvariant(); return ""; }
             Lighting = Arg("lighting"); Quality = Arg("quality");
+            if (Lighting == "") Lighting = DefaultLighting;
+            if (Quality == "") Quality = DefaultQuality;
             if (Lighting != "") ApplyLighting(Lighting);
             if (Quality != "") ApplyQuality(Quality);
             if (Lighting != "" || Quality != "") Debug.Log($"HADAF_LOOK lighting={(Lighting == "" ? "default" : Lighting)} quality={(Quality == "" ? "default" : Quality)}");
@@ -75,9 +80,12 @@ namespace Hadaf.Presentation
 
         static void ApplyQuality(string preset)
         {
-            var src = (QualitySettings.renderPipeline ? QualitySettings.renderPipeline : GraphicsSettings.defaultRenderPipeline) as UniversalRenderPipelineAsset;
+            // Always from the project's asset: a second match must not clone the first match's clone.
+            if (!_project) _project = QualitySettings.renderPipeline ? QualitySettings.renderPipeline : GraphicsSettings.defaultRenderPipeline;
+            var src = _project as UniversalRenderPipelineAsset;
             if (!src) return;
-            var urp = Instantiate(src);
+            var old = _clone;
+            var urp = _clone = Instantiate(src);
             bool post; AntialiasingMode aa;
             switch (preset)
             {
@@ -93,6 +101,7 @@ namespace Hadaf.Presentation
             }
             GraphicsSettings.defaultRenderPipeline = urp;
             QualitySettings.renderPipeline = urp;
+            if (old) Destroy(old);
 
             foreach (var cam in FindObjectsByType<Camera>(FindObjectsSortMode.None))
             {

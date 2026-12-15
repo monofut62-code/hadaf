@@ -26,6 +26,10 @@ namespace Hadaf.UI
         string _periodKey = "hud.first_half", _bannerKey;
         int _hs, _as, _seconds;
 
+        public string Locale => _loc?.Table.Locale;
+        /// Hidden while a menu is over the match.
+        public void SetVisible(bool on) { if (_root != null) _root.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; }
+
         public Label HomeScore => _homeScore;
         public Label AwayScore => _awayScore;
         public Label Clock => _clock;

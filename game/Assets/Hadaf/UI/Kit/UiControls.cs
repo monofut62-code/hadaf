@@ -31,7 +31,8 @@ namespace Hadaf.UI
                 style.transitionTimingFunction = new List<EasingFunction> { new EasingFunction(EasingMode.EaseOut) };
             }
             generateVisualContent += Draw;
-            RegisterCallback<PointerEnterEvent>(_ => Nav?.Focus(this));
+            // Move, not enter: a new screen opening under a resting mouse must not take the focus from the pad.
+            RegisterCallback<PointerMoveEvent>(_ => Nav?.Focus(this));
             RegisterCallback<PointerDownEvent>(e =>
             {
                 if (!Enabled || e.button != 0) return;
@@ -124,6 +125,7 @@ namespace Hadaf.UI
                 ctx.Text(this, subtitle, UiContext.Body, primary ? TextColour : ctx.Colours.TextDim).style.whiteSpace = WhiteSpace.Normal;
             parent?.Add(this);
         }
+        protected override float FocusScale => Primary ? 1.01f : base.FocusScale;     // the large tile would cover the gap to its neighbours
         public override void Submit() => _action?.Invoke();
     }
 
