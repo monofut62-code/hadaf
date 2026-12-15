@@ -2,7 +2,7 @@
 
 Version 1.0 · Last reviewed 2026-12-15
 
-Status: **all eleven parts done 2026-12-15; waiting for the user to close the milestone.** Nobody but the automatic tests has played the M5 build yet.
+Status: **closed 2026-12-15 by the user's decision** ("كمل وكي تخلص أغلق M5"), tag `m5`. At that point only the automatic tests had played the M5 build; the gaps in §3 are carried over.
 
 ## 1. Criteria and evidence
 
@@ -20,7 +20,7 @@ Status: **all eleven parts done 2026-12-15; waiting for the user to close the mi
 
 ## 2. What M5 delivered (by commit)
 
-P1 design system (`a98c354`), P2 shell and flow (`e607818`), P3 clubs (`69aeea2`), P4 match settings (`1b3bff6`), P5 tournaments (`2d37982`), P6 leagues (`1589afc`), P7 penalty shootout (`95c181d`), P8 training (`315ccd9`), P9 settings (`9d2dec9`), P10 saves (`e2e0597`), P11 credits, measurements and this report.
+P1 design system (`a98c354`), P2 shell and flow (`e607818`), P3 clubs (`69aeea2`), P4 match settings (`1b3bff6`), P5 tournaments (`2d37982`), P6 leagues (`1589afc`), P7 penalty shootout (`95c181d`), P8 training (`315ccd9`), P9 settings (`9d2dec9`), P10 saves (`e2e0597`), P11 credits, measurements and this report (`99d9cf0`).
 
 Correction: the test run recorded with P8 says 244 .NET tests. Eleven of them were the settings tests of P9, already in the folder but not in that commit.
 
