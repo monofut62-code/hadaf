@@ -8,7 +8,8 @@
         "Hadaf.CameraRig",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime",
-        "Hadaf.Animation"
+        "Hadaf.Animation",
+        "Hadaf.Audio"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

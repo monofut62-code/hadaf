@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.IO;
 using System.Text;
+using Hadaf.Audio;
 using Hadaf.CameraRig;
 using Hadaf.InputBridge;
 using Hadaf.Platform;
@@ -33,6 +34,7 @@ namespace Hadaf.Modes
     ///   -lang ar          HUD language
     ///   -camera name      first camera: broadcast, tele, dynamic, endtoend, pro (C / right stick cycles in play)
     ///   -noreplays        no instant goal replays (they are also off in -verify, batch mode and the input-driven tests)
+    ///   -audio off        no sound (also off in batch mode); -audiorecord file: write the mix to a WAV (level checks)
     public sealed class MatchDirector : MonoBehaviour
     {
         public MatchView View;
@@ -202,6 +204,7 @@ namespace Hadaf.Modes
             return true;
         }
         int _lastFed;
+        MatchAudio _audio;
 
         public void NewMatch(ulong seed)
         {
@@ -224,6 +227,17 @@ namespace Hadaf.Modes
             var shirtNames = Hadaf.Localisation.StringTable.FromJson(ConfigSource.Read("loc/en.json"));
             View.ShirtName = i => shirtNames.Strings.TryGetValue(Sim.Teams.Players[i].NameKey ?? "", out var n) ? n : null;
             View.Bind(Sim);
+            if (_audio == null && !MatchAudio.Disabled())
+            {
+                _audio = gameObject.AddComponent<MatchAudio>();
+                _audio.Bind(Sim, BroadcastCamera ? BroadcastCamera.GetComponent<Camera>() : null);
+                if (_cl != null && _cl.Has("audiorecord"))
+                {
+                    var listener = FindAnyObjectByType<AudioListener>();
+                    if (listener) listener.gameObject.AddComponent<AudioCapture>().Path = _cl.Get("audiorecord", "");
+                }
+            }
+            else if (_audio) _audio.Bind(Sim, null);
             if (BroadcastCamera) BroadcastCamera.Target = View.Ball;
             if (Hud) Hud.SetTeams(_teams.HomeClubKey, _teams.AwayClubKey);
             _record = new Replay { Seed = seed, HalfSeconds = _cfg.Clock.MatchHalfSeconds, Teams = "graybox", Difficulty = _difficulty };
@@ -243,6 +257,7 @@ namespace Hadaf.Modes
         {
             if (Sim == null) return;
             float now = Time.unscaledTime;
+            if (_audio) { _audio.Paused = Paused; _audio.InReplay = _rpPass != 0; }
             if (_replay == null)
             {
                 if (WatchPads)
@@ -349,6 +364,8 @@ namespace Hadaf.Modes
             bool ok = _replayMismatches == 0 && Sim.Tick == _replay.Ticks;
             Debug.Log($"HADAF_REPLAY ticks={Sim.Tick} expected={_replay.Ticks} mismatches={_replayMismatches} final={Sim.StateHash():x16} result={(ok ? "MATCH" : "DIFFER")}");
             if (_cl.Has("verify")) Application.Quit(ok ? 0 : 3);
+            var cap = FindAnyObjectByType<AudioCapture>();
+            if (cap) cap.SaveIn(4f);            // keep the final whistle in the recording
         }
 
         void UpdateHud(float now)

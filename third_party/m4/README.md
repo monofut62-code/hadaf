@@ -12,5 +12,6 @@ They are read-only. Never edit them: every change is made by scripts in `tools/b
 | `braingapps-male-base/` | Male Character Base – Rigged (Fab) | Braingapps | CC BY 4.0: credit required |
 | `paradoox-soccer-outfit-kit-01/` | Soccer Outfit Kit 01 (Fab) | Paradoox | Fab Standard licence |
 | `mixamo/` | Y Bot, Soccer Game Pack (54 clips), 15 single clips | Adobe Mixamo | Mixamo terms (royalty-free in games) |
+| `gregor-quendel-crowd/` | Free Crowd Cheering Sounds (11 MP3, OpenGameArt; downloaded by the user on 2026-12-15) | Gregor Quendel | CC BY 4.0: credit required |
 
 None of these files is shipped loose. They end up only inside the game build, as part of the player.

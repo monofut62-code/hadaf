@@ -8,6 +8,7 @@
         "Hadaf.Platform",
         "Hadaf.UI",
         "Hadaf.Presentation",
+        "Hadaf.Audio",
         "Hadaf.CameraRig",
         "Hadaf.InputBridge",
         "Hadaf.Localisation",

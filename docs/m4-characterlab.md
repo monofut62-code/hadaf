@@ -358,6 +358,27 @@ Date: 2026-12-14. `LookSettings` (presentation only) sits on the camera in the m
   - automatic preset choice from the hardware;
   - a settings menu (M5).
 
+## Audio (crowd, whistle, ball)
+
+Presentation only (`game/Assets/Hadaf/Audio/`): `MatchAudio` reads the simulation's state and listens to its events; it never writes to either. A recording replays to the same hash with sound on.
+
+- **Crowd: recorded loops mixed by what happens on the pitch** (`tools/unity/m4_stage_audio.py` cuts, loops and loudness-matches them into `HadafLocal/Audio`, kept local like the player assets):
+  - a murmur bed (Quendel "Ambience"), always on;
+  - a livelier layer (Quendel "Ambience and cheering") and a dense layer (indoor crowd, user-supplied) that rise as the ball nears either goal, and after a shot;
+  - the home end's chant (Quendel "Rhythmic cheering") and drums (user-supplied) while the home side has the ball in the opponents' half;
+  - the goal roar (Quendel "Strong cheering"; a shorter, quieter one when the away side scores), and a groan after a save or a shot that goes out for a goal kick or corner.
+- **Synthesised in code** (`SfxSynth`, original): the referee's pea whistle (short for fouls and offside, long for a card or penalty, two blasts at half time, three at full time, one as kick-offs and free kicks are taken), ball strikes in three strengths and a header, the woodwork's ring, the net, the ball bouncing. Strikes are panned and softened by their distance from the camera.
+- Pause lowers everything to 30 %. `-audio off` mutes the game; batch mode has no sound. `-audiorecord file` writes the mix to a WAV for level checks.
+- Import: Vorbis, compressed in memory (`Editor/AudioImport.cs`).
+- Not used: the Belgrano chant (a real club) and the hilltop recording (distant, with a hum). See `docs/asset-licence-log.md`.
+- **Checked (2026-12-15):**
+  - The seed-11 recording (2 × 60 s, one goal) replayed in the player with sound on and its mix recorded (`-audiorecord`): replay MATCH, final hash `3574f5cb3edde320` (the same as without sound).
+  - Events heard in that match: 128 strikes, 12 whistles, 1 net, 10 bounces, 1 goal roar, 1 groan. Whistles fall where the log puts the yellow card, the goal, half time (two blasts), the second-half kick-off and full time (three blasts).
+  - Mix: integrated -16.9 LUFS, peak -0.9 dBFS, no clipped samples. The goal roar is the loudest moment (-11.6 dBFS RMS). The first pass left the strikes buried under the crowd (33 transients more than 6 dB above the bed); after raising them, 63.
+  - `tools/ci/run-match.ps1 -SkipBuild` PASS; simulation 173/0, EditMode 14/0.
+  - **Cost, on mains, Blender open** (characters, medium, 1920×1080, 20 s): sound on 89.0 / 88.6 / 88.9 average FPS, sound off 88.8 / 89.2. Sound costs nothing measurable. The whole machine ran slower than at the crowd stage (GPU 10.8 ms against 9.2 ms, with sound off too), so these runs do not replace the earlier numbers. The final M4 budget check is to be run with nothing else open.
+  - Listening copy (local, not in git): `captures/m4/look/match_audio_seed11.ogg`.
+
 ## Problems found and fixed during the run
 
 - **Edit-mode PlayableGraph did not pose the joints.** It moved only the root and left the bones at rest. Shown by a probe on 2026-12-14. The tests use `AnimationClip.SampleAnimation` instead. The lab scene's `LabClipPlayer` runs in Play mode, where the graph works normally.

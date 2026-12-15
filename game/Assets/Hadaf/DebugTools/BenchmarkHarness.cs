@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using Hadaf.Audio;
 using Hadaf.Platform;
 using Hadaf.Presentation;
 using Hadaf.Sim.Data;
@@ -59,6 +60,8 @@ namespace Hadaf.DebugTools
             _bot = new ScriptedBot(9);
             View.Bind(Sim);
             if (BroadcastCamera) BroadcastCamera.Target = View.Ball;
+            // The match sound runs in the benchmark too (M4 budget includes audio); -audio off measures without it.
+            if (!MatchAudio.Disabled()) gameObject.AddComponent<MatchAudio>().Bind(Sim, BroadcastCamera ? BroadcastCamera.GetComponent<Camera>() : null);
             Application.targetFrameRate = -1;
             QualitySettings.vSyncCount = 0;
             _setupMs = (float)sw.Elapsed.TotalMilliseconds;
@@ -162,6 +165,7 @@ namespace Hadaf.DebugTools
                 ("render_scale", F(QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp ? urp.renderScale : 1f)),
                 ("render_pipeline", S(GraphicsSettings_Current())),
                 ("quality_level", S(QualitySettings.names[QualitySettings.GetQualityLevel()])),
+                ("audio", S(MatchAudio.Disabled() ? "off" : "on")),
                 ("scene", S("graybox match: pitch, goal frames, 22 players, ball; scripted bot")),
                 ("seed", _seed.ToString(inv)),
                 ("warmup_s", F(_warm)),
