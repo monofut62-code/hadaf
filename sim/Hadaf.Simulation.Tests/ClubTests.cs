@@ -11,15 +11,15 @@ using NUnit.Framework;
 
 namespace Hadaf.Sim.Tests
 {
-    /// M5 P3: the 16 fictional clubs (data/teams/clubs.json) and the kit clash rules.
+    /// M5 P3: the 20 fictional clubs (data/teams/clubs.json) and the kit clash rules.
     public class ClubTests
     {
         static string Read(string f) => File.ReadAllText(Path.Combine(TestUtil.RepoRoot, "data", f));
         static readonly ClubDatabase Db = ClubDatabase.FromJson(Read("teams/clubs.json"), Read("teams/formations.json"));
 
-        [Test] public void SixteenClubsWithFullSquads()
+        [Test] public void TwentyClubsWithFullSquads()
         {
-            Assert.That(Db.Clubs.Count, Is.EqualTo(16));
+            Assert.That(Db.Clubs.Count, Is.EqualTo(20));
             Assert.That(Db.Clubs.Select(c => c.Id), Is.Unique);
             foreach (var c in Db.Clubs)
             {

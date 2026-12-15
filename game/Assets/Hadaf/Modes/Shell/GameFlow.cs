@@ -55,6 +55,7 @@ namespace Hadaf.Modes
         public string Lighting = "day", Quality = "medium", Camera = "broadcast";
         public ulong Seed;                          // 0: from the clock
         public Fixture Fixture;                     // the competition match this is, or null
+        public CompetitionRun Run;                  // and the competition
         public MatchRequest With(ClubMatch clubs) { var r = (MatchRequest)MemberwiseClone(); r.Teams = clubs.ToString(); return r; }
         public MatchTeams LoadTeams() => ClubMatch.Parse(Teams).LineUps();
     }
@@ -95,8 +96,10 @@ namespace Hadaf.Modes
         public readonly ClubMatch Clubs = new ClubMatch();
         /// The match settings, kept the same way.
         public readonly MatchRequest Setup = new MatchRequest();
-        /// The tournament being played, or the last one finished.
-        public TournamentRun Cup { get; private set; }
+        /// The tournament and the league being played, or the last ones finished.
+        public CompetitionRun Cup { get; private set; }
+        public CompetitionRun League { get; private set; }
+        public bool Unsaved => Cup != null && !Cup.C.Over || League != null && !League.C.Over;
         /// From the choice in the menu to the first frame of play.
         public float LastLoadSeconds { get; private set; }
 
@@ -135,17 +138,19 @@ namespace Hadaf.Modes
         /// The friendly chosen on the team and match settings screens.
         public void StartNext() => StartMatch(Setup.With(Clubs));
 
-        public void StartTournament(TournamentRun run)
+        public void StartCompetition(CompetitionRun run)
         {
-            Cup = run;
-            ToCup();
+            if (run.C is Tournament) Cup = run; else League = run;
+            ToCompetition(run);
         }
 
-        /// The tournament screen over the main menu.
-        void ToCup()
+        public CompetitionScreen ScreenOf(CompetitionRun run) => run.C is Tournament ? (CompetitionScreen)new TournamentScreen(this, run) : new LeagueScreen(this, run);
+
+        /// The competition's screen over the main menu.
+        void ToCompetition(CompetitionRun run)
         {
             ToMainMenu();
-            Menu.Open(new TournamentScreen(this, Cup));
+            Menu.Open(ScreenOf(run));
         }
 
         public void StartMatch(MatchRequest rq)
@@ -212,9 +217,9 @@ namespace Hadaf.Modes
         IEnumerator Unload()
         {
             _busy = true;
-            bool cup = Request.Fixture != null;
+            var run = Request.Run;
             LeaveMatch();
-            if (cup) ToCup(); else ToMainMenu();
+            if (run != null) ToCompetition(run); else ToMainMenu();
             yield return SceneManager.LoadSceneAsync("Shell");
             Menu.WatchPads = true;
             _busy = false;
@@ -231,19 +236,20 @@ namespace Hadaf.Modes
 
         void Update()
         {
-            if (Cup != null && Cup.Poll() && Menu.Current is TournamentScreen)
-            {
-                // When the round is complete the focus goes to the next thing to do, not to the button it was pushed to.
-                if (Cup.Busy) Menu.Redraw(); else Menu.Refresh();
-            }
+            foreach (var run in new[] { Cup, League })
+                if (run != null && run.Poll() && Menu.Current is CompetitionScreen s && s.Run == run)
+                {
+                    // When the round is complete the focus goes to the next thing to do, not to the button it was pushed to.
+                    if (run.Busy) Menu.Redraw(); else Menu.Refresh();
+                }
             if (At != Stage.Playing || Match.Sim.Period != Period.FullTime || Match.ReplayPending) return;
             _overFor += Time.unscaledDeltaTime;
             if (_overFor < ResultsDelay) return;
             LastResult = new MatchResult { Request = Request, Teams = Match.Sim.Teams, Report = Match.Report, Score = HeadlessMatch.Score(Match.Sim, Match.Seed), Seed = Match.Seed, RecordingPath = Match.RecordingPath };
             if (Request.Fixture != null)
             {
-                Cup.T.Record(Request.Fixture, LastResult.Score);
-                Cup.PlayOthers();                                        // while the player looks at the result
+                Request.Run.C.Record(Request.Fixture, LastResult.Score);
+                if (Request.Run.C.Round == Request.Fixture.Round) Request.Run.PlayRound();                                        // while the player looks at the result
             }
             At = Stage.Results;
             if (Match.Hud) { Menu.SetLocale(Match.Hud.Locale); Match.Hud.SetVisible(false); }

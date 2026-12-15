@@ -191,7 +191,7 @@ namespace Hadaf.Modes
         readonly GameFlow _flow;
         public MainMenuScreen(GameFlow flow) { _flow = flow; }
 
-        public override void Cancel() => Host.Ask("menu.quit.title", _flow.Cup != null && !_flow.Cup.T.Over ? "cup.quit.body" : "menu.quit.body", "menu.quit", _flow.QuitGame);
+        public override void Cancel() => Host.Ask("menu.quit.title", _flow.Unsaved ? "cup.quit.body" : "menu.quit.body", "menu.quit", _flow.QuitGame);
 
         public override UiControl Build(UiContext ctx, VisualElement root)
         {
@@ -224,9 +224,10 @@ namespace Hadaf.Modes
                 if (action == null) t.SetEnabledState(false);      // its part of M5 is not built yet
             }
             string later = L.Get("ui.later");
-            var cup = _flow.Cup;
-            string cupLine = cup == null || cup.T.Over ? L.Get("menu.tournament.sub") : TournamentScreen.RoundName(L, cup.T, cup.T.Round);
-            var r1 = Row(); Tile(r1, "menu.tournament", cupLine, () => Host.Open(cup == null ? (MenuScreen)new TournamentSetupScreen(_flow) : new TournamentScreen(_flow, cup)), true); Tile(r1, "menu.league", later, null, false);
+            string Stage(CompetitionRun run, string none) => run == null || run.C.Over ? L.Get(none) : _flow.ScreenOf(run).RoundName(L, run.C.Round);
+            System.Action To(CompetitionRun run, System.Func<MenuScreen> setup) => () => Host.Open(run == null ? setup() : _flow.ScreenOf(run));
+            var r1 = Row(); Tile(r1, "menu.tournament", Stage(_flow.Cup, "menu.tournament.sub"), To(_flow.Cup, () => new TournamentSetupScreen(_flow)), true);
+            Tile(r1, "menu.league", Stage(_flow.League, "menu.league.sub"), To(_flow.League, () => new LeagueSetupScreen(_flow)), false);
             var r2 = Row(); Tile(r2, "menu.penalties", later, null, true); Tile(r2, "menu.training", later, null, false);
             var r3 = Row(true); Tile(r3, "menu.settings", later, null, true); Tile(r3, "menu.quit", null, Cancel, false);
 

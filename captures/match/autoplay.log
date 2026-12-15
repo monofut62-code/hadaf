@@ -23,7 +23,7 @@ Direct3D:
     VRAM:     8013 MB
     Driver:   32.0.101.7076
 Begin MonoManager ReloadAssembly
-- Finished resetting the current domain, in  0.008 seconds
+- Finished resetting the current domain, in  0.011 seconds
 [Physics::Module] Selected backend (deferred post-plugins).
 [Physics::Module] Name: PhysX
 [Physics::Module] Id: 0xf2b8ea05
@@ -33,20 +33,20 @@ Begin MonoManager ReloadAssembly
 <RI> Initializing input.
 Using Windows.Gaming.Input
 <RI> Input initialized.
-UnloadTime: 4.571900 ms
+UnloadTime: 3.254900 ms
 Unloading 6 Unused Serialized files (Serialized files now loaded: 0)
-UnloadTime: 0.499600 ms
-Unloading 6 unused Assets to reduce memory usage. Loaded Objects now: 1698.
-Total: 1.765200 ms (FindLiveObjects: 0.294200 ms CreateObjectMapping: 0.055300 ms MarkObjects: 1.354900 ms  DeleteObjects: 0.038600 ms)
+UnloadTime: 0.502900 ms
+Unloading 6 unused Assets to reduce memory usage. Loaded Objects now: 1701.
+Total: 2.148800 ms (FindLiveObjects: 0.115000 ms CreateObjectMapping: 0.038800 ms MarkObjects: 1.938500 ms  DeleteObjects: 0.036000 ms)
 
 HADAF_MATCH teams=graybox side=Home seed=7 half=60 difficulty=3
 HADAF_CROWD people=28508 seats=36355 chunks=30
 HADAF_STADIUM built loop=150 tris=39166
 HADAF_AUDIO crowd_clips=8/8 synth=9 rate=48000
-HADAF_AUDIO_STATS kicks=129 whistles=6 posts=0 nets=0 bounces=11 cheers=0 reactions=1
-HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.hadafreplay ticks=7200 final=95ecff96c8dde1af
+HADAF_AUDIO_STATS kicks=118 whistles=8 posts=0 nets=0 bounces=11 cheers=0 reactions=1
+HADAF_RECORD path=C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.hadafreplay ticks=7200 final=fedb0f5090506844
 HADAF_FUNC done: C:\Users\ayoub\Documents\Claude\Football-Game\captures\match\autoplay.txt
-HADAF_AUDIO_STATS kicks=129 whistles=6 posts=0 nets=0 bounces=11 cheers=0 reactions=1
+HADAF_AUDIO_STATS kicks=118 whistles=8 posts=0 nets=0 bounces=11 cheers=0 reactions=1
 [Physics::Module] Cleanup current backend.
 [Physics::Module] Id: 0xf2b8ea05
 Input System module state changed to: ShutdownInProgress.

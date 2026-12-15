@@ -151,7 +151,7 @@ namespace Hadaf.Sim.Tests
 
         // ---- tournaments
 
-        static void PlayRound(Tournament t, Func<Fixture, MatchScore> play) { int r = t.Round; foreach (var f in t.InRound(r).ToList()) t.Record(f, play(f)); }
+        static void PlayRound(Contest t, Func<Fixture, MatchScore> play) { int r = t.Round; foreach (var f in t.InRound(r).ToList()) t.Record(f, play(f)); }
 
         [TestCase(4, 2)] [TestCase(8, 3)] [TestCase(16, 4)]
         public void CupBracketAdvances(int n, int rounds)
@@ -235,6 +235,56 @@ namespace Hadaf.Sim.Tests
             string a = Run(true);
             TestContext.Out.WriteLine(a);
             Assert.AreEqual(a, Run(false), "the same results in any order");
+        }
+
+        // ---- leagues
+
+        [TestCase(4, false, 3)] [TestCase(5, true, 10)] [TestCase(20, true, 38)]
+        public void LeagueRoundsAndTable(int n, bool twice, int rounds)
+        {
+            var t = new League(Ids(n), Ids(n)[1], 11, twice);
+            Assert.AreEqual(rounds, t.Rounds); CollectionAssert.AreEquivalent(Ids(n), t.Clubs);
+            Assert.Throws<InvalidOperationException>(() => t.Record(t.InRound(1).First(), S(0, 0)), "rounds are played in order");
+            var rng = new DetRng(3);
+            while (!t.Over)
+            {
+                Assert.IsTrue(t.HumanIn); Assert.IsNull(t.Champion);
+                Assert.IsTrue(t.InRound(t.Round).All(f => !f.Knockout));
+                PlayRound(t, f => S(rng.Range(0, 4), rng.Range(0, 4)));
+            }
+            var table = t.Table();
+            Assert.IsTrue(table.All(r => r.Played == (n - 1) * (twice ? 2 : 1)));
+            Assert.AreEqual(0, table.Sum(r => r.Difference)); Assert.AreEqual(table.Sum(r => r.Won), table.Sum(r => r.Lost));
+            Assert.That(table.Select(r => r.Points), Is.Ordered.Descending);
+            Assert.AreEqual(table[0].Club, t.Champion); Assert.IsFalse(t.HumanIn);
+        }
+
+        [Test] public void PointsForAWinAreARule()
+        {
+            var two = new League(Ids(4), Ids(4)[0], 1, false, 2);
+            while (!two.Over) PlayRound(two, f => S(1, 0));
+            Assert.IsTrue(two.Table().All(r => r.Points == 2 * r.Won + r.Drawn)); Assert.AreEqual(12, two.Table().Sum(r => r.Points));
+            Assert.Throws<ArgumentException>(() => new League(Ids(3), Ids(3)[0], 1));
+        }
+
+        [Test] public void AWholeSeasonRunsHeadlessAndRepeats()
+        {
+            string Run()
+            {
+                var t = new League(Ids(20), Ids(20)[0], 2026);
+                while (!t.Over)
+                {
+                    var f = t.InRound(t.Round).ToList(); var s = new MatchScore[f.Count];
+                    var cfg = f.Select(_ => { var c = TestUtil.LoadConfig(); c.Clock.MatchHalfSeconds = 300; return c; }).ToArray();
+                    Parallel.For(0, f.Count, i => s[i] = HeadlessMatch.Play(cfg[i], Db, f[i]));
+                    for (int i = 0; i < f.Count; i++) t.Record(f[i], s[i]);
+                }
+                Assert.AreEqual(380, t.Fixtures.Count);
+                return string.Join("\n", t.Table().Select((r, i) => $"{i + 1,2} {r.Club,-16} {r.Played} {r.Won} {r.Drawn} {r.Lost} {r.For}:{r.Against} {r.Points}"));
+            }
+            string a = Run();
+            TestContext.Out.WriteLine(a);
+            Assert.AreEqual(a, Run());
         }
 
         [Test, Explicit("timing and scores at several half lengths")]

@@ -1,4 +1,4 @@
-"""Writes the 16 fictional clubs: data/teams/clubs.json, and their club and player names in data/loc/{en,ar}.json.
+"""Writes the 20 fictional clubs: data/teams/clubs.json, and their club and player names in data/loc/{en,ar}.json.
 
 Original Hadaf data, made from syllables and tables in this file; no real club or player. Seeded: the same file comes
 out every time. The club and player names of the M2 line-ups (atlas, wadi) are kept as they are.
@@ -41,6 +41,8 @@ Estrada Tevez Milito Aldero Dudero Nilino Calino Stadler Bradberg Dalberg Torber
 Desailly Deschamps Laudrup Seydou Boufal Boumaro Nouri Saadi Beldouni Marlino Casemiro Marcelo Modric Kante Pogba Mbappe Zidane Henry Benzema
 Reus Muller Neuer Kroos Messi Neymar Vinicius Xavi Iniesta Puyol Ramos Pique Buffon Pirlo Totti Baggio Maldini Milmark Laporte Hamsik
 Lozano Gautier Deschamp Lamont Milanov Adetola Monnard Arnard Sernard Linnar Cavante Camondo Yandu Radenko Halvin Torenko""".split()}
+# The same for names that only came up with the clubs added later: taken out when drawn, so earlier squads keep theirs.
+BLOCKED_LATER = {"hamrouni", "milnar", "lingren", "marzano", "alzano", "cadero"}
 
 # ---- clubs. Kit: pattern, shirt, second (pattern) colour, trim, shorts, socks.
 W, K = "F0F0EC", "16181C"
@@ -81,6 +83,15 @@ CLUBS = [  # id, en, ar, strength (added to every attribute), formation, name st
      [plain("D3202E", W, W), WHITE("D3202E"), plain("20242C", "D3202E", "20242C")]),
     ("harrowmere", "Harrowmere", "هارومير", -5, "5-3-2", ("north", "iberia"),
      [kit("stripes", "1B2C5E", "F0C419", W, "1B2C5E", "1B2C5E"), WHITE("1B2C5E"), plain("C23B22", W, W)]),
+    # M5 P6: a league can hold 20. New clubs go at the end, so the squads above stay as they are.
+    ("brackwater", "Brackwater", "براكووتر", -2, "4-2-3-1", ("north", "west"),
+     [plain("F08FB4", K, K), plain("1C2340", "F08FB4", "1C2340"), WHITE("F08FB4")]),
+    ("calderosa", "Calderosa", "كالديروسا", 2, "4-4-2", ("iberia",),
+     [kit("hoops", "B5202A", "F2C230", "F2C230", "B5202A", "B5202A"), WHITE("B5202A"), plain("1F2A30", "F2C230", "1F2A30")]),
+    ("saffron_bay", "Saffron Bay", "خليج الزعفران", 1, "4-3-3", ("maghreb", "gaul"),
+     [kit("halves", "F2A81E", "1E4FA8", W, "1E4FA8", "F2A81E"), WHITE("1E4FA8"), plain("3A1238", "F2A81E", "3A1238")]),
+    ("sandrova", "Sandrova", "ساندروفا", -3, "3-5-2", ("north", "iberia"),
+     [kit("band", "C9D6DE", "2F5D50", "2F5D50", "2F5D50", "C9D6DE"), plain("3B7A66", "F0F0EC", "2F5D50"), plain("E0662A", W, W)]),
 ]
 
 ATTRS = ["acceleration", "sprintSpeed", "agility", "balance", "ballControl", "shortPassing", "longPassing", "finishing", "shotPower", "standingTackle", "slidingTackle"]
@@ -107,7 +118,7 @@ def main():
         for style in rnd.sample(styles, len(styles)) + [s for s in STYLES if s not in styles]:
             while pools[style]:
                 en, ar = pools[style].pop()
-                if en.lower() in used["en"] or ar in used["ar"]: continue
+                if en.lower() in used["en"] | BLOCKED_LATER or ar in used["ar"]: continue
                 used["en"].add(en.lower()); used["ar"].add(ar)
                 return en, ar
         raise SystemExit("out of names")
