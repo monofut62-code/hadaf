@@ -7,21 +7,54 @@ namespace Hadaf.Sim.Street
     {
         void Separate()
         {
-            for (int i = 0; i < Count; i++)
-                for (int j = i + 1; j < Count; j++)
-                {
-                    var a = Players[i]; var b = Players[j];
-                    if (a.Act == StreetAct.Skill || b.Act == StreetAct.Skill) continue;      // a dodge slips past
-                    var d = (b.Pos - a.Pos).Flat; float l = d.Length;
-                    if (l >= T.BodyGap) continue;
-                    var n = l > 1e-3f ? d / l : new Vec3(0f, 0f, 1f);
-                    // The man on the ball holds his ground; it is the other who gives way.
-                    float share = Owner == i ? T.CarrierShare : Owner == j ? 1f - T.CarrierShare : 0.5f, push = T.BodyGap - l;
-                    a.Pos = Inside(a.Pos - n * (push * share), 0.4f); b.Pos = Inside(b.Pos + n * (push * (1f - share)), 0.4f);
-                    // And they do not run on through each other: the speed at which they close is lost.
-                    float vn = Vec3.Dot(b.Vel - a.Vel, n);
-                    if (vn < 0f) { a.Vel += n * (vn * share); b.Vel -= n * (vn * (1f - share)); }
-                }
+            // Several passes: in a crowd, moving two apart pushes one of them into a third.
+            for (int pass = 0; pass < 4; pass++)
+                for (int i = 0; i < Count; i++)
+                    for (int j = i + 1; j < Count; j++) Part2(Players[i], Players[j], pass == 0);
+        }
+
+        /// Where the middle of him is for someone at `from`: a man on the floor is long, not round.
+        Vec3 Middle(StreetPlayer p, Vec3 from)
+        {
+            int since = Tick - p.ActTick;
+            bool flat = p.Act == StreetAct.Dive && Tick >= p.ActHit || p.Act == StreetAct.Catch && p.Kind == 1 && p.ActUntil - Tick > 16 || p.Act == StreetAct.Stumble && (p.Kind == 1 && p.ActUntil - Tick > 12 || p.Kind == 3 && since > 16 && p.ActUntil - Tick > 12);
+            return flat ? p.Pos + p.ActDir * Clamp(Vec3.Dot(from - p.Pos, p.ActDir), -0.55f, 0.6f) : p.Pos;
+        }
+
+        void Part2(StreetPlayer a, StreetPlayer b, bool first)
+        {
+            var d = (Middle(b, a.Pos) - Middle(a, b.Pos)).Flat; float l = d.Length, gap = T.BodyGap;
+            if (l >= gap) return;
+            // A dodge brushes past; a leg put in for the ball gets nearer than a body does.
+            if (a.Act == StreetAct.Skill || b.Act == StreetAct.Skill) gap = T.SkillGap; else if (a.Act == StreetAct.Tackle || b.Act == StreetAct.Tackle || Owner == a.Id || Owner == b.Id) gap = T.DuelGap;
+            if (l >= gap) return;
+            var n = l > 1e-3f ? d / l : new Vec3(0f, 0f, 1f);
+            // The man on the ball holds his ground; it is the other who gives way.
+            float share = Owner == a.Id ? T.CarrierShare : Owner == b.Id ? 1f - T.CarrierShare : 0.5f, push = gap - l;
+            a.Pos = Inside(a.Pos - n * (push * share), 0.4f); b.Pos = Inside(b.Pos + n * (push * (1f - share)), 0.4f);
+            if (!first) return;
+            // And they do not run on through each other: the speed at which they close is lost.
+            float vn = Vec3.Dot(b.Vel - a.Vel, n);
+            if (vn < 0f) { a.Vel += n * (vn * share); b.Vel -= n * (vn * (1f - share)); }
+        }
+
+        /// Nobody runs into a man he can see: off the ball he steers round whoever is close in front of him, and keeps an arm's length from the rest.
+        void Steer(StreetPlayer p)
+        {
+            if (p.Act != StreetAct.None || p.Keeper || Owner == p.Id) return;
+            bool duel = Owner >= 0 && p.Id == Presser(p.Side); float want = p.Move.Length; var push = Vec3.Zero; var way = want > 0.05f ? p.Move / want : Vec3.Zero;
+            foreach (var q in Players)
+            {
+                if (q.Id == p.Id || q.Id == Owner && duel) continue;
+                var d = (p.Pos - Middle(q, p.Pos)).Flat; float l = d.Length; if (l > T.Room || l < 1e-3f) continue;
+                float near = 1f - l / T.Room; d = d / l;
+                // Straight in his way: to one side, the side he is already on.
+                float ahead = -Vec3.Dot(d, way); if (ahead > 0.4f) { var side = new Vec3(-way.Z, 0f, way.X); float s = Vec3.Dot(d, side); if (Math.Abs(s) < 0.05f) s = p.Id < q.Id ? 1f : -1f; push += side * (Math.Sign(s) * near * ahead * 1.1f); }
+                push += d * (near * near * 1.3f);
+            }
+            if (push.LengthSq > 1e-6f) { var m = p.Move + push; float l = m.Length, max = Math.Max(want, 0.45f); p.Move = l > max ? m / l * max : m; }
+            // A change of mind takes a few steps, not one tick.
+            p.Sway += (p.Move - p.Sway) * T.Settle; p.Move = p.Sway;
         }
 
         /// Puts the ball in flight as if `kicker` had just struck it (tests and drills).

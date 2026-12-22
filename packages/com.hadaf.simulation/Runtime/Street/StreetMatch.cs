@@ -121,11 +121,11 @@ namespace Hadaf.Sim.Street
                     break;
                 case StreetPhase.Play:
                     for (int s = 0; s < 2; s++) if (_human[s]) HumanSide(s);
-                    foreach (var p in Players) if (p.Id != Controlled[p.Side]) Think(p); else Assist(p);
+                    foreach (var p in Players) if (p.Id != Controlled[p.Side]) { Think(p); if (p.Id != PassTo) Steer(p); else p.Sway = p.Move; } else { Assist(p); p.Sway = p.Move; }
                     Meter(); Clock();
                     break;
                 case StreetPhase.Goal:
-                    foreach (var p in Players) Celebrate(p);
+                    foreach (var p in Players) { Celebrate(p); Steer(p); }
                     if (PhaseTicks >= 150) { if (Golden) Finish(Score[0] > Score[1] ? 0 : 1); else SetKickOff(); }
                     break;
             }
@@ -559,7 +559,10 @@ namespace Hadaf.Sim.Street
                 case StreetAct.Shoot: want = p.Move * (T.Run * 0.45f); break;
                 case StreetAct.Pass: want = _held ? Vec3.Zero : p.Move * (T.Run * 0.85f); break;
                 default:
-                    want = p.Move * ((p.Sprint ? T.SprintSpeed : T.Run) * (Owner == p.Id ? T.WithBall : 1f) * (p.Keeper ? 1f : Ai[p.Side].Pace)); break;
+                    want = p.Move * ((p.Sprint ? T.SprintSpeed : T.Run) * (Owner == p.Id ? T.WithBall : 1f) * (p.Keeper ? 1f : Ai[p.Side].Pace));
+                    // Off the ball he gathers and sheds speed like a man, not like a button.
+                    if (p.Id != Controlled[p.Side] && !p.Keeper && Owner != p.Id && p.Id != PassTo && Vec3.Distance(p.Pos, Ball.Pos.Flat) > 2.5f) grip = T.OffBallGrip;
+                    break;
             }
             var dv = want - p.Vel; float max = (Vec3.Dot(want, p.Vel) < 0f || want.LengthSq < 0.01f ? T.Brake : T.Accel) * grip * Dt;
             p.Vel = dv.Length <= max ? want : p.Vel + dv.Normalized * max;

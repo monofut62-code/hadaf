@@ -246,6 +246,33 @@ namespace Hadaf.Simulation.Tests
             TestContext.WriteLine($"dives {dives}, quick {inTime}, saves {saves}, held {held} of 40"); Assert.AreEqual(dives, inTime); Assert.Greater(saves, 15); Assert.Greater(held, 0);
         }
 
+        /// Bodies apart, above all in front of goal, and off the ball they run like people: no twitching from one direction to another.
+        [Test]
+        public void Players_do_not_stand_in_each_other_and_run_smoothly()
+        {
+            const int N = 24; long ticks = 0, near = 0, inBox = 0, crowd = 0, away = 0, still = 0, turns = 0, runs = 0; double jerk = 0; var gate = new object();
+            System.Threading.Tasks.Parallel.For(1, N + 1, i =>
+            {
+                var m = new StreetMatch((ulong)i * 77); long t = 0, a = 0, b = 0, c = 0, e = 0, h = 0, f = 0, r = 0; double j = 0; var v = new Vec3[StreetMatch.Count]; var dv = new Vec3[StreetMatch.Count];
+                while (m.Phase != StreetPhase.Over)
+                {
+                    m.Step(default, default); if (m.Phase != StreetPhase.Play) continue; t++; bool box = false, any = false, three = false, free = false, stand = false;
+                    for (int p = 0; p < StreetMatch.Count; p++)
+                    {
+                        var P = m.Players[p]; int by = 0; float g = 17f - Math.Abs(P.Pos.X);
+                        for (int q = 0; q < StreetMatch.Count; q++) if (q != p) { float d = Vec3.Distance(P.Pos, m.Players[q].Pos); if (d < 0.6f) { any = true; if (g < 7f) box = true; } if (d < 1f) by++; }
+                        if (by >= 2) { three = true; if (Vec3.Distance(P.Pos, m.Ball.Pos.Flat) > 1.6f) free = true; if (P.Act == StreetAct.None) stand = true; }
+                        var n = P.Vel - v[p]; if (P.Act == StreetAct.None && m.Owner != p && !P.Keeper) { r++; j += (n - dv[p]).Length * 60f; if (Vec3.Dot(n, dv[p]) < -0.02f) f++; }
+                        dv[p] = n; v[p] = P.Vel;
+                    }
+                    if (any) a++; if (box) b++; if (three) c++; if (free) e++; if (stand) h++;
+                }
+                lock (gate) { ticks += t; near += a; inBox += b; crowd += c; away += e; still += h; turns += f; runs += r; jerk += j; }
+            });
+            TestContext.WriteLine($"apart: two within 0.6 m {100.0 * near / ticks:0.0}% of the time, near a goal {100.0 * inBox / ticks:0.0}%, three within 1 m {100.0 * crowd / ticks:0.0}% (away from the ball {100.0 * away / ticks:0.0}%, on their feet {100.0 * still / ticks:0.0}%), change of acceleration {jerk / runs:0.00} m/s2 a tick, twitches {100.0 * turns / runs:0.0}%");
+            Assert.That(100.0 * crowd / ticks, Is.LessThan(4.0), "three men within a metre"); Assert.That(100.0 * inBox / ticks, Is.LessThan(0.5), "bodies in each other near a goal"); Assert.That(100.0 * turns / runs, Is.LessThan(3.0), "twitches");
+        }
+
         /// What the matches are like: the numbers the feel is tuned on.
         [Test]
         public void The_matches_are_busy_and_even()

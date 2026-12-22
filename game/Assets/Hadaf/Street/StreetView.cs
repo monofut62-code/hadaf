@@ -12,9 +12,12 @@ namespace Hadaf.Street
     public sealed class StreetView : MonoBehaviour
     {
         public Material Lit, Unlit, Cutout, Glass;
+        /// The project's own player (tools/blender/street_player.py): one body with ten heads and heads of hair on one skeleton, and what each man wears.
+        public GameObject Body; public Material[] Looks;
+        static readonly float[] Tall = { 1.04f, 1.03f, 0.97f, 0.99f, 1.00f, 1.05f, 1.02f, 0.98f, 1.01f, 0.97f };
         public Rooftop Roof { get; private set; }
         public Transform Ball { get; private set; }
-        StreetMatch _m; CharacterSet _set; KitPainter _kits; readonly Transform[] _p = new Transform[StreetMatch.Count]; readonly CharacterAnimator[] _a = new CharacterAnimator[StreetMatch.Count];
+        StreetMatch _m; CharacterSet _set; readonly Transform[] _p = new Transform[StreetMatch.Count]; readonly CharacterAnimator[] _a = new CharacterAnimator[StreetMatch.Count];
         readonly Vector3[] _prev = new Vector3[StreetMatch.Count + 1], _cur = new Vector3[StreetMatch.Count + 1], _vp = new Vector3[StreetMatch.Count], _vc = new Vector3[StreetMatch.Count], _lean = new Vector3[StreetMatch.Count];
         readonly float[] _hp = new float[StreetMatch.Count], _hc = new float[StreetMatch.Count]; readonly StreetAct[] _was = new StreetAct[StreetMatch.Count];
         Transform _ring, _target, _bar, _barFill, _arrow; TrailRenderer _trail; ParticleSystem _dust, _spark; Vector3 _spin; double _last = -1; Light _spot;
@@ -37,17 +40,34 @@ namespace Hadaf.Street
                 MatchView.SetKits(Kits());                            // before the roof: the neighbours wear the two sides' colours
                 Roof = new Rooftop(transform, m.T, Lit, Unlit, Cutout);
                 _set = CharacterSet.LoadRef(); if (!_set) Debug.LogError("HADAF_STREET no character set");
-                _poses = new StreetPoses(_set); _kits = new KitPainter(MatchView.Kits);
+                _poses = new StreetPoses(_set); 
                 for (int i = 0; i < StreetMatch.Count; i++)
                 {
-                    var c = Instantiate(_set.Model, transform, false); c.name = "Player" + i;
-                    _kits.ApplyKit(c, _set, i / 5 * 2 + (i % 5 == 0 ? 1 : 0), new[] { 1, 4, 7, 11, 10 }[i % 5], null);
-                    _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Init(_set); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform;
+                    var c = Man(i); _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Fluid = true; _a[i].Init(Fitted(c)); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform;
                 }
                 BuildBall(); BuildMarks();
             }
             foreach (var a in _a) a.CutAction();
             Capture(); Capture(); _trail.Clear();
+        }
+
+        GameObject Man(int i)
+        {
+            var c = Instantiate(Body, transform, false); c.name = "Player" + i; c.transform.localScale = Vector3.one * Tall[i];
+            foreach (var r in c.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (r.name != "Body" && r.name != "Head_" + i && r.name != "Hair_" + i) { Destroy(r.gameObject); continue; }
+                r.sharedMaterial = Looks[i]; r.quality = SkinQuality.Bone4; r.updateWhenOffscreen = false; r.localBounds = new Bounds(r.localBounds.center, Vector3.one * 3f);
+            }
+            return c;
+        }
+
+        /// The clips' ground speeds were measured on the first model: a longer leg covers more ground at the same pace.
+        CharacterSet Fitted(GameObject man)
+        {
+            var old = Instantiate(_set.Model); float k = man.GetComponent<Animator>().humanScale * man.transform.localScale.y / old.GetComponent<Animator>().humanScale; Destroy(old);
+            var s = Instantiate(_set); s.Forward = (CharacterSet.Clip[])_set.Forward.Clone(); for (int n = 0; n < s.Forward.Length; n++) s.Forward[n].GroundSpeed *= k;
+            s.Backward.GroundSpeed *= k; s.StrafeLeft.GroundSpeed *= k; s.StrafeRight.GroundSpeed *= k; return s;
         }
 
         void BuildBall()
@@ -133,7 +153,7 @@ namespace Hadaf.Street
                 _lean[i] = Vector3.Lerp(_lean[i], want, 1f - Mathf.Exp(-dt * 14f));
                 float h = Mathf.LerpAngle(_hp[i] * Mathf.Rad2Deg, _hc[i] * Mathf.Rad2Deg, alpha); if (dt <= 0f && _reach[i] == 0f) _turn[i] = h; h = _turn[i] = Mathf.LerpAngle(_turn[i], h, 1f - Mathf.Exp(-dt * 22f));
                 t.localRotation = Quaternion.FromToRotation(Vector3.up, (Vector3.up + _lean[i]).normalized) * Quaternion.Euler(0f, 90f - h, 0f);
-                _poses.Pose(_m, i, s, (float)now, dt, _a[i]); Arms(i, s, (float)now, i == _m.Owner && _m.Held ? Ball.position : ball, dt); _a[i].SetVelocity(v); _a[i].Advance(dt);
+                _poses.Pose(_m, i, s, (float)now, dt, _a[i]); Arms(i, s, (float)now, i == _m.Owner && _m.Held ? Ball.position : ball, dt); _a[i].SetLook(Eyes(i, s, ball), down || s.Act == StreetAct.Stumble ? 0f : 0.85f); _a[i].Low = s.Act == StreetAct.Tackle && s.Kind == 1 || s.Act == StreetAct.Stumble; _a[i].SetVelocity(v); _a[i].Advance(dt);
             }
             Ball.localPosition = ball;
             if (dt > 0f && !_m.Held)
@@ -168,13 +188,21 @@ namespace Hadaf.Street
             bool to = side >= 0 && _m.PassTo >= 0 && _m.Players[_m.PassTo].Side == side; _target.gameObject.SetActive(to && !on); if (to) _target.localPosition = _p[_m.PassTo].localPosition + Vector3.up * 0.02f;
         }
 
+        /// Eyes on the ball; the man who has it looks up at the goal, and down at it now and then.
+        Vector3 Eyes(int i, StreetPlayer p, Vector3 ball)
+        {
+            if (_m.Phase == StreetPhase.Goal && i == _m.Scorer) return _p[i].position + _p[i].forward * 5f + Vector3.up * 2.4f;
+            if (_m.Owner != i || _m.Held || p.Act != StreetAct.None) return ball;
+            var up = _p[i].position + _p[i].forward * 7f + Vector3.up * 1.2f; return Vector3.Lerp(ball + _p[i].forward * 0.8f, up, Mathf.SmoothStep(0f, 1f, Mathf.PingPong(_m.Tick * 0.022f + i, 1f) * 2f - 0.3f));
+        }
+
         /// Arms: a keeper's go to the ball as it arrives and stay on it while he has it; a scorer's go up.
         void Arms(int i, StreetPlayer p, float tick, Vector3 ball, float dt)
         {
             var a = _a[i]; var t = _p[i]; bool has = _m.Owner == i && _m.Held; float want = 0f; Vector3 l = Vector3.zero, r = Vector3.zero;
             if (has) { want = p.Act == StreetAct.Pass ? 0f : 0.9f; l = ball - t.right * 0.12f; r = ball + t.right * 0.12f; }
             else if ((p.Act == StreetAct.Dive || p.Act == StreetAct.Save) && tick > p.ActHit - 9 && tick < p.ActHit + 7 && Vector3.Distance(ball, (a.Shoulder(0) + a.Shoulder(1)) * 0.5f) < 1.1f) { want = 0.85f; l = ball - t.right * 0.07f; r = ball + t.right * 0.07f; }
-            else if (_m.Phase == StreetPhase.Goal && _m.Scorer >= 0 && p.Side == _m.Players[_m.Scorer].Side && !p.Keeper)
+            else if (_m.Phase == StreetPhase.Goal && _m.Scorer >= 0 && p.Side == _m.Players[_m.Scorer].Side && !p.Keeper && p.Act == StreetAct.None)
             {
                 want = i == _m.Scorer ? 1f : 0.8f; float sway = Mathf.Sin(tick * 0.16f + i * 2f) * 0.12f; var up = t.up * (0.56f + sway * 0.4f);
                 l = a.Shoulder(0) + up - t.right * (0.22f - sway); r = a.Shoulder(1) + up + t.right * (0.22f + sway);

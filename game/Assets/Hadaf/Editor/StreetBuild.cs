@@ -37,7 +37,7 @@ namespace Hadaf.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var cam = new GameObject("Camera").AddComponent<Camera>(); cam.tag = "MainCamera"; cam.nearClipPlane = 0.2f; cam.farClipPlane = 600f; cam.gameObject.AddComponent<AudioListener>();
             var view = new GameObject("View").AddComponent<StreetView>();
-            view.Lit = PlayerBuild.Mat("Mat_Street", Color.white, 0.1f); view.Unlit = PlayerBuild.UnlitMat("Mat_Marker", Color.white); view.Cutout = PlayerBuild.CrowdMat(); view.Glass = PlayerBuild.TransparentUnlitMat("Mat_AiHeat");
+            view.Lit = PlayerBuild.Mat("Mat_Street", Color.white, 0.1f); view.Unlit = PlayerBuild.UnlitMat("Mat_Marker", Color.white); view.Cutout = PlayerBuild.CrowdMat(); view.Glass = PlayerBuild.TransparentUnlitMat("Mat_AiHeat"); (view.Body, view.Looks) = StreetPlayers.Load();
             var hudGo = new GameObject("Hud"); var doc = hudGo.AddComponent<UIDocument>(); var so = new SerializedObject(doc);
             so.FindProperty("m_PanelSettings").objectReferenceValue = AssetDatabase.LoadAssetAtPath<PanelSettings>(PlayerBuild.PanelSettingsPath); so.ApplyModifiedPropertiesWithoutUndo();
             var hud = hudGo.AddComponent<StreetHud>(); hud.Regular = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Regular.ttf"); hud.Bold = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Bold.ttf");

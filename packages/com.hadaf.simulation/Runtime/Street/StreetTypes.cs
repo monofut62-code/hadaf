@@ -55,7 +55,7 @@ namespace Hadaf.Sim.Street
         public Vec3 ActAt;
         public Vec3 Forward => new Vec3((float)Math.Cos(Heading), 0f, (float)Math.Sin(Heading));
 
-        internal Vec3 Move; internal bool Sprint;          // this tick's intent
+        internal Vec3 Move, Sway; internal bool Sprint;          // this tick's intent
         internal Vec3 Spot; internal int SpotTick;         // where the AI is heading off the ball
         internal bool TackleFooled;
         internal int StealTicks;
@@ -71,7 +71,7 @@ namespace Hadaf.Sim.Street
         // clock
         public int MatchSeconds = 300, GoldenSeconds = 90;
         // running
-        public float Run = 5.4f, SprintSpeed = 7.4f, WithBall = 0.93f, Accel = 34f, Brake = 46f, TurnRate = 14f;
+        public float Run = 5.4f, SprintSpeed = 7.4f, WithBall = 0.93f, Accel = 34f, OffBallGrip = 0.7f, Brake = 46f, TurnRate = 14f;
         // buttons
         public int BufferTicks = 18, ShotChargeTicks = 34, PassDelay = 3, ShotDelay = 7, ThrowDelay = 16, OneTouchTicks = 14;
         public float SwitchLead = 1.8f;
@@ -81,14 +81,15 @@ namespace Hadaf.Sim.Street
         public int TackleTicks = 13, SlideTicks = 20, MissTicks = 13, FloorTicks = 40, KnockTicks = 18, FallTicks = 52, SafeTicks = 26;
         public float TackleSpeed = 6.2f, SlideSpeed = 8.2f, SlideFrom = 1.55f, TackleReach = 0.95f, ExposedReach = 1.35f, LooseTackle = 0.18f, LooseSlide = 0.5f;
         // bodies: how much of a push the man on the ball takes, how near a defender stands off, how lively the ball comes off a leg and a chest
-        public float BodyGap = 0.64f, CarrierShare = 0.12f, StandOff = 1.40f, LegBounce = 0.45f, ChestBounce = 0.28f, BodyGrip = 0.82f;
+        /// BodyGap: between two who are not after the ball; DuelGap: with the man who has it; SkillGap: past him in a dodge. Room: how near they come by choice. Settle: how much of a new direction is taken up each tick.
+        public float BodyGap = 0.82f, DuelGap = 0.64f, SkillGap = 0.42f, Room = 2.1f, Settle = 0.30f, CarrierShare = 0.12f, StandOff = 1.40f, LegBounce = 0.45f, ChestBounce = 0.28f, BodyGrip = 0.82f;
         // haiba
         public float HBeaten = 0.16f, HNutmeg = 0.28f, HFooled = 0.12f, HWallPass = 0.18f, HOneTouch = 0.08f, HTackle = 0.08f,
                      HSave = 0.07f, HGoal = 0.15f, HOneTouchGoal = 0.30f, HWastePerSecond = 0.07f, HRetreatPerSecond = 0.05f;
         public float StartHaiba = 0f;
         public int WasteAfterTicks = 300, RepeatTicks = 480, IgniteTicks = 600;
         // keeper
-        public int KeeperReact = 7; public float KeeperDive = 6.0f, KeeperReach = 0.9f, KeeperError = 0.45f;
+        public int KeeperReact = 7; public float KeeperDive = 6.0f, KeeperReach = 0.82f, KeeperError = 0.45f;
 
         public SimConfig BallWorld()
         {
@@ -107,8 +108,8 @@ namespace Hadaf.Sim.Street
         /// against a person's. First: how often he plays it first time. Late: ticks his keeper takes to react, over the quickest.
         public int Think, React, Settle, Late; public float Tackle, Dodge, Aim, Press, Range, Pace, First;
         public static readonly StreetSkill Easy = new StreetSkill { Think = 16, React = 24, Settle = 32, Late = 3, Tackle = 0.006f, Dodge = 0.12f, Aim = 0.48f, Press = 0.80f, Range = 10f, Pace = 0.87f, First = 0f };
-        public static readonly StreetSkill Normal = new StreetSkill { Think = 10, React = 17, Settle = 20, Late = 1, Tackle = 0.009f, Dodge = 0.22f, Aim = 0.32f, Press = 0.9f, Range = 11f, Pace = 0.93f, First = 0.2f };
-        public static readonly StreetSkill Hard = new StreetSkill { Think = 9, React = 13, Settle = 18, Late = 0, Tackle = 0.013f, Dodge = 0.32f, Aim = 0.27f, Press = 0.95f, Range = 10.5f, Pace = 0.94f, First = 0.4f };
+        public static readonly StreetSkill Normal = new StreetSkill { Think = 10, React = 17, Settle = 24, Late = 1, Tackle = 0.008f, Dodge = 0.22f, Aim = 0.42f, Press = 0.9f, Range = 9.5f, Pace = 0.90f, First = 0.2f };
+        public static readonly StreetSkill Hard = new StreetSkill { Think = 9, React = 13, Settle = 18, Late = 0, Tackle = 0.011f, Dodge = 0.32f, Aim = 0.38f, Press = 0.95f, Range = 9.8f, Pace = 0.92f, First = 0.4f };
         /// The person's own team-mates, the same at every level.
         public static readonly StreetSkill Mate = new StreetSkill { Think = 7, React = 10, Settle = 12, Tackle = 0.014f, Dodge = 0.35f, Aim = 0.2f, Press = 1f, Range = 11f, Pace = 1f, First = 0.3f };
     }

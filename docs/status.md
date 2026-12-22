@@ -13,10 +13,15 @@ Last updated 2026-12-22
   - Keeper: quicker dive timed to the ball's arrival, standing reflex saves, parries off palm or fingertips. The ball sits still in his hands until he rolls or throws it, and rivals leave him room.
   - 65 action clips (some are mirrored copies, all from the Mixamo pack already in the licence log), chosen per situation and alternated left and right (`StreetPoses.cs`); arms reach for the ball.
   - `-film` with `-shots` writes strips of 15 frames around each event, to judge movement by eye.
-- Scripted ordinary person, 40 matches a level: easy 8.9-1.8 (won 40), normal 4.3-5.0 (won 15), hard 3.2-7.6 (won 3). A script cannot say whether it is fun.
-- AI against AI, 240 matches: 118 to 122 wins, 774-771 goals, 162 finished within two goals.
-- Frame time, demo match at 1080p: 53.6 fps mean, 99% of frames within 21.4 ms (55.6 fps and 16.7 ms before part 3).
-- Known gaps: bodies still overlap when several men crowd the box; the shooter's leg stays up a little long after a kick; the rival rarely fills his meter against a person (0.0 ignitions a match on normal); a real pad has not been tried; sound has not been listened to; no story, menu or link to the main game yet.
+- **Part 4, after the user asked for it** (bodies in each other near goal, the shooter's leg, how players run, a better player model):
+  - Our own players: one body on one skeleton, ten heads and heads of hair, ten painted looks, sculpted from formulas in Blender (`tools/blender/street_player.py`, about 5 minutes; `draft 1 6` builds two men in under a minute). 9,000 triangles for the body, 2,600 the head, up to 2,400 the hair (about 56,000 before). One material each. Only the rooftop match uses them.
+  - Bodies keep further apart and men off the ball steer round each other (`StreetBodies.Steer`): three within a metre 2.0% of the time (5.7% before), near a goal 0.1%, changes of acceleration down 30%. Limits are now in `Players_do_not_stand_in_each_other_and_run_smoothly`.
+  - The kicking leg comes down about 0.24 s after the hit. Legs follow the way a man goes while his chest stays where he faces, speeds are eased, heads follow the ball, slides stay on the floor (`CharacterAnimator.Fluid`, off in the classic match).
+  - Levels tuned again, because better spacing meant fewer goals: keeper reach 0.82 m, normal and hard sides a little slower and less exact.
+- Scripted ordinary person, 40 matches a level: easy 8.2-3.6 (won 38), normal 5.2-5.5 (won 17), hard 3.5-8.9 (won 2). A script cannot say whether it is fun.
+- AI against AI, 240 matches: 127 to 113 wins, 762-714 goals, 158 finished within two goals.
+- Frame time, demo match at 1080p: 57.4 fps mean, 99% of frames within 17.3 ms (53.6 fps and 21.4 ms in part 3).
+- Known gaps: arms and legs can still pass through another man in a close duel; faces do not move; the rival rarely fills his meter against a person (0.0 ignitions a match on normal); a real pad has not been tried; sound has not been listened to; no story, menu or link to the main game yet.
 - Removed as no longer needed: `spikes/` (kept in the history, tag `m0`), three old player builds, the frame pictures of the drills and the shootout (made again by `run-shell.ps1 -Part`).
 
 ## Done (M3, 2026-12-12)
@@ -26,7 +31,7 @@ Last updated 2026-12-22
 - Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. The user plays part 3 and says what feels good or bad.
+1. The user plays part 4 and says what feels good or bad.
 2. Tune on that, then decide: story ("the wall"), or change the idea.
 3. Only then: menu, saves and the classic mode under one roof.
 

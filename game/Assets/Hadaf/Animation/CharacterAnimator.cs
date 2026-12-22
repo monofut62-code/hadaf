@@ -67,8 +67,9 @@ namespace Hadaf.Animation
                 _clips[i].SetApplyFootIK(false);
                 _graph.Connect(_clips[i], 0, _mixer, i);
             }
+            Bones(); _headFront = Quaternion.Inverse(_head.rotation) * transform.rotation;      // the bind pose looks straight ahead
             _dirWeight[0] = 1f;
-            _phase = Random.value;                         // presentation only: players do not step in unison
+            _phase = Random.value; if (Fluid) _idleTime = _phase * 7f;                         // presentation only: players do not step in unison
             _graph.Play();
         }
 
@@ -153,6 +154,59 @@ namespace Hadaf.Animation
             upper.rotation = Quaternion.FromToRotation(hand.position - a, to - a) * upper.rotation;
         }
 
+        // ---- the street match's fuller movement; the classic match leaves it off
+        /// Legs that follow the way he goes while the chest stays where he faces, eased speeds, and eyes on something (SetLook).
+        public bool Fluid;
+        float[] _w, _r; Vector3 _eased, _lookAt; float _twist, _twistTo, _look, _lookWant, _lookYaw, _lookPitch; int _dir; Quaternion _headFront = Quaternion.identity;
+        Transform _hips, _neck, _head; Transform[] _spine;
+
+        /// Where he looks, by `weight` (0: wherever the clip looks).
+        public void SetLook(Vector3 at, float weight) { _lookAt = at; _lookWant = weight; }
+
+        /// Which clip carries him (0 forward, 1 backward, 2 left, 3 right) for a way `deg` off his front, and how far the hips turn to make up the rest.
+        /// The one in use keeps some margin, so he does not flicker between two.
+        int Heading(float deg)
+        {
+            float a = Mathf.Abs(deg), near = _dir == 0 ? 68f : 52f, far = _dir == 1 ? 112f : 128f;
+            _dir = a < near ? 0 : a > far ? 1 : deg < 0f ? 2 : 3;
+            float middle = _dir == 0 ? 0f : _dir == 1 ? 180f : deg < 0f ? -90f : 90f;
+            _twistTo = Mathf.Clamp(Mathf.DeltaAngle(middle, deg), -60f, 60f); return _dir;
+        }
+
+        void Bones()
+        {
+            _hips = _animator.GetBoneTransform(HumanBodyBones.Hips); _neck = _animator.GetBoneTransform(HumanBodyBones.Neck); _head = _animator.GetBoneTransform(HumanBodyBones.Head);
+            _spine = new[] { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest }.Select(b => _animator.GetBoneTransform(b)).Where(b => b).ToArray();
+        }
+
+        void Twist(float deg)
+        {
+            if (!_hips) Bones(); if (Mathf.Abs(deg) < 0.5f) return; var up = transform.up;
+            _hips.rotation = Quaternion.AngleAxis(deg, up) * _hips.rotation;
+            foreach (var s in _spine) s.rotation = Quaternion.AngleAxis(-deg * 0.92f / _spine.Length, up) * s.rotation;
+        }
+
+        /// On the floor (a slide, a fall): whatever is lowest of him touches it, whatever the clip says.
+        public bool Low; float _low;
+        void Settle(float dt)
+        {
+            _low = Mathf.MoveTowards(_low, Low ? 1f : 0f, dt * 8f); if (_low <= 0f) return; float ground = transform.position.y, least = _hips.position.y - 0.11f - ground;
+            for (int i = 0; i < 4; i++) least = Mathf.Min(least, _contactJoints[i].position.y - _contactRest[i] - ground);
+            least = Mathf.Min(least, Mathf.Min(Hand(0).y, Hand(1).y) - 0.03f - ground); if (least > 0f) _hips.position += Vector3.down * (least * _low);
+        }
+
+        void Look(float dt)
+        {
+            _look = Mathf.MoveTowards(_look, _lookWant, dt * 4f); if (_look <= 0f || !_head) return;
+            var to = Quaternion.Inverse(transform.rotation) * (_lookAt - _head.position); float flat = new Vector2(to.x, to.z).magnitude; if (flat < 0.2f) flat = 0.2f;
+            // Behind him he does not wring his neck: he looks as far round as he can, on the side he is already on.
+            float yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg; if (Mathf.Abs(yaw) > 150f) yaw = Mathf.Abs(yaw) * (_lookYaw < 0f ? -1f : 1f);
+            float ease = 1f - Mathf.Exp(-dt * 10f); _lookYaw = Mathf.Lerp(_lookYaw, Mathf.Clamp(yaw, -72f, 72f), ease); _lookPitch = Mathf.Lerp(_lookPitch, Mathf.Clamp(-Mathf.Atan2(to.y, flat) * Mathf.Rad2Deg, -35f, 32f), ease);
+            var want = transform.rotation * Quaternion.Euler(_lookPitch, _lookYaw, 0f); var now = _head.rotation * _headFront; var all = want * Quaternion.Inverse(now);
+            _neck.rotation = Quaternion.Slerp(Quaternion.identity, all, 0.4f * _look) * _neck.rotation;
+            all = want * Quaternion.Inverse(_head.rotation * _headFront); _head.rotation = Quaternion.Slerp(Quaternion.identity, all, 0.9f * _look) * _head.rotation;
+        }
+
         /// World-space velocity of the character this frame (m/s).
         public void SetVelocity(Vector3 v) { v.y = 0; _velocity = v; }
 
@@ -160,6 +214,7 @@ namespace Hadaf.Animation
         public void Advance(float dt)
         {
             if (!_graph.IsValid()) return;
+            if (Fluid) _velocity = _eased = Vector3.Lerp(_eased, _velocity, 1f - Mathf.Exp(-dt * 16f));
             float speed = _velocity.magnitude;
             Speed = speed;
             int nf = _set.Forward.Length;
@@ -169,15 +224,17 @@ namespace Hadaf.Animation
             if (speed > MoveThreshold)
             {
                 Vector3 local = transform.InverseTransformDirection(_velocity / speed);
-                if (local.z < -0.5f) dir = 1;
+                if (Fluid) dir = Heading(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg);
+                else if (local.z < -0.5f) dir = 1;
                 else if (Mathf.Abs(local.x) > 0.7f) dir = local.x < 0 ? 2 : 3;
             }
+            if (Fluid) { if (speed <= MoveThreshold) _twistTo = 0f; _twist = Mathf.Lerp(_twist, _twistTo, 1f - Mathf.Exp(-dt * 9f)); }
             float fade = dt / DirectionFade;
             for (int d = 0; d < 4; d++) _dirWeight[d] = Mathf.MoveTowards(_dirWeight[d], d == dir ? 1f : 0f, fade);
             float sum = _dirWeight[0] + _dirWeight[1] + _dirWeight[2] + _dirWeight[3];
 
-            var w = new float[_all.Length];
-            var rate = new float[_all.Length];
+            var w = _w ??= new float[_all.Length]; var rate = _r ??= new float[_all.Length];
+            System.Array.Clear(w, 0, w.Length); System.Array.Clear(rate, 0, rate.Length);
             // forward set: pick the two clips around the speed, at rate 1, or the fastest clip sped up
             int k = 0; float t = 0f, fwdRate = 1f;
             var f = _set.Forward;
@@ -220,6 +277,7 @@ namespace Hadaf.Animation
                 _top.SetInputWeight(0, 1f - _actionWeight); _top.SetInputWeight(1, _actionWeight * _swap); _top.SetInputWeight(2, _actionWeight * (1f - _swap));
             }
             _graph.Evaluate(0f);
+            if (Fluid) { Twist(_twist * (1f - _actionWeight)); Look(dt); Settle(dt); }
             Reach(0, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand); Reach(1, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
             if (!UseFootLock || _footLock == null) return;
             if (_actionWeight > 0f) _footLock.Reset(); else _footLock.Step(dt, Rate);
