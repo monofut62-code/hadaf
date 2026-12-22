@@ -8,9 +8,15 @@ Last updated 2026-12-22
 - Playable: `game/Builds/Haiba/Haiba.exe`. Simulation in `packages/com.hadaf.simulation/Runtime/Street`, the rest in `game/Assets/Hadaf/Street`, build with `bash tools/dev/unity.sh Hadaf.EditorTools.StreetBuild.Build`.
 - In it: walls instead of outs, wall passes, dodge against tackle, first-time play, the meter and its ten lit seconds (goals count double for either side), three levels, kicks, tackles and dives timed from the simulation's ticks, Arabic and English.
 - Checks: `tools/dev/suite.sh` (whole .NET suite), `street.sh`, `human.sh` (how a scripted ordinary person fares at each level), `haiba-shots.sh` (pictures and frame times).
-- Scripted ordinary person, 40 matches a level: easy 5.1-1.7 (won 39), normal 2.7-3.5 (won 16), hard 1.4-6.0 (won 0). Before the levels were reworked he lost 1.0-8.3 even on easy. A script cannot say whether it is fun.
-- Frame time, demo match at 1080p on battery: 55.6 fps mean, 99% of frames within 16.7 ms.
-- Known gaps: the rival rarely fills his meter against a person (0.1 ignitions a match on normal); a real pad has not been tried; sound has not been listened to; no story, menu or link to the main game yet.
+- **Part 3, after the user played it** (same moves again and again, slow keeper, ball spinning in his hands, rival shoving a standing carrier, no contact between ball and bodies):
+  - The ball meets bodies (`StreetBodies.cs`): it comes off legs and chests, about 29 blocks a match. Players keep apart; the man on the ball gives only 12% of a push. The defender stands off, puts a foot in or slides, and turns away with the ball.
+  - Keeper: quicker dive timed to the ball's arrival, standing reflex saves, parries off palm or fingertips. The ball sits still in his hands until he rolls or throws it, and rivals leave him room.
+  - 65 action clips (some are mirrored copies, all from the Mixamo pack already in the licence log), chosen per situation and alternated left and right (`StreetPoses.cs`); arms reach for the ball.
+  - `-film` with `-shots` writes strips of 15 frames around each event, to judge movement by eye.
+- Scripted ordinary person, 40 matches a level: easy 8.9-1.8 (won 40), normal 4.3-5.0 (won 15), hard 3.2-7.6 (won 3). A script cannot say whether it is fun.
+- AI against AI, 240 matches: 118 to 122 wins, 774-771 goals, 162 finished within two goals.
+- Frame time, demo match at 1080p: 53.6 fps mean, 99% of frames within 21.4 ms (55.6 fps and 16.7 ms before part 3).
+- Known gaps: bodies still overlap when several men crowd the box; the shooter's leg stays up a little long after a kick; the rival rarely fills his meter against a person (0.0 ignitions a match on normal); a real pad has not been tried; sound has not been listened to; no story, menu or link to the main game yet.
 - Removed as no longer needed: `spikes/` (kept in the history, tag `m0`), three old player builds, the frame pictures of the drills and the shootout (made again by `run-shell.ps1 -Part`).
 
 ## Done (M3, 2026-12-12)
@@ -20,7 +26,7 @@ Last updated 2026-12-22
 - Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. The user plays the prototype and says what feels good or bad.
+1. The user plays part 3 and says what feels good or bad.
 2. Tune on that, then decide: story ("the wall"), or change the idea.
 3. Only then: menu, saves and the classic mode under one roof.
 

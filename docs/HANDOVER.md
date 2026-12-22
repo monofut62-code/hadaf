@@ -50,6 +50,7 @@ Inside the project:
 
 - M0 to M5 are closed and tagged (`m0` to `m5`). `main` is pushed; the last code commit is `99d9cf0` (M5 P11).
 - Last full check, 2026-12-15: .NET 289 passed, 25 skipped on purpose; Unity EditMode 31 passed; every player script passed.
+- Last full check of branch `haiba-prototype`, 2026-12-22 (part 3): .NET 307 passed; Unity EditMode 31 passed, 1 skipped; classic match with characters passed with matching replays.
 - **No human has played the M5 build.** Everything about M5 rests on automatic tests and on pictures Claude looked at.
 - The game has: friendly matches, cups and groups, leagues, penalty shootout, four training drills, settings, automatic saves, credits, all in Arabic and English.
 - Next on the roadmap: M6 Career (master prompt §7H). It has no plan yet; write the plan and exit criteria into `docs/roadmap.md` first. The user was asked whether to start it and has not answered; the message in §1 came instead.

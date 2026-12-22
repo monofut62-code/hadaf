@@ -12,12 +12,13 @@ namespace Hadaf.Street
     ///   -demo            both sides played by the AI            -seed N    -level 0..2    -seconds N (match length)
     ///   -haiba X         the meter starts at X (-1..1), to check the lit moments
     ///   -shots DIR       starts at once and saves pictures at every event worth seeing and every few seconds, then a report; quits at the end
+    ///   -film            with -shots: strips of close pictures round the kicks, saves and tackles, one tick per frame
     public sealed class StreetGame : MonoBehaviour
     {
         public StreetView View; public StreetHud Hud; public StreetSound Sound; public Camera Cam;
         enum Screen { Title, Play, Pause, Result }
         Screen _screen; StreetMatch _m; int _seen, _level = 1; double _acc; float _speed = 1f, _slow, _shake, _lit, _zoom, _resultWait; Vector3 _focus; StreetButtons _latched; bool _demo, _mute;
-        string _shots; float _nextShot; int _shotNo; readonly List<float> _frames = new List<float>(); Color _sky, _eq, _gr; float _sun;
+        StreetFilm _film; string _shots; float _nextShot; int _shotNo; readonly List<float> _frames = new List<float>(); Color _sky, _eq, _gr; float _sun;
 
         void Awake()
         {
@@ -27,6 +28,7 @@ namespace Hadaf.Street
             var a = CommandLine.Current; _demo = a.Has("demo"); _level = Mathf.Clamp((int)a.Get("level", PlayerPrefs.GetInt("street.level", 1)), 0, 2); _shots = a.Get("shots", null); if (string.IsNullOrEmpty(_shots)) _shots = null; else Directory.CreateDirectory(_shots);
             NewMatch(); _sun = View.Roof.Sun.intensity; _sky = RenderSettings.ambientSkyColor; _eq = RenderSettings.ambientEquatorColor; _gr = RenderSettings.ambientGroundColor;
             _screen = _shots != null ? Screen.Play : Screen.Title;
+            if (_shots != null && a.Has("film")) { Time.captureDeltaTime = 1f / StreetMatch.Hz; QualitySettings.vSyncCount = 0; _film = gameObject.AddComponent<StreetFilm>(); _film.Dir = _shots; }
             Debug.Log("HADAF_STREET ready");
         }
 
@@ -76,7 +78,7 @@ namespace Hadaf.Street
                 case Screen.Pause: Hud.Paused(); if (back || ok) Go(); else if (Down(Key.R)) { NewMatch(); Go(); } break;
                 case Screen.Result: Hud.Result(_m); if (ok) { NewMatch(); Go(); } else if (back) _screen = Screen.Title; break;
             }
-            Moments(real); View.Render((float)(_acc * StreetMatch.Hz), _demo ? -1 : 0, Cam, _lit); Shoot(real); Hud.Show(_m, _screen == Screen.Play, real); Sound.Mix(_m, _screen == Screen.Play, real);
+            Moments(real); View.Render((float)(_acc * StreetMatch.Hz), _demo ? -1 : 0, Cam, _lit); Shoot(real); if (_film) _film.Frame(_m, View); Hud.Show(_m, _screen == Screen.Play, real); Sound.Mix(_m, _screen == Screen.Play, real);
         }
 
         void Go() { _screen = Screen.Play; _mute = true; _latched = 0; }
@@ -96,7 +98,7 @@ namespace Hadaf.Street
 
         void On(StreetEvent e)
         {
-            Sound.On(e); var at = StreetView.U(e.Pos); bool us = e.Side == 0 || _demo; Color c = e.Side == 1 ? new Color(1f, 0.5f, 0.48f) : StreetView.Us;
+            Sound.On(e); if (_film) _film.On(e); var at = StreetView.U(e.Pos); bool us = e.Side == 0 || _demo; Color c = e.Side == 1 ? new Color(1f, 0.5f, 0.48f) : StreetView.Us;
             switch (e.Type)
             {
                 case StreetEventType.Goal: Hud.Pop(e.Value > 1f ? "street.pop.double" : "street.pop.goal", c, 2.2f); _slow = 0.7f; _shake = 0.35f; View.Sparks(at, 60); View.Roof.Crowd?.Cheer(e.Side == 0 ? 2 : 3, 4f); Snap("goal"); break;
@@ -107,6 +109,8 @@ namespace Hadaf.Street
                 case StreetEventType.TackleWon: Hud.Flash(e.Side); View.Dust(at, 8); if (us && !_demo) Hud.Pop("street.pop.tackle", c, 0.6f); Snap("tackle"); break;
                 case StreetEventType.Save: _shake = 0.12f; if (e.Value > 15f) Hud.Pop("street.pop.save", c, 0.9f); Snap("save"); break;
                 case StreetEventType.Shot: _shake = Mathf.Max(_shake, 0.06f); View.Dust(new Vector3(at.x, 0.05f, at.z), 5); Snap("shot"); break;
+                case StreetEventType.Block: View.Hit(e.Player, StreetView.U(_m.Players[e.Player].Pos) - new Vector3(at.x, 0f, at.z), e.Value); View.Dust(at, e.Value > 10f ? 7 : 3); if (e.Value > 12f) _shake = Mathf.Max(_shake, 0.09f); if (e.Value > 9f) Snap("block"); break;
+                case StreetEventType.Catch: Snap("catch"); break;
                 case StreetEventType.Post: _shake = 0.25f; View.Sparks(at, 12); break;
                 case StreetEventType.WallBounce: if (e.Value > 7f) { _shake = Mathf.Max(_shake, 0.05f); View.Dust(at, 5); } break;
                 case StreetEventType.Ignite: Hud.Pop("street.pop.ignite", c, 1.6f); _slow = 0.45f; _shake = 0.3f; View.Sparks(at, 80); View.Roof.Crowd?.Cheer(e.Side == 0 ? 2 : 3, 9f); Snap("ignite"); break;

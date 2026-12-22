@@ -31,6 +31,7 @@ namespace Hadaf.Street
                 case StreetEventType.Kick: Play(_kick[e.Value > 15f ? 1 : 0], 0.7f); break;
                 case StreetEventType.Shot: Play(_kick[2], 1f); _excite = 1f; break;
                 case StreetEventType.WallBounce: Play(_kick[0], Mathf.Clamp01(e.Value / 14f), 0.7f); break;
+                case StreetEventType.Block: Play(_kick[0], Mathf.Clamp01(e.Value / 16f), 0.62f); break;
                 case StreetEventType.Post: Play(_post, 0.9f); Ooh(0.8f); break;
                 case StreetEventType.Save: Play(_kick[0], 0.8f, 0.8f); Ooh(0.6f); break;
                 case StreetEventType.Nutmeg: Ooh(1f); _excite = 1f; break;

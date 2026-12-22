@@ -95,7 +95,9 @@ namespace Hadaf.Animation
         // ---- one-shot actions (M5 P7): a clip at a time given by the view, cross-faded over the locomotion
         /// Seconds to blend an action in and out; the street match uses a shorter one, its kicks being nearly immediate.
         public float ActionFade = 0.12f;
-        AnimationPlayableOutput _output; AnimationMixerPlayable _top; AnimationClipPlayable _actionNode;
+        /// Seconds to come back to the locomotion (below zero: the same as ActionFade), and to pass from one action into the next (0: at once).
+        public float ActionFadeOut = -1f, ActionSwap = 0f;
+        AnimationPlayableOutput _output; AnimationMixerPlayable _top; AnimationClipPlayable _actionNode, _oldNode; float _swap = 1f;
         AnimationClip _action; float _actionWeight; bool _actionOn;
 
         /// Shows `clip` at `seconds` (wrapped when it loops, held at its end when not); null goes back to the locomotion.
@@ -105,17 +107,22 @@ namespace Hadaf.Animation
             if (!clip) return;
             if (!_top.IsValid())
             {
-                _top = AnimationMixerPlayable.Create(_graph, 2);
+                _top = AnimationMixerPlayable.Create(_graph, 3);
                 _graph.Connect(_mixer, 0, _top, 0);
                 _output.SetSourcePlayable(_top);
             }
             if (_action != clip)
             {
-                if (_actionNode.IsValid()) { _graph.Disconnect(_top, 1); _actionNode.Destroy(); }
+                if (_oldNode.IsValid()) { _graph.Disconnect(_top, 2); _oldNode.Destroy(); }
+                if (_actionNode.IsValid())
+                {
+                    _graph.Disconnect(_top, 1);
+                    if (ActionSwap > 0f && _actionWeight > 0f) { _oldNode = _actionNode; _graph.Connect(_oldNode, 0, _top, 2); _swap = 0f; } else { _actionNode.Destroy(); _swap = 1f; }
+                }
                 _actionNode = AnimationClipPlayable.Create(_graph, clip);
                 _actionNode.SetSpeed(0); _actionNode.SetApplyFootIK(false);
                 _graph.Connect(_actionNode, 0, _top, 1);
-                if (_action && !_action.isLooping) _actionWeight = 1f;       // from one action straight into the next
+                if (_action && !_action.isLooping && ActionSwap <= 0f) _actionWeight = 1f;       // from one action straight into the next
                 _action = clip;
             }
             _actionNode.SetTime(clip.isLooping ? Mathf.Repeat(seconds, clip.length) : Mathf.Clamp(seconds, 0f, clip.length - 1e-3f));
@@ -126,6 +133,25 @@ namespace Hadaf.Animation
 
         /// The point between the hands, where a held ball is.
         public Vector3 Hands => (_animator.GetBoneTransform(HumanBodyBones.LeftHand).position + _animator.GetBoneTransform(HumanBodyBones.RightHand).position) * 0.5f;
+
+        // ---- arms that reach for something: a two-bone solution over the finished pose
+        readonly Vector3[] _reachAt = new Vector3[2]; readonly float[] _reach = new float[2];
+        /// Sends a hand (0 left, 1 right) to a point in the world, by `weight`; 0 leaves it to the clip. Holds until set again.
+        public void SetReach(int hand, Vector3 at, float weight) { _reachAt[hand] = at; _reach[hand] = weight; }
+        public Vector3 Hand(int hand) => _animator.GetBoneTransform(hand == 0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand).position;
+        public Vector3 Shoulder(int hand) => _animator.GetBoneTransform(hand == 0 ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm).position;
+
+        void Reach(int i, HumanBodyBones u, HumanBodyBones l, HumanBodyBones h)
+        {
+            if (_reach[i] <= 0.001f) return;
+            Transform upper = _animator.GetBoneTransform(u), lower = _animator.GetBoneTransform(l), hand = _animator.GetBoneTransform(h);
+            Vector3 a = upper.position, b = lower.position, c = hand.position, to = Vector3.Lerp(c, _reachAt[i], _reach[i]);
+            float l1 = Vector3.Distance(a, b), l2 = Vector3.Distance(b, c), d = Mathf.Clamp(Vector3.Distance(a, to), Mathf.Abs(l1 - l2) + 0.01f, (l1 + l2) * 0.995f);
+            var axis = Vector3.Cross(b - a, c - b); if (axis.sqrMagnitude < 1e-8f) axis = transform.up;
+            float now = Vector3.Angle(a - b, c - b), want = Mathf.Acos(Mathf.Clamp((l1 * l1 + l2 * l2 - d * d) / (2f * l1 * l2), -1f, 1f)) * Mathf.Rad2Deg;
+            lower.rotation = Quaternion.AngleAxis(now - want, axis.normalized) * lower.rotation;
+            upper.rotation = Quaternion.FromToRotation(hand.position - a, to - a) * upper.rotation;
+        }
 
         /// World-space velocity of the character this frame (m/s).
         public void SetVelocity(Vector3 v) { v.y = 0; _velocity = v; }
@@ -189,10 +215,12 @@ namespace Hadaf.Animation
             }
             if (_top.IsValid())
             {
-                _actionWeight = Mathf.MoveTowards(_actionWeight, _actionOn ? 1f : 0f, dt / ActionFade);
-                _top.SetInputWeight(0, 1f - _actionWeight); _top.SetInputWeight(1, _actionWeight);
+                _actionWeight = Mathf.MoveTowards(_actionWeight, _actionOn ? 1f : 0f, dt / (_actionOn || ActionFadeOut < 0f ? ActionFade : ActionFadeOut));
+                if (_swap < 1f) _swap = Mathf.MoveTowards(_swap, 1f, dt / ActionSwap);
+                _top.SetInputWeight(0, 1f - _actionWeight); _top.SetInputWeight(1, _actionWeight * _swap); _top.SetInputWeight(2, _actionWeight * (1f - _swap));
             }
             _graph.Evaluate(0f);
+            Reach(0, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand); Reach(1, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
             if (!UseFootLock || _footLock == null) return;
             if (_actionWeight > 0f) _footLock.Reset(); else _footLock.Step(dt, Rate);
         }

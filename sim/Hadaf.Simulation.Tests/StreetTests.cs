@@ -185,11 +185,72 @@ namespace Hadaf.Simulation.Tests
             Assert.True(lit > 0 && dbl > 0);
         }
 
+        // ------------------------------------------------------------------ what a player complained of, one test each
+        /// Everybody far away except those the test places; the ball is struck by player 4 at `v` from `from`.
+        static StreetMatch Struck(Vec3 from, Vec3 v, Action<StreetMatch> place)
+        {
+            var m = Started(3); m.Ai[0] = m.Ai[1] = new StreetSkill { Think = 60, React = 600, Late = 600 };
+            foreach (var p in m.Players) { p.Pos = new Vec3(-15f, 0f, p.Id - 4.5f); p.Vel = Vec3.Zero; }
+            place(m); m.Loose(4, from, v, true); return m;
+        }
+
+        [Test]
+        public void A_shot_comes_off_the_point_of_the_body_it_meets()
+        {
+            Vec3 After(float offset)
+            {
+                var m = Struck(new Vec3(0f, 0.11f, offset), new Vec3(22f, 2.5f, 0f), k => { k.Players[6].Pos = new Vec3(5f, 0f, 0f); k.Players[6].Heading = MathF.PI; });
+                for (int i = 0; i < 40 && !m.Events.Any(e => e.Type == StreetEventType.Block); i++) m.Step(None, None);
+                return m.Ball.Vel;
+            }
+            var full = After(0f); var left = After(0.2f); var right = After(-0.2f); var past = After(0.8f);
+            Assert.True(full.X < -2f && Math.Abs(full.Z) < 3f, $"full on it comes back: {full}");
+            Assert.True(left.Z > 4f && right.Z < -4f, $"off the side it goes off to that side: {left} {right}"); Assert.True(past.X > 15f, $"past him it is not touched: {past}");
+        }
+
+        [Test]
+        public void A_man_standing_with_the_ball_is_not_shoved_about_and_is_challenged_soon()
+        {
+            float worst = 0f; int bites = 0; const int N = 20;
+            for (ulong s = 1; s <= N; s++)
+            {
+                var m = Started(s * 13); var c = m.Players[4]; var at = c.Pos; bool bite = false;
+                for (int i = 0; i < 240 && m.Owner == 4; i++)
+                {
+                    m.Step(None, None); if (m.Owner == 4) worst = Math.Max(worst, Vec3.Distance(c.Pos, at));
+                    bite |= m.Players.Any(p => p.Side == 1 && p.Act == StreetAct.Tackle);
+                }
+                if (bite) bites++;
+            }
+            TestContext.WriteLine($"pushed at most {worst:0.00} m, challenged within four seconds {bites}/{N}");
+            Assert.Less(worst, 0.35f); Assert.GreaterOrEqual(bites, N * 0.7);
+        }
+
+        [Test]
+        public void A_diving_keeper_is_at_full_stretch_when_the_ball_gets_there_and_keeps_it_still_in_his_hands()
+        {
+            int dives = 0, inTime = 0, saves = 0, held = 0;
+            for (int n = 0; n < 40; n++)
+            {
+                float z = (n % 2 == 0 ? 1 : -1) * (0.9f + n % 5 * 0.1f);
+                var m = Struck(new Vec3(5f, 0.11f, 0f), new Vec3(19f, 2.2f, z * 1.45f), k => { k.Players[5].Pos = new Vec3(15.4f, 0f, 0f); k.Ai[1] = StreetSkill.Hard; }); var g = m.Players[5]; bool dived = false;
+                for (int i = 0; i < 60; i++)
+                {
+                    m.Step(None, None); if (g.Act == StreetAct.Dive && !dived) { dived = true; dives++; if (g.ActHit - g.ActTick <= 32) inTime++; }
+                    if (m.Events.Any(e => e.Type == StreetEventType.Save)) { saves++; break; }
+                }
+                if (m.Owner != 5) continue;
+                held++; for (int i = 0; i < 30; i++) { m.Step(None, None); Assert.AreEqual(5, m.Owner); }
+                Assert.Less(m.Ball.Vel.Length, 0.01f); Assert.Less(Vec3.Distance(m.Ball.Pos.Flat, g.Pos), 0.6f);
+            }
+            TestContext.WriteLine($"dives {dives}, quick {inTime}, saves {saves}, held {held} of 40"); Assert.AreEqual(dives, inTime); Assert.Greater(saves, 15); Assert.Greater(held, 0);
+        }
+
         /// What the matches are like: the numbers the feel is tuned on.
         [Test]
         public void The_matches_are_busy_and_even()
         {
-            const int N = 60; int kinds = Enum.GetValues(typeof(StreetEventType)).Length; var gate = new object(); var lost = new int[5];
+            int N = int.TryParse(Environment.GetEnvironmentVariable("STREET_N"), out int n0) ? n0 : 240; int kinds = Enum.GetValues(typeof(StreetEventType)).Length; var gate = new object(); var lost = new int[5];
             var wins = new int[3]; var goals = new int[2]; var totals = new int[kinds]; int margin = 0, close = 0, golden = 0, spells = 0, passes = 0, good = 0; long loose = 0, ticks = 0, held = 0;
             System.Threading.Tasks.Parallel.For(1, N + 1, i =>
             {
@@ -226,7 +287,7 @@ namespace Hadaf.Simulation.Tests
             Assert.That(spell, Is.GreaterThan(2.3f), "seconds between changes of possession (first draft: 0.9)");
             Assert.That(100f * good / passes, Is.GreaterThan(70f), "passes that arrive");
             Assert.That(totals[(int)StreetEventType.Ignite] / (float)N, Is.InRange(0.7f, 5f));
-            Assert.That(Math.Abs(wins[0] - wins[1]), Is.LessThanOrEqualTo(20), "one side is favoured");
+            Assert.That(Math.Abs(wins[0] - wins[1]), Is.LessThanOrEqualTo(N / 6), "one side is favoured");
         }
     }
 }

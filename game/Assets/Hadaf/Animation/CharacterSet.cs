@@ -27,6 +27,8 @@ namespace Hadaf.Animation
         [System.Serializable]
         public struct Action { public AnimationClip Motion; public float Contact; }
         public Action Pass, Strike, Tackle, Trip, Catch;
+        /// Every street clip by its name ("name L": the same one mirrored); Contact is the foot's, or for a loop its sideways speed (m/s).
+        public Action[] Street;
         /// Upper limit on the playback rate when the simulation runs faster than the fastest clip.
         public float MaxRate = 2.5f;
         /// Kit templates (T8): the kit maps with colour removed (brightness kept), tinted per team by _BaseColor.
