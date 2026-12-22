@@ -59,15 +59,16 @@ namespace Hadaf.Sim.Street
             }
             int since = Tick - _gainTick;
             bool first = since == 2;                                     // a chance to play it first time
-            if (!first && (since < skill.Think || (Tick + p.Id) % skill.Think != 0)) return;
+            if (first && _rng.NextFloat() >= skill.First) return;
+            if (!first && (since < skill.Settle || (Tick + p.Id) % skill.Think != 0)) return;
 
             float dist = Vec3.Distance(p.Pos, goal);
             // shoot?
             float shot = -1f, z = KeeperGap(p.Side) * (T.GoalWidth * 0.5f - 0.4f);
-            if (dist < 14f && Math.Abs(p.Pos.Z) < 3f + (goal.X * dir - p.Pos.X * dir) * 1.4f)
+            if (dist < skill.Range && Math.Abs(p.Pos.Z) < 3f + (goal.X * dir - p.Pos.X * dir) * 1.4f)
             {
                 float open = LaneOpen(Ball.Pos.Flat, new Vec3(goal.X, 0f, z), p.Side, false);
-                shot = 1.0f - dist / 13f + 0.35f * Math.Min(1f, open) - (open < 0.55f ? 0.6f : 0f) + _rng.Range(-0.12f, 0.12f);
+                shot = 1.0f - dist / (skill.Range * 1.3f) + 0.35f * Math.Min(1f, open) - (open < 0.55f ? 0.6f : 0f) + _rng.Range(-0.12f, 0.12f);
             }
             // pass?
             float bestPass = -1f; int to = -1; bool wall = false; Vec3 bounce = Vec3.Zero; var ball = Ball.Pos.Flat;
@@ -206,6 +207,7 @@ namespace Hadaf.Sim.Street
             int best = -1; float bd = float.MaxValue; var ball = Ball.Pos.Flat; var own = GoalOf(side);
             for (int i = side * PerSide + 1; i < (side + 1) * PerSide; i++)
             {
+                if (_human[side] && i == Controlled[side]) continue;       // he may press or not: a team-mate always does
                 var q = Players[i];
                 float d = Vec3.Distance(q.Pos, ball) + (q.Act == StreetAct.Stumble ? 4f : 0f) + ((q.Pos.X - ball.X) * Dir(side) > 0.3f ? 1.5f : 0f);
                 if (d < bd) { bd = d; best = i; }
@@ -218,6 +220,7 @@ namespace Hadaf.Sim.Street
             // Greedy and stable: rivals in order of danger, each taken by the nearest free defender.
             Span<bool> used = stackalloc bool[Count]; Span<bool> taken = stackalloc bool[Count];
             if (presser >= 0) used[presser] = true;
+            if (_human[p.Side]) used[Controlled[p.Side]] = true;
             var own = GoalOf(p.Side);
             for (int n = 0; n < PerSide - 1; n++)
             {
@@ -259,7 +262,7 @@ namespace Hadaf.Sim.Street
             bool coming = _readTick >= 0 && Owner < 0 && Ball.Vel.X * dir < 0f;
             if (coming && _onTarget)
             {
-                if (Tick - _readTick < T.KeeperReact) return;
+                if (Tick - _readTick < T.KeeperReact + Ai[k.Side].Late) return;
                 float dz = _crossZ + k.Guess - k.Pos.Z;
                 if (Math.Abs(dz) > 0.55f && Ball.Vel.Length > 9f) { Begin(k, StreetAct.Dive, 62, new Vec3(0f, 0f, Math.Sign(dz))); return; }
                 RunTo(k, new Vec3(k.Pos.X, 0f, _crossZ), false, 0.3f);

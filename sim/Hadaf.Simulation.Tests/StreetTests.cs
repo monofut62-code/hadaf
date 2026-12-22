@@ -169,7 +169,7 @@ namespace Hadaf.Simulation.Tests
         public void The_lit_minute_counts_double_for_both_sides_and_then_the_meter_is_empty()
         {
             int lit = 0, dbl = 0;
-            for (ulong s = 1; s <= 12; s++)
+            for (ulong s = 1; s <= 60; s++)
             {
                 var m = new StreetMatch(s);
                 while (m.Phase != StreetPhase.Over)
@@ -181,7 +181,7 @@ namespace Hadaf.Simulation.Tests
                     if (was >= 0 && m.LitSide < 0) Assert.That(Math.Abs(m.Haiba), Is.LessThan(0.35f));   // emptied; the same tick may already hold a new move
                 }
             }
-            TestContext.WriteLine($"ignitions {lit}, double goals {dbl} in 12 matches");
+            TestContext.WriteLine($"ignitions {lit}, double goals {dbl} in 60 matches");
             Assert.True(lit > 0 && dbl > 0);
         }
 

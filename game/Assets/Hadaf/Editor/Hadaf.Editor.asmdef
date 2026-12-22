@@ -12,7 +12,8 @@
         "Unity.RenderPipelines.Core.Runtime",
         "Hadaf.Modes",
         "Hadaf.InputBridge",
-        "Hadaf.Animation"
+        "Hadaf.Animation",
+        "Hadaf.Street"
     ],
     "includePlatforms": [
         "Editor"

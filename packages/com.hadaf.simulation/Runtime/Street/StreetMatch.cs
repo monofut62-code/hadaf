@@ -74,6 +74,8 @@ namespace Hadaf.Sim.Street
             for (int i = 0; i < Count; i++) Players[i] = new StreetPlayer { Id = i, Side = i / PerSide, Keeper = i % PerSide == 0 };
             ClockTicks = T.MatchSeconds * Hz;
             _human[0] = human0; _human[1] = human1;
+            Haiba = Clamp(T.StartHaiba, -1f, 1f);
+            for (int s = 0; s < 2; s++) if (_human[s]) Ai[s] = StreetSkill.Mate;
             _kickOffSide = _rng.Range(0, 2);
             SetKickOff();
         }
@@ -203,7 +205,8 @@ namespace Hadaf.Sim.Street
             if (_switchLock[s] > 0 || best == now) return;
             if (Players[now].Act == StreetAct.Tackle) return;
             float mine = Vec3.Distance(Players[now].Pos, LooseSpot(Players[now]));
-            if (mine > bd + 3.5f) { Controlled[s] = best; _switchLock[s] = 45; }
+            if ((Players[now].Pos.X - Ball.Pos.X) * Dir(s) > 0.5f) mine += 1.5f;
+            if (mine > bd + T.SwitchLead) { Controlled[s] = best; _switchLock[s] = 40; }
         }
 
         Vec3 LooseSpot(StreetPlayer p) => Owner >= 0 ? Ball.Pos.Flat : Meet(p);
@@ -223,7 +226,7 @@ namespace Hadaf.Sim.Street
             // Up and down on the stick choose the corner; with the stick alone toward goal the shot goes where he faces.
             float hw = T.GoalWidth * 0.5f - 0.35f, z;
             if (Math.Abs(stick.Z) > 0.25f) z = Math.Sign(stick.Z) * hw * Math.Min(1f, Math.Abs(stick.Z) * 1.3f);
-            else z = KeeperGap(p.Side) * hw * 0.55f;
+            else z = KeeperGap(p.Side) * hw * 0.8f;
             Shoot(p, z, power, 0.12f);
         }
 
@@ -250,8 +253,16 @@ namespace Hadaf.Sim.Street
                     if (aw < bestScore) { bestScore = aw; best = m.Id; wall = true; bounce = b; }
                 }
             }
+            // Nobody that way: the man least far off the aim, so a pass always looks for a yellow shirt; else a short push into space.
+            if (best < 0)
+                foreach (var m in Players)
+                {
+                    if (m.Side != p.Side || m.Id == p.Id) continue;
+                    float a = Angle(dir, Lead(p, m) - Ball.Pos.Flat) + (m.Keeper ? 0.6f : 0f);
+                    if (a < (best < 0 ? 1.7f : bestScore)) { bestScore = a; best = m.Id; }
+                }
             if (best >= 0) Pass(p, best, wall, bounce);
-            else StartKick(p, dir * 13f, -1, false);
+            else StartKick(p, dir * 8f, -1, false);
         }
 
         static float Angle(Vec3 a, Vec3 b)
@@ -347,7 +358,7 @@ namespace Hadaf.Sim.Street
             _pendOne = Tick - _gainTick <= T.OneTouchTicks && _fromMate >= 0;
             int delay = _pendOne ? 1 : shot ? T.ShotDelay : T.PassDelay;
             _pendTick = Tick + delay; _pendVel = vel; _pendTo = to; _pendShot = shot;
-            Begin(p, shot ? StreetAct.Shoot : StreetAct.Pass, delay + (shot ? 22 : 13), vel.Flat.Normalized);
+            Begin(p, shot ? StreetAct.Shoot : StreetAct.Pass, delay + (shot ? 22 : 13), vel.Flat.Normalized); p.ActHit = _pendTick;
             p.Heading = MathF.Atan2(vel.Z, vel.X);
         }
 
@@ -522,7 +533,7 @@ namespace Hadaf.Sim.Street
                 case StreetAct.Shoot: want = p.Move * (T.Run * 0.45f); break;
                 case StreetAct.Pass: want = p.Move * (T.Run * 0.85f); break;
                 default:
-                    want = p.Move * ((p.Sprint ? T.SprintSpeed : T.Run) * (Owner == p.Id ? T.WithBall : 1f)); break;
+                    want = p.Move * ((p.Sprint ? T.SprintSpeed : T.Run) * (Owner == p.Id ? T.WithBall : 1f) * (p.Keeper ? 1f : Ai[p.Side].Pace)); break;
             }
             var dv = want - p.Vel; float max = (Vec3.Dot(want, p.Vel) < 0f || want.LengthSq < 0.01f ? T.Brake : T.Accel) * grip * Dt;
             p.Vel = dv.Length <= max ? want : p.Vel + dv.Normalized * max;

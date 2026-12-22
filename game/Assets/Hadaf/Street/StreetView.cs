@@ -1,0 +1,178 @@
+using Hadaf.Animation;
+using Hadaf.Presentation;
+using Hadaf.Sim;
+using Hadaf.Sim.Street;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Hadaf.Street
+{
+    /// Draws a StreetMatch: ten players whose kicks, tackles and dives are timed from the simulation's own ticks, the ball
+    /// with its trail, the ring under the controlled player. Reads the simulation, never writes to it.
+    public sealed class StreetView : MonoBehaviour
+    {
+        public Material Lit, Unlit, Cutout, Glass;
+        public Rooftop Roof { get; private set; }
+        public Transform Ball { get; private set; }
+        StreetMatch _m; CharacterSet _set; KitPainter _kits; readonly Transform[] _p = new Transform[StreetMatch.Count]; readonly CharacterAnimator[] _a = new CharacterAnimator[StreetMatch.Count];
+        readonly Vector3[] _prev = new Vector3[StreetMatch.Count + 1], _cur = new Vector3[StreetMatch.Count + 1], _vp = new Vector3[StreetMatch.Count], _vc = new Vector3[StreetMatch.Count], _lean = new Vector3[StreetMatch.Count];
+        readonly float[] _hp = new float[StreetMatch.Count], _hc = new float[StreetMatch.Count]; readonly StreetAct[] _was = new StreetAct[StreetMatch.Count];
+        Transform _ring, _target, _bar, _barFill, _arrow; TrailRenderer _trail; ParticleSystem _dust, _spark; Vector3 _spin; double _last = -1; Light _spot;
+
+        public static readonly Color Us = new Color(1f, 0.76f, 0.12f), Them = new Color(0.88f, 0.17f, 0.22f);
+        static MatchView.Kit[] Kits()
+        {
+            Color32 y = new Color32(255, 204, 20, 255), k = new Color32(24, 24, 30, 255), r = new Color32(200, 30, 44, 255), w = new Color32(240, 238, 230, 255), g = new Color32(40, 170, 90, 255), v = new Color32(120, 80, 200, 255);
+            return new[] { new MatchView.Kit { Shirt = y, Trim = k, Shorts = k, Socks = y, Second = k }, new MatchView.Kit { Shirt = g, Trim = w, Shorts = k, Socks = g, Second = w },
+                           new MatchView.Kit { Shirt = r, Trim = w, Shorts = w, Socks = r, Second = w }, new MatchView.Kit { Shirt = v, Trim = w, Shorts = k, Socks = v, Second = w }, new MatchView.Kit { Shirt = k, Trim = w, Shorts = k, Socks = k, Second = w } };
+        }
+
+        public static Vector3 U(Vec3 v) => new Vector3(v.X, v.Y, v.Z);
+
+        public void Bind(StreetMatch m)
+        {
+            bool fresh = Roof == null; _m = m; _last = -1;
+            if (fresh)
+            {
+                MatchView.SetKits(Kits());                            // before the roof: the neighbours wear the two sides' colours
+                Roof = new Rooftop(transform, m.T, Lit, Unlit, Cutout);
+                _set = CharacterSet.LoadRef(); if (!_set) Debug.LogError("HADAF_STREET no character set");
+                _kits = new KitPainter(MatchView.Kits);
+                for (int i = 0; i < StreetMatch.Count; i++)
+                {
+                    var c = Instantiate(_set.Model, transform, false); c.name = "Player" + i;
+                    _kits.ApplyKit(c, _set, i / 5 * 2 + (i % 5 == 0 ? 1 : 0), new[] { 1, 4, 7, 11, 10 }[i % 5], null);
+                    _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Init(_set); _a[i].ActionFade = 0.05f; _p[i] = c.transform;
+                }
+                BuildBall(); BuildMarks();
+            }
+            foreach (var a in _a) a.CutAction();
+            Capture(); Capture(); _trail.Clear();
+        }
+
+        void BuildBall()
+        {
+            var b = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(b.GetComponent<Collider>()); b.name = "Ball"; Ball = b.transform; Ball.SetParent(transform, false);
+            Ball.localScale = Vector3.one * (_m.Ball.Radius * 2f * 1.3f);                        // drawn a little larger than it is, to be followed easily
+            var mat = new Material(Lit); mat.SetColor("_BaseColor", new Color(1.25f, 1.25f, 1.25f)); mat.SetFloat("_Smoothness", 0.4f); mat.SetTexture("_BaseMap", MatchView.BallTexture()); b.GetComponent<Renderer>().sharedMaterial = mat;
+            var t = new GameObject("Trail"); t.transform.SetParent(transform, false); _trail = t.AddComponent<TrailRenderer>();
+            _trail.time = 0.22f; _trail.widthCurve = AnimationCurve.Linear(0f, 0.26f, 1f, 0f); _trail.minVertexDistance = 0.08f; _trail.shadowCastingMode = ShadowCastingMode.Off;
+            _trail.sharedMaterial = new Material(Glass); _trail.sharedMaterial.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.45f));
+            _spot = new GameObject("Spot").AddComponent<Light>(); _spot.transform.SetParent(transform, false); _spot.type = LightType.Spot; _spot.spotAngle = 58f; _spot.innerSpotAngle = 30f; _spot.range = 26f; _spot.intensity = 0f; _spot.shadows = LightShadows.None; _spot.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            _dust = Puff("Dust", new Color(0.95f, 0.86f, 0.74f, 0.35f), 0.35f, 0.5f); _spark = Puff("Spark", new Color(2.2f, 1.6f, 0.7f, 0.9f), 0.09f, 0.45f);
+        }
+
+        ParticleSystem Puff(string name, Color c, float size, float life)
+        {
+            var g = new GameObject(name); g.transform.SetParent(transform, false); var p = g.AddComponent<ParticleSystem>(); p.Stop();
+            var m = p.main; m.playOnAwake = false; m.loop = false; m.startLifetime = life; m.startSpeed = new ParticleSystem.MinMaxCurve(1f, 4f); m.startSize = new ParticleSystem.MinMaxCurve(size * 0.5f, size); m.gravityModifier = 0.35f; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = 300;
+            var e = p.emission; e.enabled = false; var s = p.shape; s.shapeType = ParticleSystemShapeType.Hemisphere; s.radius = 0.12f; s.rotation = new Vector3(-90f, 0f, 0f);
+            var z = p.sizeOverLifetime; z.enabled = true; z.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+            var r = g.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = new Material(Glass); r.sharedMaterial.SetColor("_BaseColor", c); r.sharedMaterial.SetTexture("_BaseMap", Disc()); r.shadowCastingMode = ShadowCastingMode.Off;
+            return p;
+        }
+
+        static Texture2D _disc;
+        static Texture2D Disc()
+        {
+            if (_disc) return _disc; const int N = 64; var px = new Color32[N * N];
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { float d = new Vector2(x - 31.5f, y - 31.5f).magnitude / 31.5f; px[y * N + x] = new Color32(255, 255, 255, (byte)(255f * Mathf.Clamp01(1.2f - 1.2f * d))); }
+            _disc = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp }; _disc.SetPixels32(px); _disc.Apply(); return _disc;
+        }
+
+        public void Dust(Vector3 at, int n) { _dust.transform.position = at; _dust.Emit(n); }
+        public void Sparks(Vector3 at, int n) { _spark.transform.position = at; _spark.Emit(n); }
+
+        static Mesh Ring(float inner, float outer, int n = 48)
+        {
+            var v = new Vector3[n * 2]; var t = new int[n * 6];
+            for (int i = 0; i < n; i++)
+            {
+                float a = 2f * Mathf.PI * i / n; var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)); v[2 * i] = d * inner; v[2 * i + 1] = d * outer; int m = (i + 1) % n, k = 6 * i;
+                t[k] = 2 * i; t[k + 1] = 2 * m + 1; t[k + 2] = 2 * i + 1; t[k + 3] = 2 * i; t[k + 4] = 2 * m; t[k + 5] = 2 * m + 1;
+            }
+            var mesh = new Mesh { name = "Ring", vertices = v, triangles = t }; mesh.RecalculateNormals(); mesh.RecalculateBounds(); return mesh;
+        }
+
+        Transform Mark(string name, Mesh mesh, Color c)
+        {
+            var g = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer)); g.transform.SetParent(transform, false); g.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = new Material(Glass); r.sharedMaterial.SetColor("_BaseColor", c); r.shadowCastingMode = ShadowCastingMode.Off; return g.transform;
+        }
+
+        void BuildMarks()
+        {
+            _ring = Mark("Ring", Ring(0.48f, 0.62f), new Color(1.5f, 1.5f, 1.4f, 0.95f)); _target = Mark("Target", Ring(0.36f, 0.44f), new Color(1.3f, 1.1f, 0.5f, 0.8f));
+            var tri = new Mesh { vertices = new[] { new Vector3(-0.16f, 0.24f, 0f), new Vector3(0.16f, 0.24f, 0f), Vector3.zero }, triangles = new[] { 0, 1, 2 } }; tri.RecalculateBounds(); _arrow = Mark("Arrow", tri, new Color(1.5f, 1.4f, 1.1f, 1f));
+            var quad = new Mesh { vertices = new[] { new Vector3(0f, 0f), new Vector3(1f, 0f), new Vector3(1f, 1f), new Vector3(0f, 1f) }, triangles = new[] { 0, 2, 1, 0, 3, 2 } }; quad.RecalculateBounds();
+            _bar = Mark("Bar", quad, new Color(0f, 0f, 0f, 0.6f)); _barFill = Mark("Fill", quad, new Color(1.4f, 1.1f, 0.3f, 1f));
+        }
+
+        public void Capture()
+        {
+            for (int i = 0; i < StreetMatch.Count; i++)
+            {
+                var p = _m.Players[i]; _prev[i] = _cur[i]; _cur[i] = U(p.Pos); _vp[i] = _vc[i]; _vc[i] = U(p.Vel); _hp[i] = _hc[i]; _hc[i] = p.Heading;
+                if ((_cur[i] - _prev[i]).sqrMagnitude > 1.5f) _prev[i] = _cur[i];                // put somewhere else: no gliding there
+                if (p.Act == StreetAct.Tackle && _was[i] != StreetAct.Tackle) Dust(_cur[i], 6);
+                _was[i] = p.Act;
+            }
+            int b = StreetMatch.Count; _prev[b] = _cur[b]; _cur[b] = U(_m.Ball.Pos); if ((_cur[b] - _prev[b]).sqrMagnitude > 4f) { _prev[b] = _cur[b]; if (_trail) _trail.Clear(); }
+        }
+
+        /// alpha: how far between the last two ticks; side: whose controlled player is marked (-1: none).
+        public void Render(float alpha, int side, Camera cam, float lit)
+        {
+            double now = _m.Tick - 1 + alpha; float dt = _last < 0 ? 0f : Mathf.Max(0f, (float)(now - _last) / StreetMatch.Hz); _last = now;
+            for (int i = 0; i < StreetMatch.Count; i++)
+            {
+                var t = _p[i]; var v = Vector3.LerpUnclamped(_vp[i], _vc[i], alpha); t.localPosition = Vector3.LerpUnclamped(_prev[i], _cur[i], alpha);
+                // He leans into what he does: starts, stops and turns are read from the body before the feet.
+                var acc = (_vc[i] - _vp[i]) * StreetMatch.Hz; var s = _m.Players[i]; bool down = s.Act == StreetAct.Dive || s.Act == StreetAct.Catch || s.Act == StreetAct.Tackle;
+                var want = down ? Vector3.zero : Vector3.ClampMagnitude(acc * 0.010f, 0.24f); if (s.Act == StreetAct.Skill) want = U(s.ActDir) * 0.30f;
+                _lean[i] = Vector3.Lerp(_lean[i], want, 1f - Mathf.Exp(-dt * 14f));
+                float h = Mathf.LerpAngle(_hp[i] * Mathf.Rad2Deg, _hc[i] * Mathf.Rad2Deg, alpha);
+                t.localRotation = Quaternion.FromToRotation(Vector3.up, (Vector3.up + _lean[i]).normalized) * Quaternion.Euler(0f, 90f - h, 0f);
+                Pose(i, s, (float)now); _a[i].SetVelocity(v); _a[i].Advance(dt);
+            }
+            int b = StreetMatch.Count; Ball.localPosition = Vector3.LerpUnclamped(_prev[b], _cur[b], alpha) + Vector3.up * (_m.Ball.Radius * 0.3f);
+            if (dt > 0f)
+            {
+                var bv = (_cur[b] - _prev[b]) * StreetMatch.Hz; bv.y = 0f; if (Ball.localPosition.y < 0.25f) _spin = Vector3.Cross(Vector3.up, bv) / _m.Ball.Radius; float w = _spin.magnitude;
+                if (w > 0.01f) Ball.localRotation = Quaternion.AngleAxis(w * dt * Mathf.Rad2Deg, _spin / w) * Ball.localRotation;
+            }
+            if (_m.Owner >= 0 && _m.Players[_m.Owner].Keeper && _m.Ball.Pos.Y > 0.5f) Ball.position = _a[_m.Owner].Hands + _p[_m.Owner].forward * 0.08f;
+            _trail.transform.position = Ball.position; _trail.emitting = _m.Owner < 0 && _m.Ball.Vel.Length > 8f;
+            _trail.sharedMaterial.SetColor("_BaseColor", lit > 0f ? new Color(2.2f, 1.2f, 0.3f, 0.8f) : new Color(1f, 1f, 1f, 0.45f));
+            _spot.transform.localPosition = Vector3.Lerp(_spot.transform.localPosition, new Vector3(Ball.position.x, 13f, Ball.position.z), 1f - Mathf.Exp(-dt * 6f)); _spot.intensity = lit * 300f; _spot.color = _m.LitSide == 1 ? new Color(1f, 0.55f, 0.5f) : new Color(1f, 0.88f, 0.55f);
+
+            int me = side >= 0 ? _m.Controlled[side] : -1; bool on = me >= 0 && _m.Phase != StreetPhase.Goal && _m.Phase != StreetPhase.Over;
+            _ring.gameObject.SetActive(on); _arrow.gameObject.SetActive(on); float charge = on ? _m.Charge(side) : 0f; _bar.gameObject.SetActive(charge > 0f); _barFill.gameObject.SetActive(charge > 0f);
+            if (on)
+            {
+                var at = _p[me].localPosition; _ring.localPosition = at + Vector3.up * 0.02f; float bob = Mathf.Sin(Time.time * 6f) * 0.04f; var face = Quaternion.LookRotation(cam.transform.forward);
+                _arrow.SetPositionAndRotation(at + Vector3.up * (2.05f + bob), face);
+                _bar.SetPositionAndRotation(at + Vector3.up * 2.42f - cam.transform.right * 0.5f, face); _bar.localScale = new Vector3(1f, 0.12f, 1f); _barFill.SetPositionAndRotation(_bar.position - cam.transform.forward * 0.02f, face); _barFill.localScale = new Vector3(charge, 0.12f, 1f);
+                _barFill.GetComponent<Renderer>().sharedMaterial.SetColor("_BaseColor", charge > 0.97f ? new Color(1.8f, 0.4f, 0.2f, 1f) : new Color(1.4f, 1.1f, 0.3f, 1f));
+            }
+            bool to = side >= 0 && _m.PassTo >= 0 && _m.Players[_m.PassTo].Side == side; _target.gameObject.SetActive(to && !on); if (to) _target.localPosition = _p[_m.PassTo].localPosition + Vector3.up * 0.02f;
+        }
+
+        void Pose(int i, StreetPlayer p, float tick)
+        {
+            float t = (tick - p.ActTick) / StreetMatch.Hz; var a = _a[i];
+            switch (p.Act)
+            {
+                case StreetAct.Pass: a.SetAction(_set.Pass.Motion, _set.Pass.Contact + (tick - p.ActHit) / StreetMatch.Hz); break;
+                case StreetAct.Shoot: a.SetAction(_set.Strike.Motion, _set.Strike.Contact + (tick - p.ActHit) / StreetMatch.Hz); break;
+                case StreetAct.Tackle: _tackled[i] = tick; a.SetAction(_set.Tackle.Motion, 0.60f + t * 1.1f); break;
+                case StreetAct.Stumble when tick - _tackled[i] < 50f && p.ActUntil - p.ActTick >= 30: a.SetAction(t < 0.42f ? _set.Tackle.Motion : null, 0.88f + t * 0.9f); break;
+                case StreetAct.Dive:
+                    bool left = p.ActDir.Z * StreetMatch.Dir(p.Side) > 0f; a.SetAction(left ? _set.DiveLeft : _set.DiveRight, (left ? 0.52f : 0.45f) + t * 1.15f); break;
+                case StreetAct.Catch: a.SetAction(_set.Catch.Motion, 0.9f + t); break;
+                default: a.SetAction(p.Keeper && p.Vel.Length < 0.4f && _m.Owner != i ? _set.KeeperIdle : null, tick / StreetMatch.Hz); break;
+            }
+        }
+        readonly float[] _tackled = { -999, -999, -999, -999, -999, -999, -999, -999, -999, -999 };
+    }
+}

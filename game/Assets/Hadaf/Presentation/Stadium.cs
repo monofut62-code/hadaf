@@ -411,7 +411,7 @@ namespace Hadaf.Presentation
             return Make(W, H, px, "Boards");
         }
 
-        /// Draws capitals and digits with the Hadaf stroke font (MatchView.FontStrokes), centred at (cx, cy),
+        /// Draws capitals and digits with the Hadaf stroke font (KitPainter.FontStrokes), centred at (cx, cy),
         /// letters `h` texels tall, anti-aliased by distance to the strokes.
         static void DrawText(Color32[] px, int W, string text, float cx, float cy, float h, Color32 fg)
         {
@@ -430,7 +430,7 @@ namespace Hadaf.Presentation
                     for (int x = xa; x <= xb; x++)
                     {
                         float best = 1e9f; var p = new Vector2(x + 0.5f, y + 0.5f);
-                        foreach (var line in MatchView.FontStrokes[g])
+                        foreach (var line in KitPainter.FontStrokes[g])
                             for (int k = 0; k + 3 < line.Length; k += 2)
                             {
                                 var a = new Vector2(lx + line[k] * w, by + line[k + 1] * h);

@@ -13,7 +13,7 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 
-# Engine caches (spikes and game)
+# Engine caches
 .godot/
 **/Library/
 **/Temp/
@@ -37,14 +37,10 @@ builds/
 captures/tmp/
 
 # Unity spike tooling output
-spikes/unity-*.log
-spikes/unity-tests.xml
 # Unity-generated IDE files (not our hand-written sim/ projects)
 game/*.slnx
 game/*.sln
 game/*.csproj
-spikes/**/*.slnx
-spikes/**/*.csproj
 
 # .NET build output
 **/bin/

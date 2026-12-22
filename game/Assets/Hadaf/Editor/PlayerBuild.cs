@@ -203,7 +203,7 @@ namespace Hadaf.EditorTools
             if (Application.isBatchMode) EditorApplication.Exit(code);
         }
 
-        const string PanelSettingsPath = "Assets/Hadaf/UI/Hadaf_PanelSettings.asset";
+        internal const string PanelSettingsPath = "Assets/Hadaf/UI/Hadaf_PanelSettings.asset";
 
         static void EnsureLocScene()
         {
@@ -231,7 +231,7 @@ namespace Hadaf.EditorTools
                 throw new Exception("LocalisationTest scene saved without PanelSettings");
         }
 
-        static void EnsurePanelSettings()
+        internal static void EnsurePanelSettings()
         {
             if (AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.PanelSettings>(PanelSettingsPath)) return;
             var ps = ScriptableObject.CreateInstance<UnityEngine.UIElements.PanelSettings>();
@@ -243,7 +243,7 @@ namespace Hadaf.EditorTools
             AssetDatabase.CreateAsset(ps, PanelSettingsPath);
         }
 
-        static Material UnlitMat(string name, Color c)
+        internal static Material UnlitMat(string name, Color c)
         {
             string path = $"{MatDir}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -256,7 +256,7 @@ namespace Hadaf.EditorTools
         }
 
         /// URP Unlit, transparent (alpha blended, no depth write, both faces): for debug heat maps.
-        static Material TransparentUnlitMat(string name)
+        internal static Material TransparentUnlitMat(string name)
         {
             string path = $"{MatDir}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -278,7 +278,7 @@ namespace Hadaf.EditorTools
         }
 
         /// URP Lit with alpha clipping, for the crowd's cut-out figures. Kept in step with this code every build.
-        static Material CrowdMat()
+        internal static Material CrowdMat()
         {
             var m = Mat("Mat_Crowd", Color.white, 0.1f);
             m.SetFloat("_AlphaClip", 1f); m.SetFloat("_Cutoff", 0.5f); m.EnableKeyword("_ALPHATEST_ON");
@@ -287,7 +287,7 @@ namespace Hadaf.EditorTools
             return m;
         }
 
-        static Material Mat(string name, Color c, float smooth = 0.2f)
+        internal static Material Mat(string name, Color c, float smooth = 0.2f)
         {
             string path = $"{MatDir}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -347,7 +347,7 @@ namespace Hadaf.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        static void CopyData()
+        internal static void CopyData()
         {
             string src = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "data"));
             string dst = Path.Combine(Application.dataPath, "StreamingAssets", "data");
@@ -379,7 +379,7 @@ namespace Hadaf.EditorTools
             }
         }
 
-        static void ApplyPlayerSettings()
+        internal static void ApplyPlayerSettings()
         {
             PlayerSettings.productName = "Hadaf";
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);

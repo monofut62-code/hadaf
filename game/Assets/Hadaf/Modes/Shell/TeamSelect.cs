@@ -138,7 +138,7 @@ namespace Hadaf.Modes
                         float e = Edge(y), from = float.NaN;
                         for (float x = -Half; x <= Half + 0.5f; x += 0.5f)          // one grid for all rows, so straight edges stay straight
                         {
-                            bool on = Mathf.Abs(x) <= e && MatchView.Pattern(kit.Pattern, x / 100f, 1f - y / Hem) > 0.5f;
+                            bool on = Mathf.Abs(x) <= e && KitPainter.Pattern(kit.Pattern, x / 100f, 1f - y / Hem) > 0.5f;
                             if (on && float.IsNaN(from)) from = x;
                             if (on || float.IsNaN(from)) continue;
                             Shape(C(kit.Second), false, from, y, x, y, x, Mathf.Min(Hem, y + 1.2f), from, Mathf.Min(Hem, y + 1.2f));

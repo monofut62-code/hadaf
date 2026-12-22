@@ -46,6 +46,7 @@ Master Prompt §6 lists the minimum modules. Each one maps to an assembly.
 | Camera | `Hadaf.CameraRig` | Presentation | Simulation |
 | Presentation/Replay | `Hadaf.Presentation` | Presentation | Simulation, Animation, CameraRig |
 | Audio | `Hadaf.Audio` | Presentation | Simulation |
+| Street (Haiba prototype) | `Hadaf.Street` | Presentation | Simulation, Animation, Presentation, Audio, Localisation, Platform |
 | UI | `Hadaf.UI` | Presentation | Simulation, Platform |
 | Modes | `Hadaf.Modes` | Presentation | Simulation, Career, Persistence, Platform, UI |
 | Tools/Debug | `Hadaf.DebugTools` | Presentation | Simulation, Platform, Presentation, CameraRig, URP |

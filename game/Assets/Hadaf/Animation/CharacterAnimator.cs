@@ -93,7 +93,8 @@ namespace Hadaf.Animation
         public bool RateCapped { get; private set; }
 
         // ---- one-shot actions (M5 P7): a clip at a time given by the view, cross-faded over the locomotion
-        const float ActionFade = 0.12f;
+        /// Seconds to blend an action in and out; the street match uses a shorter one, its kicks being nearly immediate.
+        public float ActionFade = 0.12f;
         AnimationPlayableOutput _output; AnimationMixerPlayable _top; AnimationClipPlayable _actionNode;
         AnimationClip _action; float _actionWeight; bool _actionOn;
 

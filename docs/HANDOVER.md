@@ -2,6 +2,8 @@
 
 Written 2026-12-22 for the next Claude session (Opus 5.6). Read this first, then `docs/status.md`, then `docs/master-prompt.md` §2, §11 and §12.
 
+> **Later on 2026-12-22 the direction changed.** The user found the 11-a-side game messy and approved a new prototype, "الهيبة" (Haiba), including changes to simulation, AI and controls for it. It lives on branch `haiba-prototype`; see `docs/status.md`. Sections 3, 5 and 6 below describe the older game.
+
 ## 1. What the user asked for
 
 In the user's words (2026-12-22):
