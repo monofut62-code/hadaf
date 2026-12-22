@@ -1,0 +1,277 @@
+using System;
+
+namespace Hadaf.Sim.Street
+{
+    /// The players nobody is holding: keepers, team-mates and the whole of an AI side.
+    public sealed partial class StreetMatch
+    {
+        void Think(StreetPlayer p)
+        {
+            if (p.Keeper) { KeeperThink(p); return; }
+            if (Owner == p.Id) { CarrierThink(p); return; }
+            if (Owner >= 0 && Players[Owner].Side == p.Side) { Support(p); return; }
+            if (Owner < 0)
+            {
+                // A rival's kick is read only after a moment; until then he goes on defending.
+                bool late = _lastKicker >= 0 && Players[_lastKicker].Side != p.Side && Tick - _kickTick < Ai[p.Side].React;
+                if (p.Id == PassTo || !late && p.Id == Chaser(p.Side)) { RunTo(p, Meet(p), true, 0.25f); return; }
+                if (_lastKicker >= 0 && Players[_lastKicker].Side == p.Side) { Support(p); return; }
+            }
+            Defend(p);
+        }
+
+        void RunTo(StreetPlayer p, Vec3 at, bool sprint, float close = 0.5f)
+        {
+            var d = (at - p.Pos).Flat; float l = d.Length;
+            if (l < 0.12f) return;
+            p.Move = l > close ? d / l : d / close * 0.8f;
+            p.Sprint = sprint && l > 1.5f;
+        }
+
+        /// The outfielder of a side who gets to the loose ball first. One the human holds counts too, so a team-mate does not crowd him.
+        int Chaser(int side)
+        {
+            int best = -1; float bd = float.MaxValue;
+            for (int i = side * PerSide + 1; i < (side + 1) * PerSide; i++)
+            {
+                float d = Vec3.Distance(Players[i].Pos, Meet(Players[i])) + (Players[i].Act == StreetAct.Stumble ? 4f : 0f);
+                if (d < bd) { bd = d; best = i; }
+            }
+            return best;
+        }
+
+        // ------------------------------------------------------------------ with the ball
+        void CarrierThink(StreetPlayer p)
+        {
+            var skill = Ai[p.Side]; int dir = Dir(p.Side);
+            var goal = GoalOf(1 - p.Side);
+            p.Move = p.SpotTick > _gainTick ? p.Spot : (goal - p.Pos).Flat.Normalized;
+            float near = NearestRival(p.Pos, p.Side, out int rival);
+            p.Sprint = near > 2.5f;
+            if (_pendTick >= 0 || !Free(p)) return;
+            // A tackle on its way in is the moment to dodge; how often he sees it coming is his skill.
+            if (rival >= 0 && near < 2f && Players[rival].Act == StreetAct.Tackle && Tick - Players[rival].ActTick == 3 && Tick >= p.SkillReady && _rng.NextFloat() < skill.Dodge * 1.6f)
+            {
+                var a = (Players[rival].Pos - p.Pos).Flat.Normalized; var q = new Vec3(-a.Z, 0f, a.X);
+                if (Vec3.Dot(q, (goal - p.Pos).Flat) < 0f) q = -q;
+                StartSkill(p, (a * 0.5f + q).Normalized);
+                return;
+            }
+            int since = Tick - _gainTick;
+            bool first = since == 2;                                     // a chance to play it first time
+            if (!first && (since < skill.Think || (Tick + p.Id) % skill.Think != 0)) return;
+
+            float dist = Vec3.Distance(p.Pos, goal);
+            // shoot?
+            float shot = -1f, z = KeeperGap(p.Side) * (T.GoalWidth * 0.5f - 0.4f);
+            if (dist < 14f && Math.Abs(p.Pos.Z) < 3f + (goal.X * dir - p.Pos.X * dir) * 1.4f)
+            {
+                float open = LaneOpen(Ball.Pos.Flat, new Vec3(goal.X, 0f, z), p.Side, false);
+                shot = 1.0f - dist / 13f + 0.35f * Math.Min(1f, open) - (open < 0.55f ? 0.6f : 0f) + _rng.Range(-0.12f, 0.12f);
+            }
+            // pass?
+            float bestPass = -1f; int to = -1; bool wall = false; Vec3 bounce = Vec3.Zero; var ball = Ball.Pos.Flat;
+            foreach (var m in Players)
+            {
+                if (m.Side != p.Side || m.Id == p.Id || m.Keeper) continue;
+                var at = Lead(p, m); float d = Vec3.Distance(ball, at);
+                if (d < 2.5f) continue;
+                float room = Math.Min(1f, NearestRival(at, p.Side, out _) / 3.5f), gain = (at.X - p.Pos.X) * dir / 14f;
+                float baseScore = 0.40f * room + 0.55f * gain + _rng.Range(-0.08f, 0.08f);
+                float lane = PassMargin(ball, at, p.Side, 0f);
+                if (lane > 0.5f && baseScore + 0.25f > bestPass) { bestPass = baseScore + 0.25f; to = m.Id; wall = false; }
+                for (int w = 0; w < 2; w++)
+                {
+                    if (!Bank(ball, at, w, p.Side, out var b)) continue;
+                    float l2 = Math.Min(PassMargin(ball, b, p.Side, 0f), PassMargin(b, at, p.Side, Vec3.Distance(ball, b) / 12.5f));
+                    if (l2 > 0.4f && baseScore + 0.22f > bestPass) { bestPass = baseScore + 0.22f; to = m.Id; wall = true; bounce = b; }
+                }
+            }
+            float carry = 0.50f + (near > 3f ? 0.25f : 0f) - (near < 1.5f ? 0.38f : 0f) + (since < 40 ? 0.12f : 0f);
+            if (first) { if (shot > 0.75f) { Shoot(p, z, AiPower(dist), skill.Aim); return; } if (bestPass > 0.70f && _rng.NextFloat() < 0.4f) Pass(p, to, wall, bounce); return; }
+
+            if (shot > 0.62f && shot > bestPass) { Shoot(p, z, AiPower(dist), skill.Aim); return; }
+            if (near < 2.1f && Tick >= p.SkillReady && Vec3.Dot((Players[rival].Pos - p.Pos).Flat, p.Forward) > 0f && _rng.NextFloat() < skill.Dodge * 0.3f)
+            {
+                // Round him on the side with more room, or straight through his legs when he has committed.
+                var a = (Players[rival].Pos - p.Pos).Flat.Normalized; var side = new Vec3(-a.Z, 0f, a.X);
+                if (side.Z * p.Pos.Z > 0f) side = -side;
+                StartSkill(p, _rng.NextFloat() < 0.3f ? a : (a * 0.75f + side * 0.66f).Normalized);
+                return;
+            }
+            if (to >= 0 && bestPass > carry) { Pass(p, to, wall, bounce); return; }
+            p.Spot = Path(p, goal); p.SpotTick = Tick;
+        }
+
+        float AiPower(float dist) => Clamp(0.35f + dist * 0.045f + _rng.Range(-0.15f, 0.15f), 0.2f, 0.95f);
+
+        /// The best of twelve directions to dribble in: toward goal, away from rivals and walls.
+        Vec3 Path(StreetPlayer p, Vec3 goal)
+        {
+            var toGoal = (goal - p.Pos).Flat.Normalized; Vec3 best = toGoal; float bs = float.MinValue;
+            for (int k = 0; k < 12; k++)
+            {
+                float a = k * MathF.PI / 6f; var d = new Vec3(MathF.Cos(a), 0f, MathF.Sin(a));
+                var at = p.Pos + d * 2.4f;
+                float s = Vec3.Dot(d, toGoal) * 0.9f + 0.45f * Math.Min(3f, NearestRival(at, p.Side, out _));
+                s += 0.8f * Math.Min(1.3f, NearestRival(p.Pos + d * 1.1f, p.Side, out _));
+                if (Math.Abs(at.Z) > HalfWidth - 0.8f || Math.Abs(at.X) > HalfLength - 0.8f) s -= 1.5f;
+                if (s > bs) { bs = s; best = d; }
+            }
+            return best;
+        }
+
+        /// How far (m) the nearest rival is from the line a-b; a rival at b counts only when `whole`.
+        float LaneOpen(Vec3 a, Vec3 b, int side, bool whole)
+        {
+            var ab = b - a; float len = ab.LengthSq, best = 9f;
+            foreach (var q in Players)
+            {
+                if (q.Side == side || q.Keeper) continue;
+                float t = len < 1e-4f ? 0f : Vec3.Dot(q.Pos - a, ab) / len;
+                if (t < 0.04f || t > (whole ? 1f : 0.96f)) continue;
+                best = Math.Min(best, Vec3.Distance(q.Pos, a + ab * t) / (0.7f + 0.6f * t));
+            }
+            return best;
+        }
+
+        /// How far (m) short of the ball the best-placed rival arrives on the way a-b, when it leaves a after `delay` seconds
+        /// at pass pace. Below zero: he cuts it out.
+        float PassMargin(Vec3 a, Vec3 b, int side, float delay)
+        {
+            var ab = b - a; float len = ab.Length, best = 9f; if (len < 0.1f) return best;
+            foreach (var q in Players)
+            {
+                if (q.Side == side) continue;
+                float t = Clamp(Vec3.Dot(q.Pos - a, ab) / (len * len), 0.05f, 1f), time = delay + t * len / 12.5f;
+                best = Math.Min(best, Vec3.Distance(q.Pos, a + ab * t) - 0.55f - 5.5f * Math.Max(0f, time - 0.22f));
+            }
+            return best;
+        }
+
+        // ------------------------------------------------------------------ team-mate has it
+        void Support(StreetPlayer p)
+        {
+            if (Tick - p.SpotTick > 24 + p.Id % PerSide * 3)
+            {
+                p.SpotTick = Tick; int dir = Dir(p.Side); var ball = Ball.Pos.Flat;
+                // A loose diamond round the ball: one behind it, one on each side, one high.
+                int role = p.Id % PerSide; var home = role switch
+                {
+                    1 => new Vec3(Math.Max(ball.X * dir - 6.5f, -HalfLength * 0.75f), 0f, ball.Z * 0.35f),
+                    2 => new Vec3(ball.X * dir + 3.5f, 0f, -HalfWidth * 0.62f),
+                    3 => new Vec3(ball.X * dir + 3.5f, 0f, HalfWidth * 0.62f),
+                    _ => new Vec3(ball.X * dir + 8.5f, 0f, -ball.Z * 0.35f),
+                };
+                home = Inside(new Vec3(Math.Min(home.X, HalfLength - 3.5f) * dir, 0f, home.Z), 1.2f);
+                float bs = float.MinValue; Vec3 best = home;
+                for (int k = 0; k < 9; k++)
+                {
+                    float a = k * MathF.PI / 4f; var at = k == 8 ? home : Inside(home + new Vec3(MathF.Cos(a), 0f, MathF.Sin(a)) * 2.6f, 1f);
+                    float s = Math.Min(4f, NearestRival(at, p.Side, out _)) + 1.6f * Clamp(PassMargin(ball, at, p.Side, 0f), -1f, 1.2f) - 0.25f * Vec3.Distance(at, p.Pos) + _rng.Range(0f, 0.5f);
+                    foreach (var m in Players) if (m.Side == p.Side && m.Id != p.Id && Vec3.Distance(m.Pos, at) < 2.5f) s -= 2f;
+                    if (s > bs) { bs = s; best = at; }
+                }
+                p.Spot = best;
+            }
+            RunTo(p, p.Spot, true, 1f);
+        }
+
+        // ------------------------------------------------------------------ without it
+        void Defend(StreetPlayer p)
+        {
+            var skill = Ai[p.Side]; var own = GoalOf(p.Side); var ball = Ball.Pos.Flat;
+            int first = Presser(p.Side);
+            if (p.Id == first)
+            {
+                // Close down on the goal side of the ball, hold off an arm's length, then bite.
+                var toGoal = (own - ball).Flat.Normalized; float d = Vec3.Distance(p.Pos, ball);
+                bool rivalHas = Owner >= 0 && Players[Owner].Side != p.Side;
+                RunTo(p, ball + toGoal * (rivalHas ? 1.15f : 0.1f), true, 0.6f);
+                p.Move *= skill.Press;
+                if (!rivalHas || Players[Owner].Keeper || p.Act != StreetAct.None || d > 1.7f) return;
+                var c = Players[Owner];
+                bool skilling = c.Act == StreetAct.Skill, justDone = !skilling && Tick < c.SkillReady && c.SkillReady - Tick > T.SkillCooldown - T.SkillTicks - T.SkillExposed;
+                if (_rng.NextFloat() < skill.Tackle * (justDone ? 4f : skilling ? 0.3f : _pendTick >= 0 ? 0.3f : 1f)) StartTackle(p);
+                return;
+            }
+            // The others take a man each, goal side and inside him, nearest to goal first; one spare man covers the middle.
+            int man = Mark(p, first);
+            Vec3 at = man < 0 ? own * 0.62f + ball * 0.38f : Players[man].Pos + (own - Players[man].Pos).Flat.Normalized * 1.5f + (ball - Players[man].Pos).Flat.Normalized * 0.6f;
+            RunTo(p, Inside(at, 0.8f), true, 0.8f);
+        }
+
+        int Presser(int side)
+        {
+            int best = -1; float bd = float.MaxValue; var ball = Ball.Pos.Flat; var own = GoalOf(side);
+            for (int i = side * PerSide + 1; i < (side + 1) * PerSide; i++)
+            {
+                var q = Players[i];
+                float d = Vec3.Distance(q.Pos, ball) + (q.Act == StreetAct.Stumble ? 4f : 0f) + ((q.Pos.X - ball.X) * Dir(side) > 0.3f ? 1.5f : 0f);
+                if (d < bd) { bd = d; best = i; }
+            }
+            return best;
+        }
+
+        int Mark(StreetPlayer p, int presser)
+        {
+            // Greedy and stable: rivals in order of danger, each taken by the nearest free defender.
+            Span<bool> used = stackalloc bool[Count]; Span<bool> taken = stackalloc bool[Count];
+            if (presser >= 0) used[presser] = true;
+            var own = GoalOf(p.Side);
+            for (int n = 0; n < PerSide - 1; n++)
+            {
+                int man = -1; float md = float.MaxValue;
+                foreach (var q in Players)
+                    if (q.Side != p.Side && !q.Keeper && q.Id != Owner && !taken[q.Id]) { float d = Vec3.Distance(q.Pos, own); if (d < md) { md = d; man = q.Id; } }
+                if (man < 0) return -1;
+                taken[man] = true;
+                int who = -1; float bd = float.MaxValue;
+                for (int i = p.Side * PerSide + 1; i < (p.Side + 1) * PerSide; i++)
+                    if (!used[i]) { float d = Vec3.Distance(Players[i].Pos, Players[man].Pos); if (d < bd) { bd = d; who = i; } }
+                if (who < 0) return -1;
+                used[who] = true;
+                if (who == p.Id) return man;
+            }
+            return -1;
+        }
+
+        // ------------------------------------------------------------------ keeper
+        void KeeperThink(StreetPlayer k)
+        {
+            var own = GoalOf(k.Side); int dir = Dir(k.Side); var ball = Ball.Pos.Flat;
+            if (Owner == k.Id)
+            {
+                if (Tick < _holdUntil || _pendTick >= 0) return;
+                // Roll it out to the freest man.
+                int to = -1; float bs = float.MinValue;
+                foreach (var m in Players)
+                {
+                    if (m.Side != k.Side || m.Keeper) continue;
+                    float s = Math.Min(5f, NearestRival(m.Pos, k.Side, out _)) + 3f * Clamp(PassMargin(ball, m.Pos, k.Side, 0f), -1.5f, 1f) - 0.08f * Vec3.Distance(m.Pos, k.Pos);
+                    if (s > bs) { bs = s; to = m.Id; }
+                }
+                k.Act = StreetAct.None; Ball.Pos = new Vec3(Ball.Pos.X, Ball.Radius, Ball.Pos.Z);
+                Pass(k, to, false, Vec3.Zero);
+                return;
+            }
+            if (k.Act != StreetAct.None) return;
+            bool coming = _readTick >= 0 && Owner < 0 && Ball.Vel.X * dir < 0f;
+            if (coming && _onTarget)
+            {
+                if (Tick - _readTick < T.KeeperReact) return;
+                float dz = _crossZ + k.Guess - k.Pos.Z;
+                if (Math.Abs(dz) > 0.55f && Ball.Vel.Length > 9f) { Begin(k, StreetAct.Dive, 62, new Vec3(0f, 0f, Math.Sign(dz))); return; }
+                RunTo(k, new Vec3(k.Pos.X, 0f, _crossZ), false, 0.3f);
+                return;
+            }
+            // A loose ball in front of him is his.
+            if (Owner < 0 && Vec3.Distance(ball, own) < 4.5f && Ball.Vel.Length < 9f) { RunTo(k, Meet(k), true, 0.2f); return; }
+            // Otherwise on the line from the ball to the goal, further out the nearer the ball.
+            var line = (ball - own).Flat; float l = line.Length, outBy = Clamp(2.6f - l * 0.06f, 0.9f, 1.9f);
+            var at = own + line.Normalized * Math.Min(outBy, l * 0.5f);
+            at.Z = Clamp(at.Z, -T.GoalWidth * 0.5f, T.GoalWidth * 0.5f);
+            RunTo(k, at, false, 0.6f);
+        }
+    }
+}

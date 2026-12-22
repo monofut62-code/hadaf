@@ -1,0 +1,232 @@
+using System;
+using System.Linq;
+using Hadaf.Sim;
+using Hadaf.Sim.Street;
+using NUnit.Framework;
+
+namespace Hadaf.Simulation.Tests
+{
+    public class StreetTests
+    {
+        static readonly StreetInput None = default;
+
+        static StreetMatch Started(ulong seed = 3, bool human = true)
+        {
+            // A match whose side 0 kicks off, already in play.
+            for (ulong s = seed; ; s++)
+            {
+                var m = new StreetMatch(s, null, human);
+                if (m.Owner != 4) continue;
+                while (m.Phase == StreetPhase.KickOff) m.Step(None, None);
+                return m;
+            }
+        }
+
+        [Test]
+        public void Same_seed_and_inputs_give_the_same_match()
+        {
+            ulong Run()
+            {
+                var m = new StreetMatch(11, null, true); var r = new DetRng(5); var h = StateHasher.Create();
+                for (int i = 0; i < 6000; i++) { m.Step(StreetInput.From(r.Range(-1f, 1f), r.Range(-1f, 1f), (StreetButtons)(i % 9 == 0 ? r.Range(0, 64) : 8)), None); h.Add(m.StateHash()); }
+                return h.Value;
+            }
+            Assert.AreEqual(Run(), Run());
+        }
+
+        [TestCase(1ul), TestCase(2ul), TestCase(3ul), TestCase(4ul)]
+        public void The_ball_and_players_never_leave_the_court_and_every_match_ends(ulong seed)
+        {
+            var m = new StreetMatch(seed); int guard = 0;
+            while (m.Phase != StreetPhase.Over)
+            {
+                m.Step(None, None);
+                Assert.True(++guard < 60 * 60 * 12, "match did not end");
+                var b = m.Ball.Pos;
+                Assert.True(Math.Abs(b.Z) <= m.HalfWidth + 0.01f && Math.Abs(b.X) <= m.HalfLength + m.T.GoalDepth + 0.01f && b.Y >= 0f && b.Y <= m.T.RoofNet + 0.01f, $"tick {m.Tick} ball {b}");
+                Assert.That(m.Haiba, Is.InRange(-1f, 1f));
+                foreach (var p in m.Players) Assert.True(Math.Abs(p.Pos.X) <= m.HalfLength && Math.Abs(p.Pos.Z) <= m.HalfWidth && !float.IsNaN(p.Pos.X));
+            }
+            int g0 = (int)m.Events.Where(e => e.Type == StreetEventType.Goal && e.Side == 0).Sum(e => e.Value);
+            Assert.AreEqual(g0, m.Score[0]);
+        }
+
+        [Test]
+        public void A_runner_reaches_ninety_percent_of_his_speed_in_a_quarter_second_and_stops_as_fast()
+        {
+            var m = Started(); var p = m.Players[4]; int t = 0;
+            float full = m.T.Run * m.T.WithBall;
+            while (p.Vel.Length < 0.9f * full) { m.Step(StreetInput.From(0f, 1f, 0), None); t++; Assert.True(t < 60); }
+            Assert.True(t <= 15, $"{t} ticks to run");
+            t = 0; while (p.Vel.Length > 0.2f) { m.Step(None, None); t++; Assert.True(t < 60); }
+            Assert.True(t <= 12, $"{t} ticks to stop");
+        }
+
+        [Test]
+        public void A_pass_press_leaves_the_foot_within_four_ticks_and_control_goes_with_it()
+        {
+            var m = Started(); int t = 0;
+            m.Step(StreetInput.From(-1f, 0.5f, StreetButtons.Pass), None);
+            while (m.Owner == 4) { m.Step(StreetInput.From(-1f, 0.5f, 0), None); t++; Assert.True(t < 20); }
+            Assert.True(t <= 4, $"{t} ticks");
+            m.Step(None, None);
+            Assert.AreEqual(m.PassTo, m.Controlled[0]);
+            Assert.AreNotEqual(4, m.Controlled[0]);
+        }
+
+        [Test]
+        public void The_receiver_gets_the_ball_with_the_stick_released()
+        {
+            int ok = 0, n = 0;
+            for (ulong s = 1; s <= 40; s++)
+            {
+                var m = Started(s * 7); n++;
+                m.Step(StreetInput.From(-1f, 0.4f, StreetButtons.Pass), None);
+                for (int i = 0; i < 90 && m.Owner == 4; i++) m.Step(None, None);
+                for (int i = 0; i < 120 && m.Owner < 0; i++) m.Step(None, None);
+                if (m.Owner > 0 && m.Owner < 5) ok++;
+            }
+            TestContext.WriteLine($"received {ok}/{n}");
+            Assert.True(ok >= 0.9f * n, $"{ok}/{n}");
+        }
+
+        [Test]
+        public void A_press_just_before_the_ball_arrives_is_played_first_time()
+        {
+            int ok = 0, n = 0;
+            for (ulong s = 1; s <= 30; s++)
+            {
+                var m = Started(s * 5);
+                m.Step(StreetInput.From(-1f, 0.4f, StreetButtons.Pass), None);
+                bool pressed = false; int got = -1;
+                for (int i = 0; i < 150; i++)
+                {
+                    var c = m.Players[m.Controlled[0]]; bool near = m.Owner < 0 && c.Id != 4 && Vec3.Distance(c.Pos, m.Ball.Pos.Flat) < 2.2f && !pressed;
+                    if (near) pressed = true;
+                    m.Step(StreetInput.From(0f, near ? -0.8f : 0f, near ? StreetButtons.Pass : 0), None);
+                    if (pressed && got < 0 && m.Owner >= 0) got = m.Tick;
+                    if (got >= 0 && m.Owner < 0) break;
+                    if (got >= 0 && m.Tick - got > 12) break;
+                }
+                if (got < 0) continue;
+                n++; if (m.Owner < 0) ok++;
+            }
+            TestContext.WriteLine($"one-touch {ok}/{n}");
+            Assert.True(n > 15 && ok >= 0.9f * n, $"{ok}/{n}");
+        }
+
+        [Test]
+        public void A_wall_pass_meant_by_the_stick_goes_off_the_wall_to_a_team_mate_and_earns_haiba()
+        {
+            int wall = 0, n = 0;
+            for (ulong s = 1; s <= 40; s++)
+            {
+                var m = Started(s * 3);
+                // Aim at the point on the wall that banks the ball to player 3.
+                var to = m.Players[3].Pos; float w = m.HalfWidth - m.Ball.Radius, a = w - m.Ball.Pos.Z, b = (w - to.Z) / m.T.WallRestitution;
+                float x = m.Ball.Pos.X + (to.X - m.Ball.Pos.X) * a / (a + b) - m.Ball.Pos.X; float l = MathF.Sqrt(x * x + a * a);
+                n++; int from = m.Events.Count; float before = m.Haiba;
+                m.Step(StreetInput.From(x / l, a / l, StreetButtons.Pass), None);
+                for (int i = 0; i < 150 && (m.Owner == 4 || m.Owner < 0); i++) m.Step(None, None);
+                if (m.Events.Skip(from).Any(e => e.Type == StreetEventType.WallPass && e.Side == 0)) { wall++; Assert.True(m.Haiba > before); }
+            }
+            TestContext.WriteLine($"wall passes {wall}/{n}");
+            Assert.True(wall >= 0.6f * n, $"{wall}/{n}");
+        }
+
+        [Test]
+        public void A_tackle_during_the_dodge_misses_and_one_without_it_wins_the_ball()
+        {
+            // Two humans face to face: side 1 tackles; side 0 dodges or does nothing.
+            bool Keeps(bool dodge)
+            {
+                StreetMatch m = null;
+                for (ulong s = 1; m == null || m.Owner != 4; s++) m = new StreetMatch(s, null, true, true);
+                while (m.Phase == StreetPhase.KickOff) m.Step(None, None);
+                for (int i = 0; i < 200 && Vec3.Distance(m.Players[m.Controlled[1]].Pos, m.Ball.Pos) > 1.6f; i++)
+                {
+                    var d = (m.Ball.Pos - m.Players[m.Controlled[1]].Pos).Flat.Normalized;
+                    m.Step(None, StreetInput.From(d.X, d.Z, 0));
+                }
+                m.Step(StreetInput.From(0.8f, 0.6f, dodge ? StreetButtons.Skill : 0), StreetInput.From(-1f, 0f, StreetButtons.Skill));
+                for (int i = 0; i < 14; i++) m.Step(StreetInput.From(dodge ? 0.8f : 0f, dodge ? 0.6f : 0f, dodge ? StreetButtons.Skill : 0), StreetInput.From(-1f, 0f, StreetButtons.Skill));
+                if (dodge) Assert.True(m.Haiba > 0f, "a fooled tackler gives haiba");
+                return m.Owner >= 0 && m.Players[m.Owner].Side == 0;
+            }
+            Assert.True(Keeps(true)); Assert.False(Keeps(false));
+        }
+
+        [Test]
+        public void Sitting_on_the_ball_in_ones_own_half_hands_haiba_to_the_other_side()
+        {
+            var m = Started(9); foreach (var k in new[] { 5, 6, 7, 8, 9 }) m.Players[k].Pos = new Vec3(14f, 0f, k - 7f);
+            m.Ai[1] = new StreetSkill { Think = 60, Press = 0f };
+            for (int i = 0; i < 700 && m.Owner == 4; i++) m.Step(StreetInput.From(m.Players[4].Pos.X > -6f ? -1f : 0f, 0f, 0), None);
+            Assert.True(m.Haiba < -0.2f, $"haiba {m.Haiba}");
+        }
+
+        [Test]
+        public void The_lit_minute_counts_double_for_both_sides_and_then_the_meter_is_empty()
+        {
+            int lit = 0, dbl = 0;
+            for (ulong s = 1; s <= 12; s++)
+            {
+                var m = new StreetMatch(s);
+                while (m.Phase != StreetPhase.Over)
+                {
+                    int was = m.LitSide, a = m.Score[0] + m.Score[1]; m.Step(None, None);
+                    if (was < 0 && m.LitSide >= 0) lit++;
+                    int d = m.Score[0] + m.Score[1] - a;
+                    if (d > 0) { Assert.AreEqual(m.LitSide >= 0 || was >= 0 ? 2 : 1, d); if (d == 2) dbl++; }
+                    if (was >= 0 && m.LitSide < 0) Assert.That(Math.Abs(m.Haiba), Is.LessThan(0.35f));   // emptied; the same tick may already hold a new move
+                }
+            }
+            TestContext.WriteLine($"ignitions {lit}, double goals {dbl} in 12 matches");
+            Assert.True(lit > 0 && dbl > 0);
+        }
+
+        /// What the matches are like: the numbers the feel is tuned on.
+        [Test]
+        public void The_matches_are_busy_and_even()
+        {
+            const int N = 60; int kinds = Enum.GetValues(typeof(StreetEventType)).Length; var gate = new object(); var lost = new int[5];
+            var wins = new int[3]; var goals = new int[2]; var totals = new int[kinds]; int margin = 0, close = 0, golden = 0, spells = 0, passes = 0, good = 0; long loose = 0, ticks = 0, held = 0;
+            System.Threading.Tasks.Parallel.For(1, N + 1, i =>
+            {
+                var m = new StreetMatch((ulong)i * 101); int side = -1, sp = 0, ps = 0, ok = 0, pass = -1; long lo = 0, ti = 0; int seen = 0; var why = new int[5]; int prevOwner = -1; StreetEventType lastKick = StreetEventType.Kick; bool lastTo = false;
+                while (m.Phase != StreetPhase.Over)
+                {
+                    m.Step(default, default);
+                    if (m.Phase == StreetPhase.Play) { ti++; if (m.Owner < 0) lo++; }
+                    if (m.Owner >= 0 && m.Players[m.Owner].Side != side) 
+                    {
+                        side = m.Players[m.Owner].Side; sp++;
+                        why[prevOwner >= 0 ? (m.Events.Skip(seen).Any(e => e.Type == StreetEventType.TackleWon) ? 0 : 1) : lastKick == StreetEventType.Shot ? 2 : lastTo ? 3 : 4]++;
+                    }
+                    prevOwner = m.Owner;
+                    for (; seen < m.Events.Count; seen++)
+                    {
+                        var e = m.Events[seen]; if (e.Type == StreetEventType.Kick || e.Type == StreetEventType.Shot) { lastKick = e.Type; lastTo = m.PassTo >= 0; }
+                        if (e.Type == StreetEventType.Kick && m.PassTo >= 0) { ps++; pass = e.Side; }
+                        else if (e.Type == StreetEventType.Receive && pass >= 0) { if (e.Side == pass) ok++; pass = -1; }
+                    }
+                }
+                lock (gate)
+                {
+                    wins[m.Winner]++; goals[0] += m.Score[0]; goals[1] += m.Score[1]; int d = Math.Abs(m.Score[0] - m.Score[1]); margin += d; if (d <= 2) close++; if (m.Golden) golden++;
+                    foreach (var e in m.Events) totals[(int)e.Type]++;
+                    for (int w = 0; w < 5; w++) lost[w] += why[w]; loose += lo; ticks += ti; spells += sp; passes += ps; good += ok; held += ti;
+                }
+            });
+            TestContext.WriteLine($"wins {string.Join("/", wins)} goals {goals[0]}-{goals[1]} margin {margin / (float)N:0.0} within two {close}/{N} golden {golden} loose {100 * loose / ticks}% spell {held / 60f / spells:0.0} s passes {passes / N} ({100 * good / passes}% good) lost by tackle/steal/shot/pass/other {string.Join("/", lost.Select(w => w / N))}");
+            var line = ""; foreach (StreetEventType t in Enum.GetValues(typeof(StreetEventType))) line += $"{t} {totals[(int)t] / (float)N:0.0}  ";
+            TestContext.WriteLine(line);
+            float g = (goals[0] + goals[1]) / (float)N, spell = held / 60f / spells;
+            Assert.That(g, Is.InRange(6f, 14f), "goals per match");
+            Assert.That(spell, Is.GreaterThan(2.3f), "seconds between changes of possession (first draft: 0.9)");
+            Assert.That(100f * good / passes, Is.GreaterThan(70f), "passes that arrive");
+            Assert.That(totals[(int)StreetEventType.Ignite] / (float)N, Is.InRange(0.7f, 5f));
+            Assert.That(Math.Abs(wins[0] - wins[1]), Is.LessThanOrEqualTo(20), "one side is favoured");
+        }
+    }
+}
