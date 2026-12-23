@@ -24,7 +24,7 @@ namespace Hadaf.EditorTools
             {
                 Texture2D look = Tex("Look_" + i, false), normal = Tex("Normal_" + i, true); string path = Dir + "Look_" + i + ".mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (!m) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, path); }
-                m.SetTexture("_BaseMap", look); m.SetColor("_BaseColor", Color.white); m.SetTexture("_BumpMap", normal); m.EnableKeyword("_NORMALMAP"); m.SetFloat("_Metallic", 0f);
+                m.SetTexture("_BaseMap", look); m.SetColor("_BaseColor", Color.white); m.SetTexture("_BumpMap", normal); m.SetFloat("_BumpScale", 0.4f); m.EnableKeyword("_NORMALMAP"); m.SetFloat("_Metallic", 0f);
                 m.SetFloat("_Smoothness", 1f); m.SetFloat("_SmoothnessTextureChannel", 1f); m.EnableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A"); EditorUtility.SetDirty(m); looks[i] = m;
             }
             var body = AssetDatabase.LoadAssetAtPath<GameObject>(Dir + "Body.fbx"); Debug.Log($"HADAF_PLAYERS human={avatar.isHuman} scale={body.GetComponent<Animator>().humanScale:0.000} meshes={body.GetComponentsInChildren<SkinnedMeshRenderer>().Length}"); return (body, looks);

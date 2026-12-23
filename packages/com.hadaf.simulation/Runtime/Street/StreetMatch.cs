@@ -56,7 +56,7 @@ namespace Hadaf.Sim.Street
         readonly DetRng _rng;
         readonly StreetButtons[] _prev = new StreetButtons[2];
         readonly int[] _charge = new int[2], _switchLock = new int[2];
-        readonly int[] _bufferTick = { -1000, -1000 }; readonly bool[] _bufferShot = new bool[2]; readonly float[] _bufferPower = new float[2];
+        readonly int[] _bufferTick = { -1000, -1000 }; readonly bool[] _bufferShot = new bool[2], _bufferLob = new bool[2]; readonly float[] _bufferPower = new float[2];
         readonly StreetInput[] _in = new StreetInput[2];
         readonly Dictionary<int, int> _lastBold = new Dictionary<int, int>(); readonly Dictionary<int, int> _boldRun = new Dictionary<int, int>();
         int _kickOffSide, _gainTick, _lastKicker = -1, _kickTick = -1000, _fromMate = -1, _holdUntil, _possSide = -1, _wasteTicks;
@@ -99,7 +99,7 @@ namespace Hadaf.Sim.Street
                 var s = Shape[p.Id % PerSide];
                 p.Pos = new Vec3(Dir(p.Side) * s.X * HalfLength, 0f, s.Z * HalfWidth);
                 if (p.Id % PerSide == 4) p.Pos = new Vec3(p.Side == _kickOffSide ? -Dir(p.Side) * 0.45f : -Dir(p.Side) * 3.2f, 0f, 0f);
-                p.Vel = Vec3.Zero; p.Heading = p.Side == 0 ? 0f : MathF.PI; p.Act = StreetAct.None; p.SkillReady = 0; p.StealTicks = 0; p.SpotTick = -100;
+                p.Vel = Vec3.Zero; p.Heading = p.Side == 0 ? 0f : MathF.PI; p.Act = StreetAct.None; p.SkillReady = 0; p.StealTicks = 0; p.SpotTick = -100; p.RunUntil = 0;
             }
             Ball.Place(new Vec3(0f, Ball.Radius, 0f));
             _pendTick = -1; PassTo = -1; _readTick = -1; _lastKicker = -1; _fromMate = -1; _wasteTicks = 0; _safeUntil = 0; _shotBy = -1;
@@ -117,7 +117,7 @@ namespace Hadaf.Sim.Street
             switch (Phase)
             {
                 case StreetPhase.KickOff:
-                    if (PhaseTicks >= Hz) { Phase = StreetPhase.Play; PhaseTicks = 0; }
+                    if (PhaseTicks >= T.KickOffTicks) { Phase = StreetPhase.Play; PhaseTicks = 0; }
                     break;
                 case StreetPhase.Play:
                     for (int s = 0; s < 2; s++) if (_human[s]) HumanSide(s);
@@ -126,7 +126,7 @@ namespace Hadaf.Sim.Street
                     break;
                 case StreetPhase.Goal:
                     foreach (var p in Players) { Celebrate(p); Steer(p); }
-                    if (PhaseTicks >= 150) { if (Golden) Finish(Score[0] > Score[1] ? 0 : 1); else SetKickOff(); }
+                    if (PhaseTicks >= T.GoalTicks) { if (Golden) Finish(Score[0] > Score[1] ? 0 : 1); else SetKickOff(); }
                     break;
             }
             _prev[0] = side0.Held; _prev[1] = side1.Held;
@@ -141,7 +141,7 @@ namespace Hadaf.Sim.Street
         void Clock()
         {
             ClockTicks--;
-            if (!Golden && !_lastMinuteTold && ClockTicks == 60 * Hz) { _lastMinuteTold = true; Say(StreetEventType.LastMinute, -1, -1); }
+            if (!Golden && !_lastMinuteTold && ClockTicks == T.LastSeconds * Hz) { _lastMinuteTold = true; Say(StreetEventType.LastMinute, -1, -1); }
             if (ClockTicks > 0) return;
             // A shot already on its way is allowed to finish.
             if (Owner < 0 && _kickWasShot && Tick - _kickTick < Hz) { ClockTicks = 1; return; }
@@ -175,14 +175,14 @@ namespace Hadaf.Sim.Street
             bool shoot = (release & StreetButtons.Shoot) != 0 && _charge[s] > 0;
             float power = Math.Min(1f, _charge[s] / (float)T.ShotChargeTicks);
             if (shoot || (held & StreetButtons.Shoot) == 0) _charge[s] = 0;
-            bool pass = (press & StreetButtons.Pass) != 0;
+            bool lob = (press & StreetButtons.Lob) != 0, pass = lob || (press & StreetButtons.Pass) != 0;
             // A press a little before the ball arrives is kept and played first time.
-            if ((pass || shoot) && !mine) { _bufferTick[s] = Tick; _bufferShot[s] = shoot; _bufferPower[s] = power; }
+            if ((pass || shoot) && !mine) { _bufferTick[s] = Tick; _bufferShot[s] = shoot; _bufferPower[s] = power; _bufferLob[s] = lob; }
             if (mine && Free(p))
             {
-                if (!pass && !shoot && Tick - _bufferTick[s] <= T.BufferTicks) { shoot = _bufferShot[s]; pass = !shoot; power = _bufferPower[s]; }
+                if (!pass && !shoot && Tick - _bufferTick[s] <= T.BufferTicks) { shoot = _bufferShot[s]; pass = !shoot; power = _bufferPower[s]; lob = _bufferLob[s]; }
                 if (shoot) { _bufferTick[s] = -1000; HumanShot(p, stick, power); }
-                else if (pass) { _bufferTick[s] = -1000; HumanPass(p, stick); }
+                else if (pass) { _bufferTick[s] = -1000; HumanPass(p, stick, lob); }
                 else if ((press & StreetButtons.Skill) != 0) StartSkill(p, stick);
             }
             else if (Owner != p.Id && (press & StreetButtons.Skill) != 0) StartTackle(p);
@@ -235,7 +235,7 @@ namespace Hadaf.Sim.Street
         /// Which half of the goal the keeper leaves more open: -1 or 1.
         float KeeperGap(int side) => Players[(1 - side) * PerSide].Pos.Z > 0f ? -1f : 1f;
 
-        void HumanPass(StreetPlayer p, Vec3 stick)
+        void HumanPass(StreetPlayer p, Vec3 stick, bool lob)
         {
             var dir = stick.LengthSq > 0.04f ? stick.Normalized : p.Forward;
             int best = -1; float bestScore = 0.62f; bool wall = false; Vec3 bounce = Vec3.Zero;      // radians off the aim, plus a little per metre
@@ -246,7 +246,7 @@ namespace Hadaf.Sim.Street
                 if (d < 1.2f) continue;
                 float a = Angle(dir, to) + d * 0.006f + (m.Keeper ? 0.35f : 0f);
                 if (a < bestScore) { bestScore = a; best = m.Id; wall = false; }
-                if (m.Keeper) continue;
+                if (m.Keeper || lob) continue;
                 for (int w = 0; w < 3; w++)
                 {
                     if (!Bank(Ball.Pos.Flat, Lead(p, m), w, p.Side, out var b)) continue;
@@ -263,7 +263,8 @@ namespace Hadaf.Sim.Street
                     float a = Angle(dir, Lead(p, m) - Ball.Pos.Flat) + (m.Keeper ? 0.6f : 0f);
                     if (a < (best < 0 ? 1.7f : bestScore)) { bestScore = a; best = m.Id; }
                 }
-            if (best >= 0) Pass(p, best, wall, bounce);
+            if (best >= 0 && lob) Lob(p, best);
+            else if (best >= 0) Pass(p, best, wall, bounce);
             else StartKick(p, dir * 8f, -1, false);
         }
 
@@ -276,8 +277,8 @@ namespace Hadaf.Sim.Street
         // ------------------------------------------------------------------ kicks
         Vec3 Lead(StreetPlayer from, StreetPlayer to)
         {
-            float t = Vec3.Distance(from.Pos, to.Pos) / 14f;
-            return Inside(to.Pos + to.Vel * (t * 0.7f), 0.7f);
+            float t = Vec3.Distance(from.Pos, to.Pos) / 15.5f;
+            return Inside(to.Pos + to.Vel * (t * 0.8f), 0.7f);
         }
 
         Vec3 Inside(Vec3 p, float margin) => new Vec3(Clamp(p.X, margin - HalfLength, HalfLength - margin), 0f, Clamp(p.Z, margin - HalfWidth, HalfWidth - margin));
@@ -307,21 +308,33 @@ namespace Hadaf.Sim.Street
         {
             var ball = Ball.Pos.Flat; var target = Lead(p, Players[to]);
             float d = wall ? Vec3.Distance(ball, bounce) + Vec3.Distance(bounce, target) / T.WallRestitution : Vec3.Distance(ball, target);
-            float speed = Clamp(11f + 0.5f * d, 12f, 20f);
+            float speed = Clamp(T.PassBase + T.PassPerMetre * d, T.PassLeast, T.PassMost);
             StartKick(p, ((wall ? bounce : target) - ball).Flat.Normalized * speed, to, false);
+        }
+
+        /// Over the legs in between and into the space in front of the man: he runs onto it as it comes down.
+        void Lob(StreetPlayer p, int to)
+        {
+            var m = Players[to]; var ball = Ball.Pos.Flat; float t = Clamp(0.72f + 0.035f * Vec3.Distance(ball, m.Pos), 0.8f, 1.25f);
+            var at = Inside(m.Pos + m.Vel * (t * 0.6f) + new Vec3(m.Keeper ? 0f : Dir(p.Side) * 1.8f, 0f, 0f), 1.2f); var d = at - ball; float far = d.Length;
+            StartKick(p, d.Normalized * (far / t * 1.05f) + new Vec3(0f, 4.9f * t + 0.3f, 0f), to, false); _pendLob = true;
         }
 
         void Shoot(StreetPlayer p, float z, float power, float error)
         {
+            // The bar let go at the right moment, or for the others now and then: struck sweetly.
+            bool sweet = _human[p.Side] && p.Id == Controlled[p.Side] ? power >= T.SweetFrom && power <= T.SweetTo : _rng.NextFloat() < Ai[p.Side].Sweet;
+            // Met in the air as it comes down.
+            bool volley = Tick - _gainTick <= T.OneTouchTicks && _gainHigh > 0.4f; if (sweet) error *= T.SweetAim;
             var ball = Ball.Pos; float gx = Dir(p.Side) * HalfLength, dist = Math.Abs(gx - ball.X);
             float pressure = Clamp(1.6f - NearestRival(p.Pos, p.Side, out _), 0f, 1f);
             float miss = error * (0.5f + dist / 14f + pressure * 0.6f + (power > 0.97f ? 0.5f : 0f));
             z += _rng.Range(-miss, miss);
             float y = Clamp(0.35f + power * 1.35f + _rng.Range(-miss, miss) * 0.6f, 0.15f, 3f);
-            float speed = 17f + 9f * power;
+            float speed = T.ShotBase + T.ShotMore * power + (sweet ? T.SweetSpeed : 0f) + (volley ? 2f : 0f);
             bool one = Tick - _gainTick <= T.OneTouchTicks && _fromMate >= 0;
             if (one) speed += 1.5f;
-            StartKick(p, AimAt(ball, new Vec3(gx, y, z), speed), -1, true);
+            StartKick(p, AimAt(ball, new Vec3(gx, y, z), speed), -1, true); _pendSweet = sweet; _pendVolley = volley;
         }
 
         /// The launch velocity of the given speed that passes through `at`, solved against the real ball.
@@ -359,7 +372,7 @@ namespace Hadaf.Sim.Street
             if (_pendTick >= 0) return;
             _pendOne = Tick - _gainTick <= T.OneTouchTicks && _fromMate >= 0;
             int delay = _held ? T.ThrowDelay : _pendOne ? 1 : shot ? T.ShotDelay : T.PassDelay;
-            _pendTick = Tick + delay; _pendVel = vel; _pendTo = to; _pendShot = shot;
+            _pendSweet = _pendVolley = _pendLob = false; _pendTick = Tick + delay; _pendVel = vel; _pendTo = to; _pendShot = shot;
             Begin(p, shot ? StreetAct.Shoot : StreetAct.Pass, delay + (shot ? 22 : 13), vel.Flat.Normalized); p.ActHit = _pendTick;
             p.Heading = MathF.Atan2(vel.Z, vel.X);
         }
@@ -379,11 +392,14 @@ namespace Hadaf.Sim.Street
                 _held = false;
             }
             Owner = -1; LastTouch = p.Id; _lastKicker = p.Id; _kickTick = Tick; _kickWasShot = _pendShot; if (_pendShot) { _shotBy = p.Id; _shotTick = Tick; } _kickOneTouch = _pendOne; _wallHit = false;
-            PassTo = _pendTo;
+            PassTo = _pendTo; if (PassTo >= 0 && !p.Keeper && Ai[p.Side].Wise) { p.RunUntil = Tick + 80; p.SpotTick = -100; }
             Ball.Kick(_pendVel, Vec3.Zero, _rng);
             if (_pendShot || _pendTo < 0) ReadShot();
             Say(_pendShot ? StreetEventType.Shot : StreetEventType.Kick, p.Side, p.Id, _pendVel.Length);
+            if (_pendLob) Say(StreetEventType.Lob, p.Side, p.Id, _pendVel.Length); if (_pendSweet) Say(StreetEventType.Sweet, p.Side, p.Id, _pendVel.Length); if (_pendVolley) Bold(p, StreetEventType.Volley, T.HVolley);
+            _pendLob = _pendSweet = _pendVolley = false;
         }
+        bool _pendSweet, _pendVolley, _pendLob; float _gainHigh;
 
         void ReadShot()
         {
@@ -589,7 +605,7 @@ namespace Hadaf.Sim.Street
         void Take(int who, bool caught)
         {
             var p = Players[who];
-            Owner = who; _held = false; _gainTick = Tick; LastTouch = who; _readTick = -1; PassTo = -1;
+            Owner = who; _held = false; _gainTick = Tick; _gainHigh = Ball.Pos.Y; LastTouch = who; _readTick = -1; PassTo = -1;
             if (_possSide != p.Side) { _possSide = p.Side; _wasteTicks = 0; }
             if (caught) Catch(p);
         }

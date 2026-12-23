@@ -11,12 +11,12 @@ namespace Hadaf.Street
     sealed class StreetPoses
     {
         readonly Dictionary<string, CharacterSet.Action> _clips = new Dictionary<string, CharacterSet.Action>(); readonly CharacterSet _set;
-        readonly int[] _act = new int[StreetMatch.Count], _turn = new int[StreetMatch.Count], _pick = new int[StreetMatch.Count], _got = new int[StreetMatch.Count]; readonly float[] _loop = new float[StreetMatch.Count]; int _owner = -1;
+        readonly int[] _act = new int[StreetMatch.Count], _pick = new int[StreetMatch.Count], _got = new int[StreetMatch.Count]; readonly float[] _loop = new float[StreetMatch.Count]; int _owner = -1;
 
         public StreetPoses(CharacterSet set)
         {
             _set = set; foreach (var a in set.Street) _clips[a.Motion.name] = a;
-            for (int i = 0; i < _act.Length; i++) { _act[i] = -1; _turn[i] = i; _got[i] = -999; }
+            for (int i = 0; i < _act.Length; i++) { _act[i] = -1; _got[i] = -999; }
         }
 
         void Show(CharacterAnimator a, string clip, float at, bool left = false)
@@ -33,7 +33,7 @@ namespace Hadaf.Street
             const float Hz = StreetMatch.Hz; float t = Mathf.Max(0f, tick - p.ActTick) / Hz, hit = (tick - p.ActHit) / Hz; float speed = p.Vel.Length;
             if (m.Owner != _owner) { _owner = m.Owner; if (_owner >= 0) _got[_owner] = m.Tick; }
             int id = p.Act == StreetAct.None ? -1 : p.ActTick * 16 + (int)p.Act;
-            if (id != _act[i]) { _act[i] = id; if (id >= 0 && p.Act != StreetAct.Stumble && p.Act != StreetAct.Catch) { _turn[i]++; _pick[i] = _turn[i]; } }
+            if (id != _act[i]) { _act[i] = id; if (id >= 0 && p.Act != StreetAct.Stumble && p.Act != StreetAct.Catch) _pick[i] = p.ActTick / 7 + i; }
             int k = _pick[i]; bool left = (k & 1) == 1;
             switch (p.Act)
             {
@@ -72,9 +72,8 @@ namespace Hadaf.Street
                 a.SetAction(null); return;
             }
             if (p.Keeper) { a.SetAction(speed < 0.5f ? _set.KeeperIdle : null, tick / Hz); return; }
-            // He kills a ball that comes to him standing; without it, half of them wait on their toes.
+            // He kills a ball that comes to him standing.
             if (m.Owner == i && tick - _got[i] < 20f && speed < 2f) { Show(a, "receive soccerball", 0.10f + (tick - _got[i]) / Hz, left); return; }
-            if (speed < 0.2f && m.Owner != i && (i & 1) == 0) { Show(a, "offensive idle", tick / Hz + i * 0.7f); return; }
             a.SetAction(null);
         }
         readonly float[] _heading = new float[StreetMatch.Count];

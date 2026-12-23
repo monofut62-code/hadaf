@@ -46,7 +46,41 @@ namespace Hadaf.Street
             RenderSettings.sun = Sun; RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.66f, 0.64f, 0.78f); RenderSettings.ambientEquatorColor = new Color(0.66f, 0.55f, 0.52f); RenderSettings.ambientGroundColor = new Color(0.26f, 0.22f, 0.22f);
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = new Color(0.86f, 0.60f, 0.48f); RenderSettings.fogStartDistance = 45f; RenderSettings.fogEndDistance = 190f;
-            Sky.Build(_root, "evening", new Vector3(-0.8f, 0.25f, 0.5f), _unlit);
+        }
+
+        /// 0 sunset, 1 night under the floodlights, 2 midday.
+        public void Light(int kind)
+        {
+            if (kind == _kind) return; _kind = kind; if (_sky) Object.Destroy(_sky); var sun = kind == 1 ? new Vector3(0.3f, 0.5f, 0.6f) : new Vector3(-0.8f, 0.25f, 0.5f); _sky = Sky.Build(_root, kind == 1 ? "night" : kind == 2 ? "day" : "evening", sun, _unlit);
+            void Set(Color c, float power, float down, float round, Color top, Color middle, Color ground, Color fog, float from, float to)
+            {
+                Sun.color = c; Sun.intensity = power; Sun.transform.rotation = Quaternion.Euler(down, round, 0f); RenderSettings.ambientSkyColor = top; RenderSettings.ambientEquatorColor = middle; RenderSettings.ambientGroundColor = ground; RenderSettings.fogColor = fog; RenderSettings.fogStartDistance = from; RenderSettings.fogEndDistance = to;
+            }
+            if (kind == 1) Set(new Color(0.95f, 0.96f, 1f), 1.0f, 58f, 24f, new Color(0.26f, 0.28f, 0.40f), new Color(0.29f, 0.27f, 0.33f), new Color(0.11f, 0.10f, 0.12f), new Color(0.07f, 0.08f, 0.15f), 30f, 130f);
+            else if (kind == 2) Set(new Color(1f, 0.95f, 0.86f), 1.30f, 54f, 38f, new Color(0.46f, 0.52f, 0.62f), new Color(0.42f, 0.42f, 0.42f), new Color(0.24f, 0.22f, 0.20f), new Color(0.74f, 0.82f, 0.90f), 55f, 230f);
+            else Set(new Color(1f, 0.80f, 0.58f), 1.55f, 34f, 52f, new Color(0.66f, 0.64f, 0.78f), new Color(0.66f, 0.55f, 0.52f), new Color(0.26f, 0.22f, 0.22f), new Color(0.86f, 0.60f, 0.48f), 45f, 190f);
+            if (_lamps == null) { _lamps = new GameObject("Lamps"); _lamps.transform.SetParent(_root, false); var pole = Lit(new Color(0.22f, 0.23f, 0.26f), 0.4f); var glow = Flat(new Color(5f, 5.3f, 6f)); foreach (float s in new[] { -1f, 1f }) { Lamp(s * (HL - 5f), pole, glow, s); } }
+            _lamps.SetActive(kind == 1);
+        }
+        int _kind = -1; GameObject _sky, _lamps;
+
+        /// A floodlight on a mast behind the crowd, and the pool of light it throws.
+        void Lamp(float x, Material pole, Material glow, float s)
+        {
+            float z = HW + 5f; var parts = new[] { Shape(PrimitiveType.Cylinder, new Vector3(x, 3.5f, z), new Vector3(0.18f, 5.5f, 0.18f), pole, false), Shape(PrimitiveType.Cube, new Vector3(x, 9f, z), new Vector3(2.6f, 1.1f, 0.18f), pole, false) }; foreach (var g in parts) g.transform.SetParent(_lamps.transform, true);
+            for (int i = 0; i < 8; i++) Shape(PrimitiveType.Sphere, new Vector3(x - 0.96f + i % 4 * 0.64f, 8.74f + i / 4 * 0.5f, z - 0.1f), new Vector3(0.44f, 0.4f, 0.12f), glow, false).transform.SetParent(_lamps.transform, true);
+            var l = new GameObject("Flood").AddComponent<Light>(); l.transform.SetParent(_lamps.transform, false); l.type = LightType.Spot; l.spotAngle = 95f; l.innerSpotAngle = 50f; l.range = 40f; l.intensity = 120f; l.color = new Color(1f, 0.95f, 0.86f); l.shadows = LightShadows.None; l.transform.position = new Vector3(x, 9f, z - 0.4f); l.transform.rotation = Quaternion.LookRotation(new Vector3(-s * 4f, -9f, -HW - 3f));
+        }
+
+        // The net gives where the ball goes in, and swings back.
+        readonly Mesh[] _net = new Mesh[2]; readonly Vector3[][] _still = new Vector3[2][]; int _hit = -1; float _since; Vector3 _at; Vector3[] _moved;
+        public void Net(Vector3 at) { _hit = at.x < 0f ? 0 : 1; _since = 0f; _at = at; }
+        public void Sway(float dt)
+        {
+            if (_hit < 0) return; _since += dt; float s = _hit == 0 ? -1f : 1f, a = _since > 1.6f ? 0f : 0.6f * Mathf.Exp(-_since * 2.6f) * Mathf.Cos(_since * 11f); var from = _still[_hit]; if (_moved == null || _moved.Length != from.Length) _moved = new Vector3[from.Length];
+            var c = new Vector3(s * (HL + _t.GoalDepth), Mathf.Max(0.5f, _at.y), _at.z);
+            for (int i = 0; i < from.Length; i++) { float free = Mathf.Clamp01((s * from[i].x - HL) / _t.GoalDepth); _moved[i] = from[i] + new Vector3(s * a * free * Mathf.Exp(-(from[i] - c).sqrMagnitude * 0.7f), 0f, 0f); }
+            _net[_hit].SetVertices(_moved); if (a == 0f) _hit = -1;
         }
 
         // ------------------------------------------------------------------ the painted court
@@ -140,7 +174,7 @@ namespace Hadaf.Street
                 for (float y = 0f; y <= gh; y += step) { L(d, y, -gw, d, y, gw); L(0f, y, -gw, d, y, -gw); L(0f, y, gw, d, y, gw); }
                 for (float a = 0f; a <= d; a += step) { L(a, gh, -gw, a, gh, gw); L(a, 0f, -gw, a, gh, -gw); L(a, 0f, gw, a, gh, gw); }
                 var mesh = new Mesh { name = "Net" }; mesh.SetVertices(v); var idx = new int[v.Count]; for (int i = 0; i < idx.Length; i++) idx[i] = i; mesh.SetIndices(idx, MeshTopology.Lines, 0);
-                var go = new GameObject("Net", typeof(MeshFilter), typeof(MeshRenderer)); go.transform.SetParent(_root, false);
+                _net[s < 0f ? 0 : 1] = mesh; _still[s < 0f ? 0 : 1] = v.ToArray(); mesh.MarkDynamic(); mesh.bounds = new Bounds(new Vector3(x, 1f, 0f), Vector3.one * 8f); var go = new GameObject("Net", typeof(MeshFilter), typeof(MeshRenderer)); go.transform.SetParent(_root, false);
                 go.GetComponent<MeshFilter>().sharedMesh = mesh; var r = go.GetComponent<MeshRenderer>(); r.sharedMaterial = net; r.shadowCastingMode = ShadowCastingMode.Off;
             }
         }

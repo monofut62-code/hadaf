@@ -4,7 +4,7 @@ using Hadaf.Sim.Data;
 namespace Hadaf.Sim.Street
 {
     [Flags]
-    public enum StreetButtons : byte { None = 0, Pass = 1, Shoot = 2, Skill = 4, Sprint = 8, Switch = 16, Ignite = 32 }
+    public enum StreetButtons : byte { None = 0, Pass = 1, Shoot = 2, Skill = 4, Sprint = 8, Switch = 16, Ignite = 32, Lob = 64 }
 
     /// One side's intent for one tick. Skill is the dodge with the ball and the tackle without it.
     [Serializable]
@@ -29,7 +29,7 @@ namespace Hadaf.Sim.Street
     public enum StreetEventType : byte
     {
         Kick, Shot, Receive, WallBounce, Post, TackleWon, TackleMissed, SkillStart, Beaten, Nutmeg, WallPass, OneTouch,
-        Save, Catch, Goal, HaibaReady, Ignite, IgniteEnd, LastMinute, GoldenGoal, KickOff, FullTime, Block,
+        Save, Catch, Goal, HaibaReady, Ignite, IgniteEnd, LastMinute, GoldenGoal, KickOff, FullTime, Block, Sweet, Volley, Lob,
     }
 
     /// Value: ball speed for kicks and bounces, goal worth for Goal, haiba gained for the bold moves.
@@ -59,6 +59,7 @@ namespace Hadaf.Sim.Street
         internal Vec3 Spot; internal int SpotTick;         // where the AI is heading off the ball
         internal bool TackleFooled;
         internal int StealTicks;
+        internal int RunUntil;                             // he has played it and goes on into space for the return
         internal float Guess;                              // keeper: this shot's misjudgement, m
     }
 
@@ -69,27 +70,31 @@ namespace Hadaf.Sim.Street
         public float Length = 34f, Width = 19f, GoalWidth = 3.6f, GoalHeight = 2.2f, GoalDepth = 1.0f, RoofNet = 5.5f;
         public float WallRestitution = 0.80f, WallGrip = 0.97f;
         // clock
-        public int MatchSeconds = 300, GoldenSeconds = 90;
+        public int MatchSeconds = 180, GoldenSeconds = 45, LastSeconds = 30, KickOffTicks = 36, GoalTicks = 110;
         // running
-        public float Run = 5.4f, SprintSpeed = 7.4f, WithBall = 0.93f, Accel = 34f, OffBallGrip = 0.7f, Brake = 46f, TurnRate = 14f;
+        public float Run = 6.0f, SprintSpeed = 8.4f, WithBall = 0.94f, Accel = 40f, OffBallGrip = 0.6f, Brake = 54f, TurnRate = 16f;
+        // the ball: a pass sets off at PassBase and a little more for every metre it has to go; a shot at ShotBase up to ShotBase + ShotMore
+        public float PassBase = 12.5f, PassPerMetre = 0.55f, PassLeast = 13.5f, PassMost = 22f, ShotBase = 19f, ShotMore = 9f;
+        /// A shot let go while the bar is between these is struck sweetly: harder and truer.
+        public float SweetFrom = 0.70f, SweetTo = 0.93f, SweetSpeed = 3f, SweetAim = 0.35f;
         // buttons
         public int BufferTicks = 18, ShotChargeTicks = 34, PassDelay = 3, ShotDelay = 7, ThrowDelay = 16, OneTouchTicks = 14;
         public float SwitchLead = 1.8f;
         // duel
-        public int SkillTicks = 20, SkillImmune = 16, SkillExposed = 14, SkillCooldown = 62;
-        public float SkillSpeed = 9f;
-        public int TackleTicks = 13, SlideTicks = 20, MissTicks = 13, FloorTicks = 40, KnockTicks = 18, FallTicks = 52, SafeTicks = 26;
-        public float TackleSpeed = 6.2f, SlideSpeed = 8.2f, SlideFrom = 1.55f, TackleReach = 0.95f, ExposedReach = 1.35f, LooseTackle = 0.18f, LooseSlide = 0.5f;
+        public int SkillTicks = 20, SkillImmune = 16, SkillExposed = 12, SkillCooldown = 50;
+        public float SkillSpeed = 10f;
+        public int TackleTicks = 13, SlideTicks = 20, MissTicks = 13, FloorTicks = 32, KnockTicks = 16, FallTicks = 44, SafeTicks = 26;
+        public float TackleSpeed = 6.8f, SlideSpeed = 9.2f, SlideFrom = 1.55f, TackleReach = 0.95f, ExposedReach = 1.35f, LooseTackle = 0.18f, LooseSlide = 0.5f;
         // bodies: how much of a push the man on the ball takes, how near a defender stands off, how lively the ball comes off a leg and a chest
         /// BodyGap: between two who are not after the ball; DuelGap: with the man who has it; SkillGap: past him in a dodge. Room: how near they come by choice. Settle: how much of a new direction is taken up each tick.
-        public float BodyGap = 0.82f, DuelGap = 0.64f, SkillGap = 0.42f, Room = 2.1f, Settle = 0.30f, CarrierShare = 0.12f, StandOff = 1.40f, LegBounce = 0.45f, ChestBounce = 0.28f, BodyGrip = 0.82f;
+        public float BodyGap = 0.82f, DuelGap = 0.64f, SkillGap = 0.42f, Room = 2.4f, Settle = 0.30f, CarrierShare = 0.12f, StandOff = 1.40f, LegBounce = 0.45f, ChestBounce = 0.28f, BodyGrip = 0.82f;
         // haiba
-        public float HBeaten = 0.16f, HNutmeg = 0.28f, HFooled = 0.12f, HWallPass = 0.18f, HOneTouch = 0.08f, HTackle = 0.08f,
-                     HSave = 0.07f, HGoal = 0.15f, HOneTouchGoal = 0.30f, HWastePerSecond = 0.07f, HRetreatPerSecond = 0.05f;
+        public float HBeaten = 0.22f, HNutmeg = 0.38f, HFooled = 0.16f, HWallPass = 0.24f, HOneTouch = 0.12f, HTackle = 0.10f, HVolley = 0.25f,
+                     HSave = 0.09f, HGoal = 0.20f, HOneTouchGoal = 0.30f, HWastePerSecond = 0.07f, HRetreatPerSecond = 0.05f;
         public float StartHaiba = 0f;
-        public int WasteAfterTicks = 300, RepeatTicks = 480, IgniteTicks = 600;
+        public int WasteAfterTicks = 240, RepeatTicks = 420, IgniteTicks = 600;
         // keeper
-        public int KeeperReact = 7; public float KeeperDive = 6.0f, KeeperReach = 0.82f, KeeperError = 0.45f;
+        public int KeeperReact = 7; public float KeeperDive = 6.4f, KeeperReach = 0.82f, KeeperError = 0.45f;
 
         public SimConfig BallWorld()
         {
@@ -106,11 +111,13 @@ namespace Hadaf.Sim.Street
     {
         /// Settle: ticks he keeps the ball before he plays it on. Range: how far out he shoots (m). Pace: his running speed
         /// against a person's. First: how often he plays it first time. Late: ticks his keeper takes to react, over the quickest.
-        public int Think, React, Settle, Late; public float Tackle, Dodge, Aim, Press, Range, Pace, First;
-        public static readonly StreetSkill Easy = new StreetSkill { Think = 16, React = 24, Settle = 32, Late = 3, Tackle = 0.006f, Dodge = 0.12f, Aim = 0.48f, Press = 0.80f, Range = 10f, Pace = 0.87f, First = 0f };
-        public static readonly StreetSkill Normal = new StreetSkill { Think = 10, React = 17, Settle = 24, Late = 1, Tackle = 0.008f, Dodge = 0.22f, Aim = 0.42f, Press = 0.9f, Range = 9.5f, Pace = 0.90f, First = 0.2f };
-        public static readonly StreetSkill Hard = new StreetSkill { Think = 9, React = 13, Settle = 18, Late = 0, Tackle = 0.011f, Dodge = 0.32f, Aim = 0.38f, Press = 0.95f, Range = 9.8f, Pace = 0.92f, First = 0.4f };
+        public int Think, React, Settle, Late; public float Tackle, Dodge, Aim, Press, Range, Pace, First, Sweet;
+        /// He runs on after his pass, breaks in behind, lifts the ball over a leg, looks for the better placed man and covers the shot.
+        public bool Wise;
+        public static readonly StreetSkill Easy = new StreetSkill { Think = 16, React = 24, Settle = 32, Late = 3, Tackle = 0.005f, Dodge = 0.12f, Aim = 0.48f, Press = 0.80f, Range = 10f, Pace = 0.87f, First = 0f, Sweet = 0.05f };
+        public static readonly StreetSkill Normal = new StreetSkill { Think = 13, React = 19, Settle = 28, Late = 1, Tackle = 0.006f, Dodge = 0.22f, Aim = 0.47f, Press = 0.86f, Range = 9f, Pace = 0.88f, First = 0.12f, Sweet = 0.1f, Wise = true };
+        public static readonly StreetSkill Hard = new StreetSkill { Think = 10, React = 15, Settle = 23, Late = 1, Tackle = 0.008f, Dodge = 0.3f, Aim = 0.42f, Press = 0.92f, Range = 9.8f, Pace = 0.92f, First = 0.3f, Sweet = 0.25f, Wise = true };
         /// The person's own team-mates, the same at every level.
-        public static readonly StreetSkill Mate = new StreetSkill { Think = 7, React = 10, Settle = 12, Tackle = 0.014f, Dodge = 0.35f, Aim = 0.2f, Press = 1f, Range = 11f, Pace = 1f, First = 0.3f };
+        public static readonly StreetSkill Mate = new StreetSkill { Think = 7, React = 10, Settle = 12, Tackle = 0.010f, Dodge = 0.35f, Aim = 0.2f, Press = 1f, Range = 11f, Pace = 1f, First = 0.3f, Sweet = 0.2f, Wise = true };
     }
 }

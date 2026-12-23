@@ -177,6 +177,7 @@ namespace Hadaf.Animation
         {
             _hips = _animator.GetBoneTransform(HumanBodyBones.Hips); _neck = _animator.GetBoneTransform(HumanBodyBones.Neck); _head = _animator.GetBoneTransform(HumanBodyBones.Head);
             _spine = new[] { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest }.Select(b => _animator.GetBoneTransform(b)).Where(b => b).ToArray();
+            _arm = new[] { HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm }.Select(b => _animator.GetBoneTransform(b)).ToArray(); _seed = Random.value * 9f;
         }
 
         void Twist(float deg)
@@ -185,6 +186,26 @@ namespace Hadaf.Animation
             _hips.rotation = Quaternion.AngleAxis(deg, up) * _hips.rotation;
             foreach (var s in _spine) s.rotation = Quaternion.AngleAxis(-deg * 0.92f / _spine.Length, up) * s.rotation;
         }
+
+        /// The clips were made by an actor who runs bent double. He carries himself like a footballer: back nearly straight, hips high, knees open;
+        /// standing, he waits on his toes, feet apart and forearms up, his weight going from one foot to the other.
+        float _bent, _ready;
+        void Posture(float dt, float w)
+        {
+            Vector3 side = transform.right, body = _neck.position - _hips.position; float now = Mathf.Atan2(Vector3.Dot(body, transform.forward), body.y) * Mathf.Rad2Deg, run = Mathf.Clamp01(Speed / 7f);
+            _ready = Mathf.MoveTowards(_ready, Speed < 0.6f ? 1f : 0f, dt * 5f); float want = Mathf.Lerp(3f, 13f, run) + 5f * _ready; _bent = Mathf.Lerp(_bent, Mathf.Clamp(now - want, -8f, 26f), 1f - Mathf.Exp(-dt * 7f)); if (w <= 0f) return;
+            for (int i = 0; i < _spine.Length; i++) _spine[i].rotation = Quaternion.AngleAxis(-_bent * w * (i == 0 ? 0.6f : 0.4f / (_spine.Length - 1)), side) * _spine[i].rotation;
+            float r = Mathf.SmoothStep(0f, 1f, _ready) * w, t = _idleTime + _seed;
+            _hips.position += side * (Mathf.Sin(t * 1.9f) * 0.03f * r);
+            _footLock.Stand(_hips, Mathf.Lerp(0.055f, -0.012f + 0.008f * Mathf.Sin(t * 7.6f), _ready) * w, 0.04f * r);
+            for (int s = 0; s < 2 && r > 0f; s++)
+            {
+                Transform up = _arm[s * 2], fore = _arm[s * 2 + 1]; float o = s == 0 ? 1f : -1f;
+                up.rotation = Quaternion.AngleAxis(-o * 9f * r, transform.forward) * up.rotation; var d = fore.GetChild(0).position - fore.position;
+                fore.rotation = Quaternion.AngleAxis((38f + 7f * Mathf.Sin(t * 1.9f + o)) * r, Vector3.Cross(d, transform.forward).normalized) * fore.rotation;
+            }
+        }
+        Transform[] _arm; float _seed;
 
         /// On the floor (a slide, a fall): whatever is lowest of him touches it, whatever the clip says.
         public bool Low; float _low;
@@ -277,7 +298,7 @@ namespace Hadaf.Animation
                 _top.SetInputWeight(0, 1f - _actionWeight); _top.SetInputWeight(1, _actionWeight * _swap); _top.SetInputWeight(2, _actionWeight * (1f - _swap));
             }
             _graph.Evaluate(0f);
-            if (Fluid) { Twist(_twist * (1f - _actionWeight)); Look(dt); Settle(dt); }
+            if (Fluid) { Posture(dt, 1f - _actionWeight); Twist(_twist * (1f - _actionWeight)); Look(dt); Settle(dt); }
             Reach(0, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand); Reach(1, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
             if (!UseFootLock || _footLock == null) return;
             if (_actionWeight > 0f) _footLock.Reset(); else _footLock.Step(dt, Rate);

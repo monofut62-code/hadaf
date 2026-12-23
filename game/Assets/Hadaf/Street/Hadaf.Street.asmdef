@@ -1,6 +1,6 @@
 {
     "name": "Hadaf.Street",
     "rootNamespace": "Hadaf.Street",
-    "references": [ "Hadaf.Simulation", "Hadaf.Platform", "Hadaf.Localisation", "Hadaf.Animation", "Hadaf.Presentation", "Hadaf.Audio", "Unity.InputSystem", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime" ],
+    "references": [ "Hadaf.Simulation", "Hadaf.Platform", "Hadaf.Localisation", "Hadaf.Animation", "Hadaf.Presentation", "Hadaf.Audio", "Hadaf.InputBridge", "Unity.InputSystem", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime" ],
     "autoReferenced": true
 }

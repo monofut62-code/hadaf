@@ -15,9 +15,11 @@ namespace Hadaf.Street
         public Font Regular, Bold;
         readonly Dictionary<string, StringTable> _tables = new Dictionary<string, StringTable>(); Localiser _loc;
         VisualElement _top, _fillUs, _fillThem, _knob, _panel, _barBox; Label _us, _them, _sUs, _sThem, _clock, _meter, _pop, _call, _lit;
-        readonly Label[] _lines = new Label[8]; float _popAge = 9f, _popLife = 1f; string _popKey; Color _popColour; float _shown; int _flash = -1; float _flashT;
+        float _popAge = 9f, _popLife = 1f; string _popKey; Color _popColour; float _shown; int _flash = -1; float _flashT;
         static readonly Color Ink = new Color(0.07f, 0.06f, 0.10f, 0.82f), Paper = new Color(0.97f, 0.94f, 0.87f), Dim = new Color(0.97f, 0.94f, 0.87f, 0.65f);
 
+        /// What to press for an action, on the pad or the keyboard, whichever is in the player's hands.
+        public System.Func<string, string> Press = a => a;
         public string Locale => _loc.Table.Locale;
         void Awake()
         {
@@ -50,7 +52,15 @@ namespace Hadaf.Street
             _pop = L(root, 84, Paper, true); At(_pop, 146, null, 0, 0); _call = L(root, 34, Paper, true); At(_call, null, 60, 0, 0);
             foreach (var l in new[] { _lit, _pop, _call }) { l.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f); l.style.unityTextOutlineWidth = l == _pop ? 2.5f : 1.2f; }
             _panel = new VisualElement(); At(_panel, 0, 0, 0, 0); _panel.style.backgroundColor = new Color(0.05f, 0.04f, 0.09f, 0.72f); _panel.style.alignItems = Align.Center; _panel.style.justifyContent = Justify.Center; root.Add(_panel);
-            for (int i = 0; i < _lines.Length; i++) { _lines[i] = L(_panel, i == 0 ? 130 : i == 1 ? 36 : i == 2 ? 34 : i == 3 ? 38 : 25, i == 0 ? StreetView.Us : i < 4 ? Paper : Dim, i < 4); _lines[i].style.marginBottom = i == 1 || i == 3 ? 40 : 10; }
+            _head = L(_panel, 120, StreetView.Us, true); _sub = L(_panel, 34, Paper); _sub.style.marginBottom = 26; _list = new VisualElement(); _list.style.alignItems = Align.Center; _panel.Add(_list);
+            for (int i = 0; i < Rows; i++)
+            {
+                var r = new VisualElement(); r.style.flexDirection = FlexDirection.Row; r.style.alignItems = Align.Center; r.style.justifyContent = Justify.Center; Round(r, 12); r.style.marginBottom = 7; _list.Add(r); _row[i] = r;
+                for (int c = 0; c < 3; c++) { var l = L(r, 30, Paper); Round(l, 9); l.style.height = 46; _cell[i, c] = l; }
+            }
+            _foot = L(_panel, 24, Dim); _foot.style.marginTop = 22; _foot.style.maxWidth = 1500;
+            foreach (bool top in new[] { true, false }) { var b = new VisualElement { pickingMode = PickingMode.Ignore }; At(b, top ? 0 : (float?)null, top ? (float?)null : 0, 0, 0); b.style.height = 0; b.style.backgroundColor = Color.black; root.Add(b); _bars[top ? 0 : 1] = b; }
+            _again = L(root, 40, StreetView.Us, true); At(_again, 26, null, 60, 60); _again.style.unityTextAlign = TextAnchor.MiddleLeft;
             Names();
         }
 
@@ -58,10 +68,12 @@ namespace Hadaf.Street
         /// The bar jumps for the side that has just gained.
         public void Flash(int side) { _flash = side; _flashT = 0.35f; }
 
-        public void Show(StreetMatch m, bool playing, float dt)
+        public void Show(StreetMatch m, bool playing, float dt, bool replay = false)
         {
-            _top.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None; _panel.style.display = playing ? DisplayStyle.None : DisplayStyle.Flex;
-            int s = (m.ClockTicks + StreetMatch.Hz - 1) / StreetMatch.Hz; _clock.text = $"{s / 60}:{s % 60:00}"; _clock.style.color = m.Golden || s <= 60 ? new Color(1f, 0.55f, 0.35f) : Paper;
+            // Between black bars: seen again.
+            _bar = Mathf.MoveTowards(_bar, replay ? 1f : 0f, dt * 5f); foreach (var b in _bars) b.style.height = 104f * Mathf.SmoothStep(0f, 1f, _bar); _again.style.display = replay ? DisplayStyle.Flex : DisplayStyle.None; if (replay) _again.text = _loc.Get("street.replay");
+            _top.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None; _panel.style.display = playing || replay ? DisplayStyle.None : DisplayStyle.Flex;
+            int s = (m.ClockTicks + StreetMatch.Hz - 1) / StreetMatch.Hz; _clock.text = $"{s / 60}:{s % 60:00}"; _clock.style.color = m.Golden || s <= m.T.LastSeconds ? new Color(1f, 0.55f, 0.35f) : Paper;
             _sUs.text = m.Score[0].ToString(); _sThem.text = m.Score[1].ToString();
             // While it is lit the bar shows the time that is left of it.
             _shown = Mathf.Lerp(_shown, m.Haiba, 1f - Mathf.Exp(-dt * 9f)); float half = 306f, us = half * (1f + _shown), them = half * (1f - _shown); bool lit = m.LitSide >= 0;
@@ -71,15 +83,70 @@ namespace Hadaf.Street
             _fillUs.style.backgroundColor = Tint(StreetView.Us, 0); _fillThem.style.backgroundColor = Tint(StreetView.Them, 1);
             _lit.style.display = lit && playing ? DisplayStyle.Flex : DisplayStyle.None;
             _call.style.display = playing && m.ReadySide >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            if (m.ReadySide >= 0) { _call.text = _loc.Get(m.ReadySide == 0 ? "street.ready.us" : "street.ready.them"); _call.style.color = m.ReadySide == 0 ? Color.Lerp(StreetView.Us, Color.white, pulse) : new Color(1f, 0.6f, 0.55f); }
+            if (m.ReadySide >= 0) { _call.text = m.ReadySide == 0 ? _loc.Format("street.ready.us", ("ignite", Bidi.Isolate(Press("ignite")))) : _loc.Get("street.ready.them"); _call.style.color = m.ReadySide == 0 ? Color.Lerp(StreetView.Us, Color.white, pulse) : new Color(1f, 0.6f, 0.55f); }
             _popAge += dt; bool pop = playing && _popKey != null && _popAge < _popLife; _pop.style.display = pop ? DisplayStyle.Flex : DisplayStyle.None;
             if (!pop) return;
             bool big = _popLife >= 1.5f; _pop.style.top = !big ? 146 : _popKey == "street.pop.ignite" ? 760 : 300; _pop.style.fontSize = big ? 120 : 62; _pop.text = _loc.Get(_popKey); float grow = 1f + 0.5f * Mathf.Exp(-_popAge * 16f), fade = Mathf.Clamp01((_popLife - _popAge) / 0.25f); _pop.style.scale = new Scale(Vector3.one * grow); var c2 = _popColour; c2.a = fade; _pop.style.color = c2; _pop.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f, fade);
         }
 
-        void Lines(params string[] t) { for (int i = 0; i < _lines.Length; i++) { _lines[i].text = i < t.Length ? t[i] : ""; _lines[i].style.display = i < t.Length && t[i].Length > 0 ? DisplayStyle.Flex : DisplayStyle.None; } }
-        public void Title(int level) => Lines(_loc.Get("street.title"), _loc.Get("street.motto"), _loc.Get("street.start"), _loc.Format("street.level", ("level", _loc.Get("street.level." + level))), _loc.Get("street.help.1"), _loc.Get("street.help.2"), _loc.Get("street.help.3"), _loc.Get("street.help.4"));
-        public void Paused() => Lines(_loc.Get("street.paused"), "", "", "", _loc.Get("street.pause.help"), _loc.Get("street.help.1"), _loc.Get("street.help.2"), _loc.Get("street.help.3"));
-        public void Result(StreetMatch m) => Lines(_loc.Get(m.Winner == 0 ? "street.win" : m.Winner == 1 ? "street.lose" : "street.draw"), Bidi.Isolate($"{m.Score[0]} - {m.Score[1]}"), _loc.Get("street.again"));
+        // ------------------------------------------------------------------ panels
+        const int Rows = 14; readonly VisualElement[] _row = new VisualElement[Rows], _bars = new VisualElement[2]; readonly Label[,] _cell = new Label[Rows, 3]; Label _head, _sub, _foot, _again; VisualElement _list; float _bar;
+        static readonly Color On = new Color(1f, 0.76f, 0.12f, 1f), Dark = new Color(0.08f, 0.06f, 0.10f, 1f), Off = new Color(1f, 1f, 1f, 0.07f);
+        public string Text(string key) => _loc.Get(key);
+        public string Help() => string.Join("\n", _loc.Format("street.help.1", Named("pass", "shoot", "lob", "sprint")), _loc.Format("street.help.2", Named("skill", "switch", "ignite")), _loc.Get("street.help.3"));
+        (string, object)[] Named(params string[] a) { var r = new (string, object)[a.Length]; for (int i = 0; i < a.Length; i++) r[i] = (a[i], Bidi.Isolate(Press(a[i]))); return r; }
+
+        /// A list of rows with one lit; a row with a value shows it between arrows, to be changed left and right.
+        public void Menu(string head, string sub, string foot, int lit, params (string label, string value)[] rows)
+        {
+            Frame(head, 120, sub, foot, rows.Length);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                bool v = rows[i].value != null, on = i == lit; _row[i].style.width = 620; _row[i].style.backgroundColor = on ? On : Off; Cell(i, 0, rows[i].label, v ? 290 : 580, on ? Dark : Paper, Color.clear); Cell(i, 1, v ? "\u2039  " + rows[i].value + "  \u203a" : null, 290, on ? Dark : StreetView.Us, Color.clear); Cell(i, 2, null, 0, Paper, Color.clear);
+            }
+        }
+
+        /// The buttons: what it does, the key, the pad's button. `col`: 0 the key, 1 the pad.
+        public void Controls(StreetControls c, int lit, int col)
+        {
+            int ways = StreetControls.Ways.Length, n = ways + StreetControls.Actions.Length; Frame(_loc.Get("street.controls"), 64, c.Pad == null ? "" : Bidi.Isolate(c.PadProduct),
+                _loc.Get(c.Asking == null ? "street.controls.hint" : !c.AskingPad ? "street.controls.press.key" : c.Asking == "up" || c.Asking == "right" ? "street.controls.press." + c.Asking : "street.controls.press.pad"), n + 2);
+            // the names over their columns
+            if (_heads == null) { _heads = new VisualElement(); _heads.style.justifyContent = Justify.Center; for (int i = 0; i < 3; i++) { var l = new Label(); l.style.width = i == 0 ? 330 : 250; l.style.fontSize = 24; l.style.color = StreetView.Us; l.style.marginLeft = l.style.marginRight = 6; l.style.unityTextAlign = TextAnchor.MiddleCenter; _heads.Add(l); _words.Add(l); } _list.Insert(_list.IndexOf(_row[0]), _heads); }
+            _heads.style.display = DisplayStyle.Flex; _heads.style.flexDirection = _row[0].style.flexDirection; var dir = Locale == "ar" ? LanguageDirection.RTL : LanguageDirection.LTR; for (int i = 0; i < 3; i++) { var l = (Label)_heads[i]; l.languageDirection = dir; l.text = i == 0 ? "" : _loc.Get(i == 1 ? "street.controls.key" : c.Pad == null ? "street.controls.nopad" : "street.controls.pad"); }
+            _foot.style.color = c.Asking != null ? StreetView.Us : Dim; _foot.style.fontSize = c.Asking != null ? 36 : 24;
+            for (int i = 0; i < n + 2; i++)
+            {
+                _row[i].style.width = 900; _row[i].style.backgroundColor = i < n ? Color.clear : i == lit ? On : Off; bool on = i == lit;
+                if (i >= n) { Cell(i, 0, _loc.Get(i == n ? "street.menu.defaults" : "street.menu.back"), 860, on ? Dark : Paper, Color.clear); Cell(i, 1, null, 0, Paper, Color.clear); Cell(i, 2, null, 0, Paper, Color.clear); continue; }
+                string a = i < ways ? StreetControls.Ways[i] : StreetControls.Actions[i - ways], pad = c.Pad == null ? "-" : i < ways ? _loc.Get("street.controls.stick") : Bidi.Isolate(c.PadName(a)); bool ask = on && c.Asking != null;
+                Cell(i, 0, _loc.Get("street.act." + a), 330, on ? StreetView.Us : Paper, Color.clear); Cell(i, 1, ask && !c.AskingPad ? "..." : Bidi.Isolate(c.KeyName(a)), 250, on && col == 0 ? Dark : Paper, on && col == 0 ? On : Off); Cell(i, 2, ask && c.AskingPad ? "..." : pad, 250, on && col == 1 ? Dark : c.Pad == null ? Dim : Paper, on && col == 1 ? On : Off);
+            }
+        }
+
+        VisualElement _heads;
+        void Frame(string head, int size, string sub, string foot, int rows)
+        {
+            if (_heads != null) _heads.style.display = DisplayStyle.None;
+            _head.text = head; _head.style.fontSize = size; _sub.text = sub ?? ""; _sub.style.marginBottom = rows > 8 ? 12 : 26; _foot.text = foot ?? ""; _foot.style.color = Dim; _foot.style.fontSize = 24;
+            for (int i = 0; i < Rows; i++) { _row[i].style.display = i < rows ? DisplayStyle.Flex : DisplayStyle.None; _row[i].style.flexDirection = Locale == "ar" ? FlexDirection.RowReverse : FlexDirection.Row; _row[i].style.height = rows > 8 ? 48 : 58; }
+        }
+        void Cell(int i, int c, string text, float width, Color ink, Color paper) { var l = _cell[i, c]; l.style.display = text == null ? DisplayStyle.None : DisplayStyle.Flex; if (text == null) return; l.text = text; l.style.width = width; l.style.color = ink; l.style.backgroundColor = paper; l.style.marginLeft = l.style.marginRight = 6; }
+
+        /// The row and box under a point of the screen (from the top left), or false.
+        public bool Under(Vector2 at, out int row, out int col)
+        {
+            row = col = -1; if (_panel.resolvedStyle.display == DisplayStyle.None) return false; var p = RuntimePanelUtils.ScreenToPanel(_panel.panel, at);
+            for (int i = 0; i < Rows; i++) if (_row[i].resolvedStyle.display != DisplayStyle.None && _row[i].worldBound.Contains(p)) { row = i; for (int c = 1; c < 3; c++) if (_cell[i, c].resolvedStyle.display != DisplayStyle.None && _cell[i, c].worldBound.Contains(p)) col = c - 1; return true; }
+            return false;
+        }
+
+        public string Outcome(StreetMatch m) => _loc.Get(m.Winner == 0 ? "street.win" : m.Winner == 1 ? "street.lose" : "street.draw");
+        public string Score(StreetMatch m) => Bidi.Isolate($"{m.Score[0]} - {m.Score[1]}");
+        public string Stats(StreetMatch m)
+        {
+            int N(int side, StreetEventType a, StreetEventType b) { int n = 0; foreach (var e in m.Events) if (e.Side == side && (e.Type == a || e.Type == b)) n++; return n; }
+            const StreetEventType S = StreetEventType.Shot, B = StreetEventType.Beaten, G = StreetEventType.Nutmeg; return _loc.Format("street.stats", ("shotsUs", N(0, S, S)), ("shotsThem", N(1, S, S)), ("beatUs", N(0, B, G)), ("beatThem", N(1, B, G)), ("megsUs", N(0, G, G)), ("megsThem", N(1, G, G)));
+        }
     }
 }

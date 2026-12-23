@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-22
+Last updated 2026-12-23
 
 **Current work:** the **Haiba prototype** (branch `haiba-prototype`), approved by the user on 2026-12-22: a short five-a-side rooftop match with one shared "haiba" meter. The 11-a-side game (M0 to M5, closed and tagged) stays as it is and becomes the "classic mode" later. M6 Career is on hold.
 
@@ -18,10 +18,16 @@ Last updated 2026-12-22
   - Bodies keep further apart and men off the ball steer round each other (`StreetBodies.Steer`): three within a metre 2.0% of the time (5.7% before), near a goal 0.1%, changes of acceleration down 30%. Limits are now in `Players_do_not_stand_in_each_other_and_run_smoothly`.
   - The kicking leg comes down about 0.24 s after the hit. Legs follow the way a man goes while his chest stays where he faces, speeds are eased, heads follow the ball, slides stay on the floor (`CharacterAnimator.Fluid`, off in the classic match).
   - Levels tuned again, because better spacing meant fewer goals: keeper reach 0.82 m, normal and hard sides a little slower and less exact.
-- Scripted ordinary person, 40 matches a level: easy 8.2-3.6 (won 38), normal 5.2-5.5 (won 17), hard 3.5-8.9 (won 2). A script cannot say whether it is fun.
-- AI against AI, 240 matches: 127 to 113 wins, 762-714 goals, 158 finished within two goals.
-- Frame time, demo match at 1080p: 57.4 fps mean, 99% of frames within 17.3 ms (53.6 fps and 21.4 ms in part 3).
-- Known gaps: arms and legs can still pass through another man in a close duel; faces do not move; the rival rarely fills his meter against a person (0.0 ignitions a match on normal); a real pad has not been tried; sound has not been listened to; no story, menu or link to the main game yet.
+- **Part 5, after the user asked for it** (shorter match, faster and better play, stance, own buttons, the USB pad, something to dazzle):
+  - Match of 3:00 (or 2:00 from the menu), golden goal 0:45. Faster running, passing, shooting and restarts; shorter stuns and cooldowns.
+  - New play: the lob (over a leg or to a man running in), the sweet strike (let go in the green part of the bar), volleys, a pass-and-run. The AI passes to the better-placed man, runs in behind, covers the shot line and swaps who presses. `A_side_that_thinks_beats_one_that_does_not`: 472 goals to 281 in 160 matches.
+  - Stance: straighter back, higher hips, knees and feet apart, weight shifting (`CharacterAnimator.Posture`, off in the classic match). Running: back lean 28 to 16 degrees, hips 0.87 to 0.90 m. Measured by `Hadaf.EditorTools.StreetStance.Sheet`.
+  - Controls (`StreetControls.cs`): every key and pad button can be changed on a page, two actions swap when they clash, a stick wired sideways can be taught its up and right; kept per make of pad. `-padtest FILE` sends real input events from a made-up USB pad through menus, play and that page: 26 of 26 checks.
+  - Menus (title, pause, result with figures, buttons), goal replays from three cameras, sunset, night or midday, confetti, a net that moves, softer cloth folds. `-ui DIR` takes pictures of every page.
+- Scripted ordinary person, 40 matches of 3 minutes a level: easy 5.8-3.3 (won 31), normal 4.4-5.0 (won 16), hard 3.2-7.6 (won 5). A script cannot say whether it is fun.
+- AI against AI, 240 matches: 116 to 124 wins, 692-691 goals (5.4 a match), 161 finished within two goals.
+- Frame time, demo matches at 1600x900 in a window: 55.7 to 57.0 fps mean, 99% of frames within 16.7 ms.
+- Known gaps: arms and legs can still pass through another man in a close duel; faces do not move; the rival rarely fills his meter against a person (0.1 ignitions a match on normal); the game reads the user's pad (VID_0810 PID_0001, 12 buttons) but nobody has played on it yet; sound has not been listened to; no story or link to the main game yet.
 - Removed as no longer needed: `spikes/` (kept in the history, tag `m0`), three old player builds, the frame pictures of the drills and the shootout (made again by `run-shell.ps1 -Part`).
 
 ## Done (M3, 2026-12-12)
@@ -31,16 +37,16 @@ Last updated 2026-12-22
 - Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. The user plays part 4 and says what feels good or bad.
+1. The user plays part 5, with the pad, and says what feels good or bad.
 2. Tune on that, then decide: story ("the wall"), or change the idea.
-3. Only then: menu, saves and the classic mode under one roof.
+3. Only then: saves and the classic mode under one roof.
 
 ## Blockers (need the user)
 - B-016: the user's real pad.
 - B-011: reference A3 is temporarily missing.
 
 ## Latest metrics
-- Tests (2026-12-22): .NET 304 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
+- Tests (2026-12-23): .NET 309 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
 - AI acceptance (50 × 90 min): goals 3, shots 21, possession 0.517, pass completion 0.793, fouls 21.5, idle 0.
 - Benchmark (on battery, not comparable with M2; two 300 s runs): 290 / 281 fps; sim incl. AI p99 616 / 1,005 µs (budget 1,500); frames over 50 ms 0 / 3 (B-017).
 

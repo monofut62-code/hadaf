@@ -273,6 +273,19 @@ namespace Hadaf.Simulation.Tests
             Assert.That(100.0 * crowd / ticks, Is.LessThan(4.0), "three men within a metre"); Assert.That(100.0 * inBox / ticks, Is.LessThan(0.5), "bodies in each other near a goal"); Assert.That(100.0 * turns / runs, Is.LessThan(3.0), "twitches");
         }
 
+        /// The better head wins: the same legs and feet on both sides, one side runs on, breaks in behind and covers, the other does not.
+        [Test]
+        public void A_side_that_thinks_beats_one_that_does_not()
+        {
+            int wise = 0, plain = 0; var gate = new object(); const int N = 160;
+            System.Threading.Tasks.Parallel.For(1, N + 1, i =>
+            {
+                var m = new StreetMatch((ulong)i * 53); int s = i & 1; m.Ai[s] = StreetSkill.Normal; var p = StreetSkill.Normal; p.Wise = false; m.Ai[1 - s] = p;
+                while (m.Phase != StreetPhase.Over) m.Step(default, default); lock (gate) { wise += m.Score[s]; plain += m.Score[1 - s]; }
+            });
+            TestContext.WriteLine($"goals: thinking {wise}, not {plain} in {N} matches"); Assert.Greater(wise, plain * 1.15);
+        }
+
         /// What the matches are like: the numbers the feel is tuned on.
         [Test]
         public void The_matches_are_busy_and_even()
@@ -310,7 +323,7 @@ namespace Hadaf.Simulation.Tests
             var line = ""; foreach (StreetEventType t in Enum.GetValues(typeof(StreetEventType))) line += $"{t} {totals[(int)t] / (float)N:0.0}  ";
             TestContext.WriteLine(line);
             float g = (goals[0] + goals[1]) / (float)N, spell = held / 60f / spells;
-            Assert.That(g, Is.InRange(6f, 14f), "goals per match");
+            Assert.That(g, Is.InRange(4.5f, 11f), "goals in a match of three minutes (in one of five it was 6 to 14)");
             Assert.That(spell, Is.GreaterThan(2.3f), "seconds between changes of possession (first draft: 0.9)");
             Assert.That(100f * good / passes, Is.GreaterThan(70f), "passes that arrive");
             Assert.That(totals[(int)StreetEventType.Ignite] / (float)N, Is.InRange(0.7f, 5f));

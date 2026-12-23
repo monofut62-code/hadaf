@@ -20,7 +20,7 @@ namespace Hadaf.Street
         StreetMatch _m; CharacterSet _set; readonly Transform[] _p = new Transform[StreetMatch.Count]; readonly CharacterAnimator[] _a = new CharacterAnimator[StreetMatch.Count];
         readonly Vector3[] _prev = new Vector3[StreetMatch.Count + 1], _cur = new Vector3[StreetMatch.Count + 1], _vp = new Vector3[StreetMatch.Count], _vc = new Vector3[StreetMatch.Count], _lean = new Vector3[StreetMatch.Count];
         readonly float[] _hp = new float[StreetMatch.Count], _hc = new float[StreetMatch.Count]; readonly StreetAct[] _was = new StreetAct[StreetMatch.Count];
-        Transform _ring, _target, _bar, _barFill, _arrow; TrailRenderer _trail; ParticleSystem _dust, _spark; Vector3 _spin; double _last = -1; Light _spot;
+        Transform _ring, _target, _bar, _barFill, _barSweet, _arrow; TrailRenderer _trail; ParticleSystem _dust, _spark; Vector3 _spin; double _last = -1; Light _spot;
 
         public static readonly Color Us = new Color(1f, 0.76f, 0.12f), Them = new Color(0.88f, 0.17f, 0.22f);
         static MatchView.Kit[] Kits()
@@ -125,7 +125,7 @@ namespace Hadaf.Street
             _ring = Mark("Ring", Ring(0.48f, 0.62f), new Color(1.5f, 1.5f, 1.4f, 0.95f)); _target = Mark("Target", Ring(0.36f, 0.44f), new Color(1.3f, 1.1f, 0.5f, 0.8f));
             var tri = new Mesh { vertices = new[] { new Vector3(-0.16f, 0.24f, 0f), new Vector3(0.16f, 0.24f, 0f), Vector3.zero }, triangles = new[] { 0, 1, 2 } }; tri.RecalculateBounds(); _arrow = Mark("Arrow", tri, new Color(1.5f, 1.4f, 1.1f, 1f));
             var quad = new Mesh { vertices = new[] { new Vector3(0f, 0f), new Vector3(1f, 0f), new Vector3(1f, 1f), new Vector3(0f, 1f) }, triangles = new[] { 0, 2, 1, 0, 3, 2 } }; quad.RecalculateBounds();
-            _bar = Mark("Bar", quad, new Color(0f, 0f, 0f, 0.6f)); _barFill = Mark("Fill", quad, new Color(1.4f, 1.1f, 0.3f, 1f));
+            _bar = Mark("Bar", quad, new Color(0f, 0f, 0f, 0.6f)); _barSweet = Mark("Sweet", quad, new Color(0.25f, 1.5f, 0.45f, 0.75f)); _barFill = Mark("Fill", quad, new Color(1.4f, 1.1f, 0.3f, 1f));
         }
 
         public void Capture()
@@ -149,7 +149,7 @@ namespace Hadaf.Street
                 var t = _p[i]; var v = Vector3.LerpUnclamped(_vp[i], _vc[i], alpha); t.localPosition = Vector3.LerpUnclamped(_prev[i], _cur[i], alpha);
                 // He leans into what he does: starts, stops and turns are read from the body before the feet.
                 var acc = (_vc[i] - _vp[i]) * StreetMatch.Hz; var s = _m.Players[i]; bool down = s.Act == StreetAct.Dive || s.Act == StreetAct.Catch || s.Act == StreetAct.Tackle;
-                var want = down ? Vector3.zero : Vector3.ClampMagnitude(acc * 0.010f, 0.24f); if (s.Act == StreetAct.Skill) want = U(s.ActDir) * 0.30f;
+                var want = down ? Vector3.zero : Vector3.ClampMagnitude(acc * 0.006f, 0.17f); if (s.Act == StreetAct.Skill) want = U(s.ActDir) * 0.30f;
                 _lean[i] = Vector3.Lerp(_lean[i], want, 1f - Mathf.Exp(-dt * 14f));
                 float h = Mathf.LerpAngle(_hp[i] * Mathf.Rad2Deg, _hc[i] * Mathf.Rad2Deg, alpha); if (dt <= 0f && _reach[i] == 0f) _turn[i] = h; h = _turn[i] = Mathf.LerpAngle(_turn[i], h, 1f - Mathf.Exp(-dt * 22f));
                 t.localRotation = Quaternion.FromToRotation(Vector3.up, (Vector3.up + _lean[i]).normalized) * Quaternion.Euler(0f, 90f - h, 0f);
@@ -172,18 +172,19 @@ namespace Hadaf.Street
                 _inHands = Mathf.MoveTowards(_inHands, 1f, dt * 12f); Ball.position = Vector3.Lerp(ball, at, _inHands); Ball.rotation = _p[k].rotation * _heldTurn; _spin = Vector3.zero;
             }
             else { _inHands = 0f; _hug = 0f; }
-            _trail.transform.position = Ball.position; _trail.emitting = _m.Owner < 0 && _m.Ball.Vel.Length > 8f;
-            _trail.sharedMaterial.SetColor("_BaseColor", lit > 0f ? new Color(2.2f, 1.2f, 0.3f, 0.8f) : new Color(1f, 1f, 1f, 0.45f));
+            _trail.transform.position = Ball.position; _trail.emitting = _m.Owner < 0 && _m.Ball.Vel.Length > 8f; if (_m.Owner >= 0) Hot = false; _trail.time = Hot ? 0.42f : 0.22f; if (Hot && dt > 0f && Random.value < dt * 60f) Sparks(Ball.position, 1);
+            _trail.sharedMaterial.SetColor("_BaseColor", Hot || lit > 0f ? new Color(2.6f, 1.1f, 0.25f, 0.85f) : new Color(1f, 1f, 1f, 0.45f));
             _spot.transform.localPosition = Vector3.Lerp(_spot.transform.localPosition, new Vector3(Ball.position.x, 13f, Ball.position.z), 1f - Mathf.Exp(-dt * 6f)); _spot.intensity = lit * 300f; _spot.color = _m.LitSide == 1 ? new Color(1f, 0.55f, 0.5f) : new Color(1f, 0.88f, 0.55f);
 
             int me = side >= 0 ? _m.Controlled[side] : -1; bool on = me >= 0 && _m.Phase != StreetPhase.Goal && _m.Phase != StreetPhase.Over;
-            _ring.gameObject.SetActive(on); _arrow.gameObject.SetActive(on); float charge = on ? _m.Charge(side) : 0f; _bar.gameObject.SetActive(charge > 0f); _barFill.gameObject.SetActive(charge > 0f);
+            _ring.gameObject.SetActive(on); _arrow.gameObject.SetActive(on); float charge = on ? _m.Charge(side) : 0f; _bar.gameObject.SetActive(charge > 0f); _barFill.gameObject.SetActive(charge > 0f); _barSweet.gameObject.SetActive(charge > 0f);
             if (on)
             {
                 var at = _p[me].localPosition; _ring.localPosition = at + Vector3.up * 0.02f; float bob = Mathf.Sin(Time.time * 6f) * 0.04f; var face = Quaternion.LookRotation(cam.transform.forward);
                 _arrow.SetPositionAndRotation(at + Vector3.up * (2.05f + bob), face);
                 _bar.SetPositionAndRotation(at + Vector3.up * 2.42f - cam.transform.right * 0.5f, face); _bar.localScale = new Vector3(1f, 0.12f, 1f); _barFill.SetPositionAndRotation(_bar.position - cam.transform.forward * 0.02f, face); _barFill.localScale = new Vector3(charge, 0.12f, 1f);
-                _barFill.GetComponent<Renderer>().sharedMaterial.SetColor("_BaseColor", charge > 0.97f ? new Color(1.8f, 0.4f, 0.2f, 1f) : new Color(1.4f, 1.1f, 0.3f, 1f));
+                _barSweet.SetPositionAndRotation(_bar.position + cam.transform.right * _m.T.SweetFrom - cam.transform.forward * 0.01f, face); _barSweet.localScale = new Vector3(_m.T.SweetTo - _m.T.SweetFrom, 0.12f, 1f);
+                _barFill.GetComponent<Renderer>().sharedMaterial.SetColor("_BaseColor", charge > _m.T.SweetTo ? new Color(1.8f, 0.4f, 0.2f, 1f) : charge >= _m.T.SweetFrom ? new Color(0.4f, 2.4f, 0.6f, 1f) : new Color(1.4f, 1.1f, 0.3f, 1f));
             }
             bool to = side >= 0 && _m.PassTo >= 0 && _m.Players[_m.PassTo].Side == side; _target.gameObject.SetActive(to && !on); if (to) _target.localPosition = _p[_m.PassTo].localPosition + Vector3.up * 0.02f;
         }
@@ -212,6 +213,18 @@ namespace Hadaf.Street
         }
         readonly float[] _reach = new float[StreetMatch.Count], _turn = new float[StreetMatch.Count]; readonly Vector3[] _lt = new Vector3[StreetMatch.Count], _rt = new Vector3[StreetMatch.Count];
         StreetPoses _poses; float _inHands, _hug; Quaternion _heldTurn;
+
+        /// The ball has been struck sweetly: it burns until someone has it.
+        public bool Hot;
+
+        /// Paper in the winning colour over the scorers.
+        public void Paper(Vector3 at, Color c, int n)
+        {
+            foreach (var tint in new[] { c, Color.white }) {
+            int k = tint == Color.white ? 1 : 0; var _paper = _papers[k]; if (!_paper) { _paper = _papers[k] = Puff("Paper", Color.white, 0.13f, 2.6f); var m = _paper.main; m.gravityModifier = 0.22f; m.startSpeed = new ParticleSystem.MinMaxCurve(3f, 8f); m.maxParticles = 400; m.startRotation = new ParticleSystem.MinMaxCurve(0f, 6.28f); var d = _paper.limitVelocityOverLifetime; d.enabled = true; d.dampen = 0.12f; d.limit = 1.6f; var w = _paper.noise; w.enabled = true; w.strength = 0.8f; var sh = _paper.shape; sh.radius = 2.4f; var r = _paper.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial.SetTexture("_BaseMap", Texture2D.whiteTexture); }
+            _paper.GetComponent<ParticleSystemRenderer>().sharedMaterial.SetColor("_BaseColor", tint); _paper.transform.position = at; _paper.Emit(n / 2); }
+        }
+        readonly ParticleSystem[] _papers = new ParticleSystem[2];
 
         /// A knock: he gives with it, away from where it came.
         public void Hit(int who, Vector3 way, float speed) { if (who >= 0) _lean[who] += Vector3.ClampMagnitude(way.normalized * speed * 0.02f, 0.45f); }

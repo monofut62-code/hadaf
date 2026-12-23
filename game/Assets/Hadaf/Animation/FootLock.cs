@@ -126,6 +126,15 @@ namespace Hadaf.Animation
 
         static float Flat(Vector3 v) { v.y = 0; return v.magnitude; }
 
+        /// Lifts the hips by up to `up` (m) and sets each foot `apart` further out, the feet staying on their own height and turned as they were:
+        /// the knees open. Never so high that the lower foot would leave the ground.
+        public void Stand(Transform hips, float up, float apart)
+        {
+            Vector3 f0 = _legs[0].Foot.position, f1 = _legs[1].Foot.position; var low = f0.y < f1.y ? _legs[0] : _legs[1]; Vector3 side = _root.right * apart, d = low.Upper.position - low.Foot.position;
+            float reach = (low.LenUpper + low.LenLower) * 0.985f, flat = new Vector2(d.x, d.z).magnitude + Mathf.Abs(apart); up = Mathf.Min(up, Mathf.Sqrt(Mathf.Max(0f, reach * reach - flat * flat)) - d.y);
+            hips.position += Vector3.up * up; Solve(_legs[0], f0 - side); Solve(_legs[1], f1 + side);
+        }
+
         /// Analytic two-bone IK: rotates thigh and shin so the ankle reaches the target, keeping the knee in the
         /// plane it already bends in, and the foot's world rotation as animated.
         void Solve(Leg leg, Vector3 target)
