@@ -21,7 +21,7 @@ OUT = os.path.join(ROOT, "game", "Assets", "Hadaf", "Street", "Player")
 ART = os.path.join(ROOT, "art", "street-player")
 for d in (OUT, ART):
     os.makedirs(d, exist_ok=True)
-SIZE = 1024
+SIZE = 1024 if DRAFT else 2048          # the colour sheet; the normal map is written at 1024
 T0 = time.time()
 
 
@@ -120,16 +120,17 @@ def body_keep(p):
     hand = np.clip(1 - (np.linalg.norm(q - (S.WRI + S.D * 0.08), axis=1) - 0.09) / 0.03, 0, 1)
     q -= S.SHO; cuff = np.abs(q @ S.D - 0.20); hem = np.abs(p[:, 2] - 0.875)
     edge = np.clip(1.6 - cuff / 0.012, 0, 1) * (np.linalg.norm(q, axis=1) < 0.30) + np.clip(1.6 - hem / 0.012, 0, 1) * (np.abs(p[:, 0]) < 0.24)
-    return np.maximum(0.25 * hand, 0.12 * np.clip(edge, 0, 1))
+    shoe = np.clip((0.115 - p[:, 2]) / 0.02, 0, 1)
+    return np.maximum(np.maximum(0.25 * hand, 0.12 * np.clip(edge, 0, 1)), 0.18 * shoe)
 
 
-body = thin("Body", body_f, (-.62, -.27, -.012), (.62, .20, 1.53), .0065 if DRAFT else .0040, 9000, body_keep)
+body = thin("Body", body_f, (-.72, -.27, -.012), (.72, .20, 1.53), .0055 if DRAFT else .0040, 11000, body_keep)
 heads, hairs = [], []
 for i, man in enumerate(P.MEN):
     face = man["face"]
     f = lambda p, face=face: S.union(S.head_parts(p, face))[0]
     face_keep = lambda p: 0.10 * (np.abs(p[:, 0]) > 0.072) * (np.abs(p[:, 2] - 1.69) < 0.04) + 0.30 * np.clip((-0.045 - p[:, 1]) / 0.02, 0, 1) * np.clip((p[:, 2] - 1.60) / 0.02, 0, 1) * np.clip((1.735 - p[:, 2]) / 0.02, 0, 1)
-    if (DRAFT and i not in (1, 6)) or (ONLY and i not in ONLY):
+    if (DRAFT and not ONLY and i not in (1, 6)) or (ONLY and i not in ONLY):
         continue
     hd = thin(f"Head_{i}", f, (-.115, -.135, 1.470), (.115, .150, 1.845), .0019, 2600, face_keep)
     st = man["hair"]
@@ -183,7 +184,9 @@ def body_weights(p):
     # arm: how far down it, and how far out from the trunk
     t = (m - S.SHO) @ S.D
     off = np.linalg.norm(m - S.SHO - t[:, None] * S.D, axis=1)                    # the flank hangs beside the arm, not on it
+    trunk_d, sleeve_d = S.armhole(p.astype(np.float32)); under = smooth((m - S.SHO) @ np.array([-np.sin(S.ARM), 0, -np.cos(S.ARM)]) / 0.05)
     out = smooth((t + 0.055) / 0.115) * smooth((m[:, 0] - 0.105) / 0.085) * smooth((0.150 - off) / 0.055)
+    out = out * (1 - under) + under * smooth(0.5 + (trunk_d - sleeve_d) / 0.056) * smooth((t + 0.03) / 0.08)              # below the arm: nearest of the two
     is_arm = ((ids == S.SKIN) & (z > 0.80) & (m[:, 0] > 0.2)) | ((m[:, 0] > 0.30) & (z > 0.80))
     a = np.where(is_arm, 1.0, out * (ids == S.SHIRT))
     te = (m - S.ELB) @ S.D; tw = (m - S.WRI) @ S.D
@@ -492,7 +495,10 @@ def save(name, rgb, alpha=None):
     a = np.ones((SIZE * SIZE, 4), np.float32); a[:, :3] = np.clip(rgb, 0, 1)
     if alpha is not None:
         a[:, 3] = np.clip(alpha, 0, 1)
-    im = bpy.data.images.new(name, SIZE, SIZE, alpha=True, float_buffer=False)
+    size = SIZE
+    if name.startswith("Normal") and SIZE > 1024:
+        a = a.reshape(1024, SIZE // 1024, 1024, SIZE // 1024, 4).mean((1, 3)); size = 1024
+    im = bpy.data.images.new(name, size, size, alpha=True, float_buffer=False)
     im.alpha_mode = "CHANNEL_PACKED"
     im.colorspace_settings.name = "Non-Color"          # the numbers are written as they are
     im.pixels.foreach_set(a.ravel()); im.filepath_raw = os.path.join(OUT, name + ".png"); im.file_format = "PNG"; im.save()

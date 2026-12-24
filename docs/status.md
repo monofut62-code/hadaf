@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-23
+Last updated 2026-12-24
 
 **Current work:** the **Haiba prototype** (branch `haiba-prototype`), approved by the user on 2026-12-22: a short five-a-side rooftop match with one shared "haiba" meter. The 11-a-side game (M0 to M5, closed and tagged) stays as it is and becomes the "classic mode" later. M6 Career is on hold.
 
@@ -24,6 +24,11 @@ Last updated 2026-12-23
   - Stance: straighter back, higher hips, knees and feet apart, weight shifting (`CharacterAnimator.Posture`, off in the classic match). Running: back lean 28 to 16 degrees, hips 0.87 to 0.90 m. Measured by `Hadaf.EditorTools.StreetStance.Sheet`.
   - Controls (`StreetControls.cs`): every key and pad button can be changed on a page, two actions swap when they clash, a stick wired sideways can be taught its up and right; kept per make of pad. `-padtest FILE` sends real input events from a made-up USB pad through menus, play and that page: 26 of 26 checks.
   - Menus (title, pause, result with figures, buttons), goal replays from three cameras, sunset, night or midday, confetti, a net that moves, softer cloth folds. `-ui DIR` takes pictures of every page.
+- **Part 6, better player models** (the user tried AI 3D generators, then asked us to make the model ourselves):
+  - Heads sculpted again to proportions measured on a reference picture the user made: jaw, lids, brows, lips, ears, nape, faded sides, finer curls. Number 7 of our side follows that picture. Nothing from the picture or from the two generated `.glb` files is in the game.
+  - Shirt: the web under the raised arm is gone (weights by nearest part, `armhole`), calmer folds, stitches, a clean diagonal band. Rounder shoes. Colour sheets are 2048 (were 1024), body 11,000 triangles (was 9,000).
+  - Player files are LFS-lockable: `git lfs lock` before a rebuild, unlock after the push. A full build takes about 6.5 minutes.
+  - Demo match at 1600x900 in a window: 56.9 fps mean, 99% of frames within 17.5 ms. Game size 324 MB (was 284).
 - Scripted ordinary person, 40 matches of 3 minutes a level: easy 5.8-3.3 (won 31), normal 4.4-5.0 (won 16), hard 3.2-7.6 (won 5). A script cannot say whether it is fun.
 - AI against AI, 240 matches: 116 to 124 wins, 692-691 goals (5.4 a match), 161 finished within two goals.
 - Frame time, demo matches at 1600x900 in a window: 55.7 to 57.0 fps mean, 99% of frames within 16.7 ms.
@@ -37,7 +42,7 @@ Last updated 2026-12-23
 - Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. The user plays part 5, with the pad, and says what feels good or bad.
+1. The user plays parts 5 and 6, with the pad, and says what feels good or bad.
 2. Tune on that, then decide: story ("the wall"), or change the idea.
 3. Only then: saves and the classic mode under one roof.
 
@@ -46,7 +51,7 @@ Last updated 2026-12-23
 - B-011: reference A3 is temporarily missing.
 
 ## Latest metrics
-- Tests (2026-12-23): .NET 309 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
+- Tests (2026-12-24): .NET 309 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
 - AI acceptance (50 × 90 min): goals 3, shots 21, possession 0.517, pass completion 0.793, fouls 21.5, idle 0.
 - Benchmark (on battery, not comparable with M2; two 300 s runs): 290 / 281 fps; sim incl. AI p99 616 / 1,005 µs (budget 1,500); frames over 50 ms 0 / 3 (B-017).
 

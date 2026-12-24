@@ -5,7 +5,7 @@ Metres. Z up, facing -Y, his left is +X. The figure stands in an A-pose (arms AR
 Used by street_player.py, which turns it into a mesh and paints it."""
 import numpy as np
 
-ARM = np.radians(52.0)
+ARM = np.radians(45.0)
 # ------------------------------------------------------------------ joints (left side; the right one is mirrored)
 D = np.array([np.cos(ARM), 0.0, -np.sin(ARM)])                          # down the arm
 SHO = np.array([0.178, 0.012, 1.432])
@@ -154,18 +154,18 @@ def socks(m, leg):
     fold = np.abs(m[..., 2] - 0.448)
     d = d - 0.004 * np.clip(1 - fold / 0.016, 0, 1)                                    # the turned-over top
     d = d - 0.0012 * np.sin(m[..., 2] * 520) * np.clip((0.20 - m[..., 2]) / 0.05, 0, 1)  # gathers at the ankle
-    guard = egg(m, [0.110, -0.040, 0.315], [0.034, 0.020, 0.095])                      # shin guard under it
-    d = smin(d, guard, 0.02)
+    guard = egg(m, [0.110, -0.038, 0.315], [0.040, 0.016, 0.105])                      # shin guard under it
+    d = smin(d, guard, 0.035)
     return smax(d, m[..., 2] - 0.462, 0.006)
 
 
 def boots(m):
     ank, toe, end = J["LeftFoot"], J["LeftToeBase"], J["LeftToe_End"]
     d = cone(m, [0.116, 0.052, 0.046], [0.130, -0.115, 0.040], 0.041, 0.042, 0.80, [0, 0, 1])
-    d = smin(d, egg(m, [0.133, -0.160, 0.036], [0.044, 0.058, 0.030]), 0.03)           # toe box
-    d = smin(d, cone(m, [0.114, 0.030, 0.095], [0.124, -0.070, 0.060], 0.043, 0.036), 0.03)   # instep
+    d = smin(d, egg(m, [0.131, -0.158, 0.036], [0.047, 0.054, 0.033]), 0.03)           # toe box
+    d = smin(d, cone(m, [0.114, 0.030, 0.095], [0.125, -0.080, 0.056], 0.041, 0.034), 0.03)   # instep
     d = smin(d, egg(m, [0.115, 0.062, 0.055], [0.034, 0.030, 0.045]), 0.02)            # heel
-    d = smin(d, cone(m, [0.114, 0.022, 0.100], [0.114, 0.022, 0.128], 0.0475, 0.0465), 0.02)  # collar
+    d = smin(d, cone(m, [0.114, 0.022, 0.100], [0.114, 0.022, 0.126], 0.0520, 0.0535), 0.02)  # collar
     lace = np.abs(((m[..., 1] + 0.10) % 0.016) - 0.008)
     on = (m[..., 1] > -0.11) & (m[..., 1] < 0.0) & (np.abs(m[..., 0] - 0.121) < 0.020) & (m[..., 2] > 0.05)
     d = d - np.where(on, 0.0022 * np.clip(1 - lace / 0.004, 0, 1), 0)
@@ -223,10 +223,17 @@ def folds(p, m):
     y = p[..., 1]
     w = noise(p, 9.0, 3)
     low = np.clip((1.20 - z) / 0.25, 0, 1)
-    slack = np.sin(z * 74 + 2.2 * w + 7 * x + 5 * y) * 0.0042 * low
-    wave = np.sin(np.arctan2(y, x) * 7 + 3 * w) * 0.0040 * np.clip((1.02 - z) / 0.2, 0, 1)
+    slack = np.sin(z * 74 + 2.2 * w + 7 * x + 5 * y) * 0.0024 * low * (0.6 + 0.4 * noise(p, 6.0, 4))
+    wave = np.sin(np.arctan2(y, x) * 7 + 3 * w) * 0.0032 * np.clip((1.02 - z) / 0.2, 0, 1)
     pull = np.sin((m[..., 0] * 0.9 + (1.36 - z) * 0.75) * 120 + 1.5 * w) * 0.0032 * np.exp(-((z - 1.24) / 0.09) ** 2) * np.clip((m[..., 0] - 0.05) / 0.10, 0, 1)
     return slack + wave + pull
+
+
+def armhole(p):
+    """How far a point of the shirt is from the trunk, and from the sleeve."""
+    m = mirror(p)
+    side, _ = loft(p, SHIRT_T, 2.35)
+    return side, cone(m, SHO - D * 0.02, SHO + D * 0.305, 0.072, 0.090, 0.95, [0, 1, 0])
 
 
 def shirt(p, m):
@@ -239,9 +246,9 @@ def shirt(p, m):
     q = m - a.astype(np.float32)
     t = (q @ D.astype(np.float32))
     w = noise(p, 14.0, 5)
-    sl = cone(m, a, b + D * 0.10, 0.072, 0.090, 0.95, [0, 1, 0]) + np.sin(t * 88 + 2.4 * w) * 0.0036 * np.clip(t / 0.08, 0, 1)
+    sl = cone(m, a, b + D * 0.10, 0.072, 0.090, 0.95, [0, 1, 0]) + np.sin(t * 74 + 2.8 * w) * 0.0022 * np.clip(t / 0.08, 0, 1)
     sl = smax(sl, t - 0.225, 0.006)
-    d = smin(d, sl, 0.055)
+    d = smin(d, sl, 0.032)
     d = d + folds(p, m)
     solid = d
     # hollow under the hem and in the sleeve, so the cloth has an edge
@@ -275,51 +282,73 @@ def eyes(m):
     return ball(m, EYE_C, 0.0148)
 
 
-EYE_C = np.array([0.0318, -0.0700, 1.6985])
+EYE_C = np.array([0.0318, -0.0705, 1.6985])
+
+
+def skull(p):
+    """Brain case, back of the head and nape: hair lies on this."""
+    d = egg(p, [0, 0.018, 1.7330], [0.0755, 0.0975, 0.0860])
+    d = smin(d, egg(p, [0, -0.030, 1.7200], [0.0680, 0.0610, 0.0640]), 0.03)              # forehead
+    d = smin(d, egg(p, [0, 0.040, 1.6850], [0.0660, 0.0660, 0.0640]), 0.03)               # back of the head
+    return smin(d, cone(p, [0, 0.036, 1.560], [0, 0.036, 1.660], 0.0500, 0.0530), 0.035)  # nape
+
+
+def lid_gap(q):
+    """< 0 in the opening between the lids; q from the middle of the eye (mirrored): almond, the outer corner a little higher."""
+    x = q[..., 0]
+    w = np.sqrt(np.clip(1 - (x / 0.0148) ** 2, 0, 1))
+    mid = 0.0010 + 0.07 * x
+    up, lo = 0.0052 * w ** 0.9, 0.0050 * w ** 1.2
+    z = q[..., 2] - mid + 0.0012
+    return np.maximum(z - up, -z - lo)
 
 
 def head(p, m, face=None):
     """face: small changes per person (jaw, nose, brow, cheeks, lips), all 1 for the plain one."""
     f = dict(jaw=1.0, nose=1.0, brow=1.0, cheek=1.0, lips=1.0, chin=1.0)
     f.update(face or {})
-    d = egg(p, [0, 0.018, 1.7300], [0.0790, 0.0985, 0.0860])
-    d = smin(d, egg(p, [0, -0.030, 1.7150], [0.0690, 0.0620, 0.0640]), 0.03)              # forehead
-    d = smin(d, egg(p, [0, -0.0270, 1.6500], [0.0590 * f["jaw"], 0.0600, 0.0720]), 0.03)  # face
-    d = smin(d, cone(m, [0.0500 * f["jaw"], 0.000, 1.6330], [0.0220 * f["jaw"], -0.0640, 1.5960], 0.0145, 0.0155), 0.026)   # jaw line
-    d = smin(d, egg(p, [0, -0.0730, 1.5930], [0.0215 * f["chin"], 0.0165, 0.0165]), 0.018)
-    d = smin(d, egg(m, [0.0440, -0.0570, 1.6720], [0.0230 * f["cheek"], 0.0210, 0.0170]), 0.024)     # cheekbones
-    d = smin(d, egg(m, [0.0330, -0.0400, 1.6430], [0.0270 * f["cheek"], 0.0330, 0.0330]), 0.026)     # cheeks
-    d = smax(d, -egg(m, [0.0340, -0.0980, 1.7000], [0.0225, 0.0225, 0.0140]), 0.012)      # eye sockets
-    d = smin(d, cone(m, [0.0140, -0.0810, 1.7165], [0.0500, -0.0660, 1.7185], 0.0085 * f["brow"], 0.0070), 0.013)
-    # nose
+    d = skull(p)
+    d = smin(d, egg(p, [0, -0.0250, 1.6560], [0.0575 * f["jaw"], 0.0610, 0.0680]), 0.03)  # face
+    # jaw: down from the ear to the corner, then forward to the chin
+    ang = [0.0440 * f["jaw"], -0.0020, 1.6270]
+    d = smin(d, cone(m, [0.0570, 0.0060, 1.6650], ang, 0.0120, 0.0120), 0.026)
+    d = smin(d, cone(m, ang, [0.0090 * f["jaw"], -0.0725, 1.5975], 0.0120, 0.0120), 0.024)
+    d = smin(d, egg(p, [0, -0.0765, 1.5975], [0.0200 * f["chin"], 0.0150, 0.0150]), 0.016)
+    d = smin(d, egg(m, [0.0440, -0.0560, 1.6770], [0.0240 * f["cheek"], 0.0215, 0.0150]), 0.022)     # cheekbones
+    d = smin(d, egg(m, [0.0330, -0.0430, 1.6430], [0.0270 * f["cheek"], 0.0330, 0.0300]), 0.026)     # cheeks
+    d = smax(d, -egg(m, [0.0330, -0.1000, 1.6990], [0.0230, 0.0235, 0.0125]), 0.012)      # eye sockets
+    d = smin(d, cone(m, [0.0150, -0.0850, 1.7140], [0.0500, -0.0690, 1.7165], 0.0080 * f["brow"], 0.0065), 0.012)   # brow bone
+    # nose: bridge, tip, wings, holes
     n = f["nose"]
-    d = smin(d, cone(p, [0, -0.0800, 1.7120], [0, -0.1030, 1.6720], 0.0075, 0.0100 * n), 0.011)
-    d = smin(d, egg(p, [0, -0.1040, 1.6690], [0.0105 * n, 0.0100, 0.0088]), 0.006)
-    d = smin(d, egg(m, [0.0118 * n, -0.0925, 1.6660], [0.0082 * n, 0.0100, 0.0072]), 0.005)
-    d = smax(d, -egg(m, [0.0068 * n, -0.0970, 1.6585], [0.0036, 0.0048, 0.0040]), 0.003)
-    # mouth
-    d = smin(d, egg(p, [0, -0.0760, 1.6330], [0.0290, 0.0165, 0.0200]), 0.015)
+    d = smin(d, cone(p, [0, -0.0835, 1.7080], [0, -0.1010, 1.6740], 0.0066, 0.0085 * n), 0.013)
+    d = smin(d, egg(p, [0, -0.1035, 1.6685], [0.0100 * n, 0.0098, 0.0084]), 0.009)
+    d = smin(d, egg(m, [0.0112 * n, -0.0930, 1.6640], [0.0072 * n, 0.0105, 0.0066]), 0.0085)
+    d = smax(d, -egg(m, [0.0066 * n, -0.0975, 1.6570], [0.0034, 0.0050, 0.0036]), 0.003)
+    # mouth: the round of the teeth, then the lips
+    d = smin(d, egg(p, [0, -0.0735, 1.6340], [0.0300, 0.0175, 0.0220]), 0.016)
     lip = f["lips"]
-    d = smin(d, egg(m, [0.0075, -0.0890, 1.6400], [0.0165, 0.0080, 0.0056 * lip]), 0.006)
-    d = smin(d, egg(p, [0, -0.0880, 1.6290], [0.0195, 0.0085, 0.0072 * lip]), 0.006)
-    d = smax(d, -cone(m, [0, -0.0985, 1.6350], [0.0240, -0.0860, 1.6345], 0.0014, 0.0010), 0.003)
+    d = smax(d, -cone(p, [0, -0.0965, 1.6540], [0, -0.0965, 1.6455], 0.0030, 0.0034), 0.005)                         # groove under the nose
+    d = smin(d, cone(m, [0.0050, -0.0880, 1.6378 + 0.0008 * lip], [0.0215, -0.0800, 1.6335], 0.0056 * lip ** 0.5, 0.0026), 0.004)
+    d = smin(d, cone(m, [0.0000, -0.0872, 1.6262 - 0.0006 * lip], [0.0180, -0.0800, 1.6296], 0.0066 * lip ** 0.5, 0.0030), 0.004)
+    d = smax(d, -cone(m, [0, -0.0965, 1.6322], [0.0250, -0.0840, 1.6322], 0.0012, 0.0010), 0.0025)
+    d = smax(d, -egg(p, [0, -0.0960, 1.6120], [0.0170, 0.0060, 0.0050]), 0.010)                                      # dip over the chin
     # lids: a slightly bigger ball round the eye, open in front
-    lid = ball(m, EYE_C, 0.0170)
     q = m - EYE_C.astype(np.float32)
-    opening = np.maximum(np.abs(q[..., 2] + 0.0008 - 0.05 * q[..., 0]) * 1.0 - 0.0066 * np.sqrt(np.clip(1 - (q[..., 0] / 0.0145) ** 2, 0, 1)), q[..., 1] + 0.004)
-    lid = smax(lid, -opening, 0.0015)
-    d = smin(d, lid, 0.005)
+    lid = smax(ball(m, EYE_C, 0.0166), -np.maximum(lid_gap(q), q[..., 1] + 0.004), 0.0012)
+    d = smin(d, lid, 0.0045)
+    d = smin(d, cone(m, EYE_C + [-0.0090, -0.0130, 0.0092], EYE_C + [0.0140, -0.0090, 0.0088], 0.0034, 0.0030), 0.007)   # fold of the upper lid
     # ears
-    ear = egg(m, [0.0765, 0.0160, 1.6900], [0.0080, 0.0180, 0.0285], rot=np.array([[0.93, 0.36, 0], [-0.36, 0.93, 0], [0, 0, 1]]))
-    ear = smax(ear, -egg(m, [0.0845, 0.0120, 1.6950], [0.0055, 0.0100, 0.0175]), 0.004)
-    d = smin(d, ear, 0.006)
-    return d
+    rot = np.array([[0.93, 0.36, 0], [-0.36, 0.93, 0], [0, 0, 1]])
+    ear = smin(egg(m, [0.0780, 0.0170, 1.6835], [0.0080, 0.0175, 0.0195], rot=rot), egg(m, [0.0745, 0.0110, 1.6610], [0.0070, 0.0105, 0.0125], rot=rot), 0.010)
+    ear = smax(ear, -egg(m, [0.0850, 0.0125, 1.6850], [0.0060, 0.0100, 0.0135], rot=rot), 0.004)
+    ear = smin(ear, egg(m, [0.0800, 0.0020, 1.6770], [0.0040, 0.0040, 0.0065]), 0.004)
+    return smin(d, ear, 0.006)
 
 
 def neck(p, m):
-    d = chain(p, [[0, 0.030, 1.43], [0, 0.026, 1.50], [0, 0.012, 1.61]], [0.060, 0.0515, 0.0490], 0.02)
-    d = smin(d, cone(m, [0.018, -0.024, 1.462], [0.050, 0.022, 1.610], 0.0085, 0.0095), 0.020)   # neck muscle
-    d = smin(d, egg(p, [0, -0.027, 1.540], [0.009, 0.009, 0.016]), 0.022)                       # throat
+    d = chain(p, [[0, 0.030, 1.43], [0, 0.028, 1.50], [0, 0.018, 1.61]], [0.0600, 0.0530, 0.0500], 0.02)
+    d = smin(d, cone(m, [0.018, -0.024, 1.462], [0.052, 0.020, 1.620], 0.0080, 0.0090), 0.022)  # neck muscle
+    d = smin(d, egg(p, [0, -0.028, 1.545], [0.008, 0.007, 0.014]), 0.024)                       # throat
     return smin(d, cone(m, [0.03, 0.040, 1.52], [0.13, 0.022, 1.445], 0.036, 0.030), 0.04)
 
 
@@ -349,19 +378,13 @@ def union(parts):
 def hairline(m):
     """> 0 where hair grows (metres from the edge of it)."""
     x, y, z = m[..., 0], m[..., 1], m[..., 2]
-    front = z - (1.7560 - 0.35 * np.clip(x - 0.035, 0, 1))                                 # forehead
-    side = z - 1.7050 + 0.0                                                                # beside the eyes
-    back = z - (1.6250 + 0.25 * np.clip(0.04 - y, 0, 1))
-    t = np.clip((y + 0.045) / 0.035, 0, 1)                                                 # front to temple
-    u = np.clip((y - 0.000) / 0.035, 0, 1)                                                 # temple to back
-    e = front * (1 - t) + side * t
+    front = z - (1.7690 - 0.25 * np.clip(x - 0.034, 0, 1))                                 # forehead, a clean line
+    side = np.minimum(z - 1.6880, (y + 0.046 - 0.35 * np.clip(1.735 - z, 0, 1)) * 0.9)      # straight down before the ear
+    back = z - (1.6050 + 0.55 * np.clip(0.050 - y, 0, 1))
+    t = np.clip((x - 0.050) / 0.014, 0, 1) * np.clip((y + 0.070) / 0.02, 0, 1)
+    u = np.clip((y - 0.006) / 0.030, 0, 1)                                                 # temple to back
+    e = front * (1 - t) + smax(side, front, 0.012) * t
     return e * (1 - u) + back * u
-
-
-def skull(p):
-    d = egg(p, [0, 0.018, 1.7300], [0.0790, 0.0985, 0.0860])
-    d = smin(d, egg(p, [0, -0.030, 1.7150], [0.0690, 0.0620, 0.0640]), 0.03)
-    return smin(d, egg(p, [0, 0.030, 1.665], [0.062, 0.070, 0.060]), 0.03)
 
 
 def hair(p, style):
@@ -370,38 +393,40 @@ def hair(p, style):
     edge = hairline(m)
     top = np.clip((z - 1.728) / 0.075, 0, 1)
     top = top * top * (3 - 2 * top)
+    grow = np.clip(edge / 0.030, 0, 1)                                                     # from nothing at the edge: no step on the skin
+    grow = grow * (2 - grow)
     if style == "crop":              # short, brushed forward
-        th = 0.004 + 0.015 * top
-        d = skull(p) - th * np.clip(edge / 0.010, 0, 1) ** 0.5
-        d += (np.sin(x * 330 + 3 * noise(p, 40, 1) + y * 60)) * 0.0016 * top
+        d = skull(p) - (0.0015 + 0.004 * grow + 0.014 * top)
+        d += (np.sin(x * 330 + 3 * noise(p, 40, 1) + y * 60)) * 0.0014 * top
     elif style == "curly":           # tight curls on top, faded sides
-        th = 0.003 + 0.026 * top
-        d = skull(p) - th * np.clip(edge / 0.012, 0, 1) ** 0.5
-        d += (cells(p, 0.0150) - 0.42) * 0.0125 * np.clip(top + 0.12, 0, 1)
+        q = p + 0.004 * np.stack([noise(p, 90, 61), noise(p, 90, 62), noise(p, 90, 63)], -1)
+        d = skull(p) - (0.0012 + 0.003 * grow + 0.020 * top + 0.007 * grow * np.clip((-0.02 - y) / 0.03, 0, 1))
+        d += ((cells(q, 0.0088) - 0.45) * 0.0070 + noise(p, 75, 64) * 0.0022) * np.clip(top * 1.4, 0, 1)
     elif style == "afro":
         d = smin(egg(p, [0, 0.026, 1.752], [0.1120, 0.1210, 0.1020]), skull(p) - 0.006, 0.02)
         d += (cells(p, 0.0170) - 0.42) * 0.0100 + noise(p, 60, 7) * 0.0022
         d = smax(d, -(edge + 0.012 * np.clip((y + 0.06) / 0.05, 0, 1)), 0.012)
     elif style == "quiff":           # longer on top, swept up and back
-        th = 0.003 + 0.022 * top
-        d = skull(p) - th * np.clip(edge / 0.008, 0, 1) ** 0.5
+        d = skull(p) - (0.0015 + 0.003 * grow + 0.021 * top)
         d = smin(d, egg(p, [0, -0.052, 1.806], [0.052, 0.040, 0.026]), 0.022)
         d = smin(d, egg(p, [0, 0.000, 1.822], [0.054, 0.060, 0.020]), 0.022)
         d += np.sin(x * 420 + 4 * noise(p, 30, 9)) * 0.0020 * top
     elif style == "bun":             # tied back
-        d = skull(p) - 0.009 * np.clip(edge / 0.006, 0, 1) ** 0.5
+        d = skull(p) - 0.0012 - 0.008 * grow
         d += np.sin(np.arctan2(x, z - 1.70) * 34 + 2 * noise(p, 25, 4)) * 0.0011
         d = smin(d, ball(p, [0, 0.122, 1.772], 0.031) + noise(p, 120, 5) * 0.0018, 0.010)
     elif style == "band":            # shoulder-length hair under a headband
-        d = skull(p) - (0.007 + 0.010 * top) * np.clip(edge / 0.006, 0, 1) ** 0.5
+        d = skull(p) - 0.0012 - (0.007 + 0.010 * top) * grow
         back = egg(p, [0, 0.070, 1.665], [0.074, 0.044, 0.085])
         d = smin(d, back, 0.03)
         d += np.sin(np.arctan2(x, y - 0.02) * 30 + 2.5 * noise(p, 28, 8)) * 0.0018
     else:                            # "buzz": a shadow of hair
-        d = skull(p) - 0.0022 * np.clip(edge / 0.020, 0, 1)
+        d = skull(p) - 0.0006 - 0.0016 * grow
     if style != "afro":
         d = smax(d, -(edge + 0.001), 0.003)
-    ear = egg(m, [0.0800, 0.0140, 1.6900], [0.0150, 0.0190, 0.0270])
+    if style in ("crop", "curly", "quiff", "buzz", "afro"):                                # the nape is shaved: painted, not modelled
+        d = smax(d, (1.652 if style == "afro" else 1.640) - z, 0.004)
+    ear = egg(m, [0.0800, 0.0140, 1.6800], [0.0150, 0.0180, 0.0230])
     d = smax(d, -ear, 0.006)
     return d
 
