@@ -41,5 +41,44 @@ namespace Hadaf.Sim.Tests
             for (int s = 0; s < seeds; s++) { var m = new StreetMatch(seed + (ulong)s, t, true); m.Ai[1] = level == 0 ? StreetSkill.Easy : level == 1 ? StreetSkill.Normal : StreetSkill.Hard; Read(m, tape, all); if (seeds == 1) TestContext.WriteLine($"score {m.Score[0]}-{m.Score[1]}, {m.Phase} at {m.Tick / 60} s"); }
             foreach (var l in all) TestContext.WriteLine($"PRESS {l.Key,-32} {l.Value.all,5}, nothing came of {100 * l.Value.none / l.Value.all}%");
         }
+
+        static (StreetMatch m, List<StreetInput> tape) Open()
+        {
+            string f = Environment.GetEnvironmentVariable("HAIBA_MATCH"); if (string.IsNullOrEmpty(f)) Assert.Ignore("HAIBA_MATCH is not set");
+            using var r = new BinaryReader(File.OpenRead(f)); ulong seed = r.ReadUInt64(); int level = r.ReadInt32(); var t = new StreetTuning { MatchSeconds = r.ReadInt32(), StartHaiba = r.ReadSingle() }; var tape = new List<StreetInput>();
+            while (r.BaseStream.Position < r.BaseStream.Length) tape.Add(new StreetInput { MoveX = r.ReadSByte(), MoveZ = r.ReadSByte(), Held = (StreetButtons)r.ReadInt32() });
+            var m = new StreetMatch(seed, t, true); m.Ai[1] = level == 0 ? StreetSkill.Easy : level == 1 ? StreetSkill.Normal : StreetSkill.Hard; return (m, tape);
+        }
+
+        /// Is his stick the right way up? Without the ball a person runs to it, so his push and the way to the ball agree, across the court as much as along it.
+        [Test, Explicit("reads HAIBA_MATCH, a file last-match.haiba")] public void Is_the_stick_the_right_way_up()
+        {
+            var (m, tape) = Open(); int xy = 0, xn = 0, zy = 0, zn = 0;
+            foreach (var i in tape)
+            {
+                if (m.Phase == StreetPhase.Over) break; m.Step(i, default); if (m.Phase != StreetPhase.Play || m.Owner >= 0 && m.Owner < 5) continue; var d = m.Ball.Pos - m.Players[m.Controlled[0]].Pos; var s = i.Move;
+                if (MathF.Abs(d.X) > 1.5f && MathF.Abs(s.X) > 0.5f) { if (d.X * s.X > 0f) xy++; else xn++; } if (MathF.Abs(d.Z) > 1.5f && MathF.Abs(s.Z) > 0.5f) { if (d.Z * s.Z > 0f) zy++; else zn++; }
+            }
+            TestContext.WriteLine($"MOVE without the ball he pushes toward it: along the court {100 * xy / Math.Max(1, xy + xn)}% of {xy + xn} ticks, across it {100 * zy / Math.Max(1, zy + zn)}% of {zy + zn}");
+        }
+
+        /// Where the stick points against where the man under it really goes, by what is happening to him.
+        [Test, Explicit("reads HAIBA_MATCH, a file last-match.haiba")] public void Does_he_go_where_the_stick_points()
+        {
+            var (m, tape) = Open(); var by = new SortedDictionary<string, (int n, double off, int wrong, int still, int face)>(); int changes = 0, own = 0, moving = 0; int was = -1; var turn = new List<int>(); float aim = 99f; int since = 0; bool open = false;
+            foreach (var i in tape)
+            {
+                if (m.Phase == StreetPhase.Over) break; int asked = (i.Held & StreetButtons.Switch) != 0 ? 1 : 0; m.Step(i, default); if (m.Phase != StreetPhase.Play) { was = -1; open = false; continue; }
+                int c = m.Controlled[0]; var p = m.Players[c]; var s = i.Move;
+                if (was >= 0 && c != was) { if (s.LengthSq > 0.1f) { changes++; if (asked == 0 && m.Owner / 5 != 0) { own++; float D(int w) => Vec3.Distance(m.Players[w].Pos, m.Ball.Pos.Flat); TestContext.WriteLine($"MOVE changed {was}>{c} owner {m.Owner} from {D(was):0.0} m to {D(c):0.0} m"); } } open = false; aim = 99f; } was = c; if (s.LengthSq < 0.1f) { aim = 99f; open = false; continue; } moving++;
+                float a = MathF.Atan2(s.Z, s.X), v = MathF.Atan2(p.Vel.Z, p.Vel.X), off = MathF.Abs(MathF.IEEERemainder(a - v, 2f * MathF.PI)) * 57.3f; float speed = p.Vel.Length;
+                string k = p.Act != StreetAct.None ? "act " + p.Act : m.PassTo == c ? "receiving" : m.Owner == c ? m.Held ? "keeper holds" : "with the ball" : m.Owner < 0 ? "loose ball" : "free running";
+                by.TryGetValue(k, out var q); by[k] = (q.n + 1, q.off + (speed > 0.5f ? off : 0f), q.wrong + (speed > 0.5f && off > 40f ? 1 : 0), q.still + (speed < 1.5f ? 1 : 0), q.face + (MathF.Abs(MathF.IEEERemainder(a - p.Heading, 2f * MathF.PI)) > 0.7f ? 1 : 0));
+                if (aim > 90f || MathF.Abs(MathF.IEEERemainder(a - aim, 2f * MathF.PI)) > 0.7f) { aim = a; since = m.Tick; open = p.Act == StreetAct.None; } if (open && speed > 2f && off < 20f) { turn.Add(m.Tick - since); open = false; }
+            }
+            TestContext.WriteLine($"MOVE score {m.Score[0]}-{m.Score[1]} moving {moving / 60} s; man changed under a pushed stick {changes} times, {own} of them not asked for"); turn.Sort();
+            TestContext.WriteLine($"MOVE ticks from a new direction to running it: median {turn[turn.Count / 2]}, one in ten over {turn[turn.Count * 9 / 10]}, n {turn.Count}");
+            foreach (var l in by) TestContext.WriteLine($"MOVE {l.Key,-14} {l.Value.n / 60.0,5:0.0} s, off by {l.Value.off / l.Value.n,3:0} deg, elsewhere {100 * l.Value.wrong / l.Value.n,2}%, nearly still {100 * l.Value.still / l.Value.n,2}%, facing elsewhere {100 * l.Value.face / l.Value.n,2}%");
+        }
     }
 }

@@ -12,22 +12,22 @@ namespace Hadaf.Street
     {
         public Light Sun; public Material Bulbs; public CrowdView Crowd;
         readonly Transform _root; readonly Shader _lit, _unlit; readonly StreetTuning _t; readonly System.Random _r = new System.Random(21);
-        readonly Material _cut;
+        readonly Material _cut, _ground, _water; public readonly List<Light> Floods = new List<Light>();
 
         static readonly Color White = new Color(0.90f, 0.87f, 0.81f), Blue = new Color(0.10f, 0.33f, 0.62f), Roof = new Color(0.62f, 0.53f, 0.44f);
 
-        public Rooftop(Transform parent, StreetTuning t, Material lit, Material unlit, Material cutout)
+        public Rooftop(Transform parent, StreetTuning t, Material lit, Material unlit, Material cutout, Material ground, Material water)
         {
-            _t = t; _lit = lit.shader; _unlit = unlit.shader; _cut = cutout;
+            _t = t; _lit = lit.shader; _unlit = unlit.shader; _cut = cutout; _ground = ground; _water = water;
             _root = new GameObject("Rooftop").transform; _root.SetParent(parent, false);
-            Lights(); Court(); Walls(); City(); Strings(); StaticBatchingUtility.Combine(_root.gameObject);
+            Lights(); Court(); Walls(); Basin(); City(); Strings(); StaticBatchingUtility.Combine(_root.gameObject);
             Goals(); People();                  // after the batching: it keeps only triangles, and the nets are lines
         }
 
         float HL => _t.Length * 0.5f; float HW => _t.Width * 0.5f;
         float R(float a, float b) => a + (b - a) * (float)_r.NextDouble();
 
-        Material Lit(Color c, float smooth = 0.1f) { var m = new Material(_lit); m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", smooth); return m; }
+        Material Lit(Color c, float smooth = 0.1f) { var m = new Material(_lit); m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Detail", smooth < 0.35f ? 1f : 0.2f); return m; }
         Material Flat(Color c) { var m = new Material(_unlit); m.SetColor("_BaseColor", c); return m; }
 
         GameObject Shape(PrimitiveType type, Vector3 at, Vector3 size, Material m, bool shadow = true, Quaternion? rot = null)
@@ -69,7 +69,7 @@ namespace Hadaf.Street
         {
             float z = HW + 5f; var parts = new[] { Shape(PrimitiveType.Cylinder, new Vector3(x, 3.5f, z), new Vector3(0.18f, 5.5f, 0.18f), pole, false), Shape(PrimitiveType.Cube, new Vector3(x, 9f, z), new Vector3(2.6f, 1.1f, 0.18f), pole, false) }; foreach (var g in parts) g.transform.SetParent(_lamps.transform, true);
             for (int i = 0; i < 8; i++) Shape(PrimitiveType.Sphere, new Vector3(x - 0.96f + i % 4 * 0.64f, 8.74f + i / 4 * 0.5f, z - 0.1f), new Vector3(0.44f, 0.4f, 0.12f), glow, false).transform.SetParent(_lamps.transform, true);
-            var l = new GameObject("Flood").AddComponent<Light>(); l.transform.SetParent(_lamps.transform, false); l.type = LightType.Spot; l.spotAngle = 95f; l.innerSpotAngle = 50f; l.range = 40f; l.intensity = 120f; l.color = new Color(1f, 0.95f, 0.86f); l.shadows = LightShadows.None; l.transform.position = new Vector3(x, 9f, z - 0.4f); l.transform.rotation = Quaternion.LookRotation(new Vector3(-s * 4f, -9f, -HW - 3f));
+            var l = new GameObject("Flood").AddComponent<Light>(); l.transform.SetParent(_lamps.transform, false); l.type = LightType.Spot; l.spotAngle = 95f; l.innerSpotAngle = 50f; l.range = 40f; l.intensity = 120f; l.color = new Color(1f, 0.95f, 0.86f); l.shadows = LightShadows.None; Floods.Add(l); l.transform.position = new Vector3(x, 9f, z - 0.4f); l.transform.rotation = Quaternion.LookRotation(new Vector3(-s * 4f, -9f, -HW - 3f));
         }
 
         // The net gives where the ball goes in, and swings back.
@@ -113,16 +113,16 @@ namespace Hadaf.Street
                 }
             var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { anisoLevel = 8, wrapMode = TextureWrapMode.Clamp, name = "Court" };
             tex.SetPixels32(px); tex.Apply(true); tex.Compress(true); tex.Apply(false, true);
-            var mat = Lit(Color.white, 0.22f); mat.SetTexture("_BaseMap", tex);
-            Shape(PrimitiveType.Plane, Vector3.zero, new Vector3(sx / 10f, 1f, sz / 10f), mat, false, Quaternion.Euler(0f, 180f, 0f)).name = "Court";
+            var mat = new Material(_ground); mat.SetTexture("_BaseMap", tex);
+            Shape(PrimitiveType.Plane, Vector3.zero, new Vector3(sx / 10f, 1f, sz / 10f), mat, false, Quaternion.Euler(0f, 180f, 0f)).layer = StreetLook.NotMirrored;
         }
 
         void Walls()
         {
-            var white = Lit(White); var blue = Lit(Blue, 0.3f); var wire = Lit(new Color(0.30f, 0.32f, 0.35f), 0.4f);
+            var white = Lit(White); var far = Lit(White); far.SetFloat("_Glint", 0.55f); var blue = Lit(Blue, 0.3f); var wire = Lit(new Color(0.30f, 0.32f, 0.35f), 0.4f);
             const float T = 0.35f, H = 1.25f, Near = 0.2f; float top = 4.6f, gw = _t.GoalWidth * 0.5f + 0.1f;
             // Far side and ends: low wall, blue cap, fence. Near side: a low kerb only, so it hides nothing.
-            Box(0f, H / 2f, HW + T / 2f, _t.Length + 2f * T, H, T, white); Box(0f, H + 0.05f, HW + T / 2f, _t.Length + 2f * T + 0.1f, 0.1f, T + 0.1f, blue);
+            Box(0f, H / 2f, HW + T / 2f, _t.Length + 2f * T, H, T, far); Box(0f, H + 0.05f, HW + T / 2f, _t.Length + 2f * T + 0.1f, 0.1f, T + 0.1f, blue);
             Box(0f, 0.16f, HW - 0.005f, _t.Length, 0.32f, 0.02f, blue, false);
             Box(0f, Near / 2f, -HW - T / 2f, _t.Length + 2f * T, Near, T, white); Box(0f, Near + 0.03f, -HW - T / 2f, _t.Length + 2f * T + 0.1f, 0.06f, T + 0.1f, blue);
             foreach (float s in new[] { -1f, 1f })
@@ -138,6 +138,15 @@ namespace Hadaf.Street
             for (float x = -HL; x <= HL + 0.1f; x += _t.Length / 8f) Box(x, top / 2f, HW + T / 2f, 0.07f, top, 0.07f, wire);
             foreach (float s in new[] { -1f, 1f }) for (int k = 0; k <= 4; k++) { float z = -HW + _t.Width * k / 4f; if (Mathf.Abs(z) > gw || k == 0) Box(s * (HL + T / 2f), top / 2f, z, 0.07f, top, 0.07f, wire); }
             Box(0f, top, HW + T / 2f, _t.Length, 0.06f, 0.06f, wire); foreach (float s in new[] { -1f, 1f }) Box(s * (HL + T / 2f), top, 0f, 0.06f, 0.06f, _t.Width, wire);
+        }
+
+        /// The basin the roof is washed from, along the near side: a white rim with a blue lip, and water over old tiles.
+        void Basin()
+        {
+            var white = Lit(White); var blue = Lit(Blue, 0.3f); const float half = 14f, rim = 0.24f; float near = -HW - 2.75f, far = -HW - 0.62f, mid = (near + far) / 2f, wide = far - near;
+            foreach (float z in new[] { near - rim / 2f, far + rim / 2f }) { Box(0f, 0.13f, z, 2f * (half + rim), 0.26f, rim, white); Box(0f, 0.28f, z, 2f * (half + rim) + 0.06f, 0.05f, rim + 0.06f, blue); }
+            foreach (float s in new[] { -1f, 1f }) { Box(s * (half + rim / 2f), 0.13f, mid, rim, 0.26f, wide, white); Box(s * (half + rim / 2f), 0.28f, mid, rim + 0.06f, 0.05f, wide, blue); }
+            var water = new Material(_water); water.SetVector("_Edge", new Vector4(half, near, far)); Shape(PrimitiveType.Plane, new Vector3(0f, 0.17f, mid), new Vector3(2f * half / 10f, 1f, wide / 10f), water, false).layer = StreetLook.NotMirrored;
         }
 
         Material Fence()
@@ -184,7 +193,7 @@ namespace Hadaf.Street
             var walls = new[] { Lit(White), Lit(new Color(0.84f, 0.74f, 0.60f)), Lit(new Color(0.78f, 0.62f, 0.50f)), Lit(new Color(0.86f, 0.80f, 0.74f)) };
             var roof = Lit(Roof); var blue = Lit(Blue, 0.3f); var dark = Lit(new Color(0.12f, 0.12f, 0.16f), 0.5f); var warm = Flat(new Color(1.6f, 1.05f, 0.5f)); var tank = Lit(new Color(0.86f, 0.87f, 0.88f), 0.4f);
             // The building underfoot, then blocks in rings round it; lower ones near, so the court stands out.
-            Box(0f, -8.06f, 0f, _t.Length + 6f, 16f, _t.Width + 6f, walls[1], false);
+            Box(0f, -8.06f, 0f, _t.Length + 6f, 16f, _t.Width + 6f, walls[1], false).layer = StreetLook.NotMirrored;
             var taken = new List<Rect>(); var own = new Rect(-HL - 4.5f, -HW - 14f, _t.Length + 9f, _t.Width + 18.5f);
             for (int n = 0; n < 520 && taken.Count < 150; n++)
             {

@@ -12,7 +12,7 @@ namespace Hadaf.Street
     /// with its trail, the ring under the controlled player. Reads the simulation, never writes to it.
     public sealed class StreetView : MonoBehaviour
     {
-        public Material Lit, Unlit, Cutout, Glass;
+        public Material Unlit, Cutout, Glass, Wall, Ground, Water, Bake; public UnityEngine.Rendering.Universal.ScriptableRendererFeature Occlusion;
         /// The project's own player (tools/blender/street_player.py): one body with ten heads and heads of hair on one skeleton, and what each man wears.
         public GameObject Body; public Material[] Looks;
         static readonly float[] Tall = { 1.04f, 1.03f, 0.97f, 0.99f, 1.00f, 1.05f, 1.02f, 0.98f, 1.01f, 0.97f };
@@ -39,7 +39,7 @@ namespace Hadaf.Street
             if (fresh)
             {
                 MatchView.SetKits(Kits());                            // before the roof: the neighbours wear the two sides' colours
-                Roof = new Rooftop(transform, m.T, Lit, Unlit, Cutout);
+                Roof = new Rooftop(transform, m.T, Wall, Unlit, Cutout, Ground, Water);
                 _set = CharacterSet.LoadRef(); if (!_set) Debug.LogError("HADAF_STREET no character set");
                 _poses = new StreetPoses(_set); 
                 for (int i = 0; i < StreetMatch.Count; i++)
@@ -75,7 +75,7 @@ namespace Hadaf.Street
         {
             var b = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(b.GetComponent<Collider>()); b.name = "Ball"; Ball = b.transform; Ball.SetParent(transform, false);
             Ball.localScale = Vector3.one * (_m.Ball.Radius * 2f * 1.3f);                        // drawn a little larger than it is, to be followed easily
-            var mat = new Material(Lit); mat.SetColor("_BaseColor", new Color(1.25f, 1.25f, 1.25f)); mat.SetFloat("_Smoothness", 0.4f); mat.SetTexture("_BaseMap", MatchView.BallTexture()); b.GetComponent<Renderer>().sharedMaterial = mat;
+            var mat = new Material(Looks[0]); mat.SetColor("_BaseColor", new Color(1.2f, 1.2f, 1.2f, 0.46f)); mat.SetTexture("_BumpMap", null); mat.SetFloat("_Skin", 0f); mat.SetFloat("_GrainTile", 5f); mat.SetFloat("_Rim", 0.5f); mat.SetTexture("_BaseMap", MatchView.BallTexture()); b.GetComponent<Renderer>().sharedMaterial = mat;
             var t = new GameObject("Trail"); t.transform.SetParent(transform, false); _trail = t.AddComponent<TrailRenderer>();
             _trail.time = 0.22f; _trail.widthCurve = AnimationCurve.Linear(0f, 0.26f, 1f, 0f); _trail.minVertexDistance = 0.08f; _trail.shadowCastingMode = ShadowCastingMode.Off;
             _trail.sharedMaterial = new Material(Glass); _trail.sharedMaterial.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.45f));
@@ -101,6 +101,7 @@ namespace Hadaf.Street
             _disc = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp }; _disc.SetPixels32(px); _disc.Apply(); return _disc;
         }
 
+        public Light Spot => _spot;
         public void Dust(Vector3 at, int n) { _dust.transform.position = at; _dust.Emit(n); }
         public void Sparks(Vector3 at, int n) { _spark.transform.position = at; _spark.Emit(n); }
 
@@ -118,7 +119,7 @@ namespace Hadaf.Street
         Transform Mark(string name, Mesh mesh, Color c)
         {
             var g = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer)); g.transform.SetParent(transform, false); g.GetComponent<MeshFilter>().sharedMesh = mesh;
-            var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = new Material(Glass); r.sharedMaterial.SetColor("_BaseColor", c); r.shadowCastingMode = ShadowCastingMode.Off; return g.transform;
+            var r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = new Material(Glass); r.sharedMaterial.SetColor("_BaseColor", c); r.shadowCastingMode = ShadowCastingMode.Off; g.layer = StreetLook.NotMirrored; return g.transform;
         }
 
         void BuildMarks()
@@ -176,7 +177,7 @@ namespace Hadaf.Street
             else { _inHands = 0f; _hug = 0f; }
             _trail.transform.position = Ball.position; _trail.emitting = _m.Owner < 0 && _m.Ball.Vel.Length > 8f; if (_m.Owner >= 0) Hot = false; _trail.time = Hot ? 0.42f : 0.22f; if (Hot && dt > 0f && Random.value < dt * 60f) Sparks(Ball.position, 1);
             _trail.sharedMaterial.SetColor("_BaseColor", Hot || lit > 0f ? new Color(2.6f, 1.1f, 0.25f, 0.85f) : new Color(1f, 1f, 1f, 0.45f));
-            _spot.transform.localPosition = Vector3.Lerp(_spot.transform.localPosition, new Vector3(Ball.position.x, 13f, Ball.position.z), 1f - Mathf.Exp(-dt * 6f)); _spot.intensity = lit * 300f; _spot.color = _m.LitSide == 1 ? new Color(1f, 0.55f, 0.5f) : new Color(1f, 0.88f, 0.55f);
+            _spot.transform.localPosition = Vector3.Lerp(_spot.transform.localPosition, new Vector3(Ball.position.x, 13f, Ball.position.z), 1f - Mathf.Exp(-dt * 6f)); _spot.intensity = lit * 300f; _spot.enabled = lit > 0.001f; _spot.color = _m.LitSide == 1 ? new Color(1f, 0.55f, 0.5f) : new Color(1f, 0.88f, 0.55f);
 
             int me = side >= 0 ? _m.Controlled[side] : -1; bool on = me >= 0 && _m.Phase != StreetPhase.Goal && _m.Phase != StreetPhase.Over;
             _ring.gameObject.SetActive(on); _arrow.gameObject.SetActive(on); float charge = on ? _m.Charge(side) : 0f; _bar.gameObject.SetActive(charge > 0f); _barFill.gameObject.SetActive(charge > 0f); _barSweet.gameObject.SetActive(charge > 0f);

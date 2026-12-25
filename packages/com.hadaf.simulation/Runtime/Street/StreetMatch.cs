@@ -80,7 +80,7 @@ namespace Hadaf.Sim.Street
             SetKickOff();
         }
 
-        readonly bool[] _human = new bool[2];
+        readonly bool[] _human = new bool[2]; readonly int[] _takenOver = new int[2];
         /// True while a keeper has the ball in his hands.
         public bool Held => _held && Owner >= 0;
         public bool Human(int side) => _human[side];
@@ -120,7 +120,7 @@ namespace Hadaf.Sim.Street
                     if (PhaseTicks >= T.KickOffTicks) { Phase = StreetPhase.Play; PhaseTicks = 0; }
                     break;
                 case StreetPhase.Play:
-                    for (int s = 0; s < 2; s++) if (_human[s]) HumanSide(s);
+                    for (int s = 0; s < 2; s++) if (_human[s]) { int c = Controlled[s]; HumanSide(s); if (Controlled[s] != c) _takenOver[s] = Tick + 14; }
                     foreach (var p in Players) if (p.Id != Controlled[p.Side]) { Think(p); if (p.Id != PassTo) Steer(p); else p.Sway = p.Move; } else { Assist(p); p.Sway = p.Move; }
                     Meter(); Clock();
                     break;
@@ -283,6 +283,8 @@ namespace Hadaf.Sim.Street
             if (Players[now].Act == StreetAct.Tackle) return;
             float mine = Vec3.Distance(Players[now].Pos, LooseSpot(Players[now]));
             if ((Players[now].Pos.X - Ball.Pos.X) * Dir(s) > 0.5f) mine += 1.5f;
+            // While the person is steering he keeps his man, unless that one is out of it altogether: a man changed under a pushed stick runs off the wrong way.
+            if (_in[s].Move.LengthSq > 0.04f && !(mine > 9f && mine > bd + 5f)) return;
             if (mine > bd + T.SwitchLead) { Controlled[s] = best; _switchLock[s] = 40; }
         }
 
@@ -294,7 +296,8 @@ namespace Hadaf.Sim.Street
             if (Owner >= 0 || p.Id != PassTo) return;
             var d = (Meet(p) - p.Pos).Flat;
             var run = d.Length > 0.35f ? d.Normalized : d * 1.5f;
-            p.Move = (run * 0.8f + p.Move * 0.2f); if (p.Move.LengthSq > 1f) p.Move = p.Move.Normalized;
+            // The nearer he is to where they meet, the more he goes where he is told.
+            float told = p.Move.LengthSq < 0.04f ? 0f : d.Length < 1.2f ? 0.55f : 0.35f; p.Move = run * (1f - told) + p.Move * told; if (p.Move.LengthSq > 1f) p.Move = p.Move.Normalized;
             p.Sprint |= d.Length > 2f;
         }
 
@@ -683,7 +686,7 @@ namespace Hadaf.Sim.Street
                     if (p.Id != Controlled[p.Side] && !p.Keeper && Owner != p.Id && p.Id != PassTo && Vec3.Distance(p.Pos, Ball.Pos.Flat) > 2.5f) grip = T.OffBallGrip;
                     break;
             }
-            var dv = want - p.Vel; float max = (Vec3.Dot(want, p.Vel) < 0f || want.LengthSq < 0.01f ? T.Brake : T.Accel) * grip * Dt;
+            var dv = want - p.Vel; float max = (Vec3.Dot(want, p.Vel) < 0f || want.LengthSq < 0.01f ? T.Brake : T.Accel) * grip * Dt; if (Tick < _takenOver[p.Side] && p.Id == Controlled[p.Side] && p.Act == StreetAct.None) max *= 2f;
             p.Vel = dv.Length <= max ? want : p.Vel + dv.Normalized * max;
             p.Pos += p.Vel * Dt;
             float m = 0.4f;
@@ -696,9 +699,9 @@ namespace Hadaf.Sim.Street
             // In the air and on the floor a diving man cannot turn after the ball that has passed him.
             if (p.Act == StreetAct.Dive && (p.Kind == 1 || Tick - p.ActTick > 3) && p.ActUntil - Tick > 10) return;
             // A defender near the ball does not turn his back on it: he backs off and shuffles with his eyes on it.
-            bool watch = !p.Keeper && p.Act == StreetAct.None && !p.Sprint && Owner >= 0 && Players[Owner].Side != p.Side && Vec3.Distance(p.Pos, Ball.Pos.Flat) < 6f;
+            bool steered = _human[p.Side] && p.Id == Controlled[p.Side] && _in[p.Side].Move.LengthSq > 0.04f, watch = !steered && !p.Keeper && p.Act == StreetAct.None && !p.Sprint && Owner >= 0 && Players[Owner].Side != p.Side && Vec3.Distance(p.Pos, Ball.Pos.Flat) < 6f;
             Vec3 look = watch || p.Act == StreetAct.Stumble || p.Act == StreetAct.Dive || p.Act == StreetAct.Save || p.Keeper && Owner != p.Id ? Ball.Pos - p.Pos : p.Act != StreetAct.None ? p.ActDir
-                      : p.Move.LengthSq > 0.03f && (Owner == p.Id || p.Vel.Length > 2.2f) ? p.Move : Owner == p.Id ? p.Forward : Ball.Pos - p.Pos;
+                      : p.Move.LengthSq > 0.03f && (steered || Owner == p.Id || p.Vel.Length > 2.2f) ? steered && p.Id != PassTo ? _in[p.Side].Move : p.Move : Owner == p.Id ? p.Forward : Ball.Pos - p.Pos;
             if (Phase == StreetPhase.Over && p.Side == Winner && p.Vel.Length < 1f) look = new Vec3(0f, 0f, -1f);
             if (look.Flat.LengthSq < 1e-4f) return;
             float to = MathF.Atan2(look.Z, look.X), d = Wrap(to - p.Heading), step = T.TurnRate * Dt;

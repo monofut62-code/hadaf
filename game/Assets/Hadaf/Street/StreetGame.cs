@@ -24,18 +24,22 @@ namespace Hadaf.Street
 
         void Awake()
         {
-            _hands = new StreetControls(); LookSettings.DefaultQuality = "high"; Cam.gameObject.AddComponent<LookSettings>(); QualitySettings.vSyncCount = 1;
+            _hands = new StreetControls(); LookSettings.DefaultQuality = "high"; Cam.gameObject.AddComponent<LookSettings>(); QualitySettings.vSyncCount = CommandLine.Current.Has("free") ? 0 : 1;
             // Everything that casts a shadow is within 48 m: two sharp cascades instead of four over 120 m.
             var a = CommandLine.Current; _demo = a.Has("demo"); _level = Mathf.Clamp((int)a.Get("level", PlayerPrefs.GetInt("street.level", 1)), 0, 2); _shots = a.Get("shots", null); _drill = a.Has("keeper"); if (string.IsNullOrEmpty(_shots)) _shots = null; else Directory.CreateDirectory(_shots);
-            if (QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) { urp.shadowDistance = 48f; urp.shadowCascadeCount = 2; }
-            _minutes = PlayerPrefs.GetInt("street.minutes", 1); _light = Mathf.Clamp((int)a.Get("light", PlayerPrefs.GetInt("street.light", 0)), 0, 2); _ui = a.Get("ui", null); if (string.IsNullOrEmpty(_ui)) _ui = null; else Directory.CreateDirectory(_ui); Hud.Press = _hands.Name; NewMatch(); Light();
-            _screen = _shots != null ? Screen.Play : Screen.Title;
+            if (QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) { urp.shadowDistance = 48f; urp.shadowCascadeCount = 2; urp.msaaSampleCount = 2; }
+            _minutes = PlayerPrefs.GetInt("street.minutes", 1); _full = a.Get("graphics", PlayerPrefs.GetInt("street.graphics", 1)) > 0; _light = Mathf.Clamp((int)a.Get("light", PlayerPrefs.GetInt("street.light", 0)), 0, 2); _ui = a.Get("ui", null); if (string.IsNullOrEmpty(_ui)) _ui = null; else Directory.CreateDirectory(_ui); Hud.Press = _hands.Name; _maps = a.Has("maps"); _look = new StreetLook(View.Bake, Cam); NewMatch(); Light(); Graphics();
+            _screen = _shots != null || a.Has("bench") ? Screen.Play : Screen.Title;
             if (_shots != null && a.Has("film")) { Time.captureDeltaTime = 1f / StreetMatch.Hz; QualitySettings.vSyncCount = 0; _film = gameObject.AddComponent<StreetFilm>(); _film.Dir = _shots; }
             if (a.Has("padtest")) { var t = gameObject.AddComponent<StreetPadTest>(); t.Game = this; t.Report = a.Get("padtest", "padtest.txt"); }
+            if (a.Has("bench") && QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset pipe) { var b = gameObject.AddComponent<StreetBench>(); b.Look = _look; b.Sun = View.Roof.Sun; b.Pipe = pipe; b.Occlusion = View.Occlusion; }
             Debug.Log("HADAF_STREET ready");
         }
 
-        void Light() { View.Roof.Light(_light); _sun = View.Roof.Sun.intensity; _sky = RenderSettings.ambientSkyColor; _eq = RenderSettings.ambientEquatorColor; _gr = RenderSettings.ambientGroundColor; }
+        StreetLook _look; bool _maps, _full = true;
+        /// All of it, or without the second picture, the haze and the occlusion, for a computer that cannot keep up.
+        void Graphics() { _look.All(_full, View.Occlusion); if (QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset u) u.msaaSampleCount = _full ? 2 : 1; }
+        void Light() { View.Roof.Light(_light); _look.Light(_light, View.Roof.Floods.ToArray()); _sun = View.Roof.Sun.intensity; _sky = RenderSettings.ambientSkyColor; _eq = RenderSettings.ambientEquatorColor; _gr = RenderSettings.ambientGroundColor; }
 
         void NewMatch()
         {
@@ -73,16 +77,17 @@ namespace Hadaf.Street
 
         void Title()
         {
-            bool ok = Pick(7, out int turn); if (Hud.Locale == "ar") turn = -turn; if (ok && _row > 0 && _row < 4) turn = 1; string T(string k) => Hud.Text(k);
+            bool ok = Pick(8, out int turn); if (Hud.Locale == "ar") turn = -turn; if (ok && _row > 0 && _row < 5) turn = 1; string T(string k) => Hud.Text(k);
             if (turn != 0) switch (_row)
             {
                 case 1: _level = (_level + turn + 3) % 3; PlayerPrefs.SetInt("street.level", _level); break;
                 case 2: _minutes = 1 - _minutes; PlayerPrefs.SetInt("street.minutes", _minutes); break;
                 case 3: _light = (_light + turn + 3) % 3; PlayerPrefs.SetInt("street.light", _light); Light(); break;
-                case 5: Hud.ToggleLanguage(); break;
+                case 4: _full = !_full; PlayerPrefs.SetInt("street.graphics", _full ? 1 : 0); Graphics(); break;
+                case 6: Hud.ToggleLanguage(); break;
             }
-            Hud.Menu(T("street.title"), T("street.motto"), Hud.Help(), _row, (T("street.menu.play"), null), (T("street.menu.level"), T("street.level." + _level)), (T("street.menu.time"), _minutes == 0 ? "2:00" : "3:00"), (T("street.menu.light"), T("street.light." + _light)), (T("street.menu.controls"), null), (T("street.menu.language"), T("street.menu.language.name")), (T("street.menu.quit"), null));
-            if (!ok) return; if (_row == 0) { NewMatch(); Go(); } else if (_row == 4) { _behind = Screen.Title; Open(Screen.Controls); } else if (_row == 5) Hud.ToggleLanguage(); else if (_row == 6) Application.Quit();
+            Hud.Menu(T("street.title"), T("street.motto"), Hud.Help(), _row, (T("street.menu.play"), null), (T("street.menu.level"), T("street.level." + _level)), (T("street.menu.time"), _minutes == 0 ? "2:00" : "3:00"), (T("street.menu.light"), T("street.light." + _light)), (T("street.menu.graphics"), T("street.graphics." + (_full ? 1 : 0))), (T("street.menu.controls"), null), (T("street.menu.language"), T("street.menu.language.name")), (T("street.menu.quit"), null));
+            if (!ok) return; if (_row == 0) { NewMatch(); Go(); } else if (_row == 5) { _behind = Screen.Title; Open(Screen.Controls); } else if (_row == 6) Hud.ToggleLanguage(); else if (_row == 7) Application.Quit();
         }
 
         void Paused()
@@ -126,7 +131,7 @@ namespace Hadaf.Street
                 case Screen.Controls: Choose(); break;
                 case Screen.Result: Result(); break;
             }
-            bool replay = _screen == Screen.Replay; Moments(real); View.Roof.Sway(replay ? real * 0.5f : real); View.Render((float)(_acc * StreetMatch.Hz), _demo || replay ? -1 : 0, Cam, _lit); if (replay) Film(real); else Shoot(real); if (_film) _film.Frame(_m, View); Hud.Show(_m, _screen == Screen.Play, real, replay); Sound.Mix(_m, _screen == Screen.Play || replay, real);
+            bool replay = _screen == Screen.Replay; Moments(real); View.Roof.Sway(replay ? real * 0.5f : real); View.Render((float)(_acc * StreetMatch.Hz), _demo || replay ? -1 : 0, Cam, _lit); if (replay) Film(real); else Shoot(real); _look.Frame(View.Spot); if (_maps && Time.frameCount == 400) { _look.Save(_shots); ScreenCapture.CaptureScreenshot(Path.Combine(_shots, "now.png")); } if (_film) _film.Frame(_m, View); Hud.Show(_m, _screen == Screen.Play, real, replay); Sound.Mix(_m, _screen == Screen.Play || replay, real);
             if (_ui != null) Tour(real);
         }
 
@@ -258,7 +263,7 @@ namespace Hadaf.Street
             var ball = View.Ball.position; int star = _m.Phase == StreetPhase.Over ? _m.Hero : _m.Phase == StreetPhase.Goal ? _m.Scorer : -1; bool goal = star >= 0; var look = goal ? StreetView.U(_m.Players[star].Pos) : ball + Vector3.ClampMagnitude(new Vector3(_m.Ball.Vel.X, 0f, 0f) * 0.16f, 2.2f); look.y = 0f;
             _focus = Vector3.Lerp(_focus, look, 1f - Mathf.Exp(-dt * (goal ? 5f : 5.5f))); _zoom = Mathf.Lerp(_zoom, goal ? 1f : 0.35f * _lit, 1f - Mathf.Exp(-dt * 3f));
             float hl = _m.HalfLength, x = Mathf.Clamp(_focus.x, -hl + 6.8f, hl - 6.8f), z = _focus.z; if (_screen == Screen.Title) { x = Mathf.Sin(Time.unscaledTime * 0.15f) * 6f; z = 0f; }
-            var at = new Vector3(x, 0.4f, z * 0.45f - 0.6f); var from = at + Vector3.Lerp(new Vector3(0f, 7.9f, -11.8f), new Vector3(0f, 4.6f, -8.2f), _zoom); _shake = Mathf.Max(0f, _shake - dt * 0.8f);
+            var at = new Vector3(x, 0.4f, _screen == Screen.Title ? -5.6f : z * 0.45f - 0.6f); var from = at + Vector3.Lerp(new Vector3(0f, 7.9f, -11.8f), new Vector3(0f, 4.6f, -8.2f), _zoom); _shake = Mathf.Max(0f, _shake - dt * 0.8f);
             // The party is seen from close by, at the height of a man.
             _party = Mathf.MoveTowards(_party, goal && _m.PhaseTicks > 14 ? 1f : 0f, goal ? dt * 1.5f : 1f); if (_party > 0f) { float k = Mathf.SmoothStep(0f, 1f, _party); var man = _focus + Vector3.up * 0.95f; at = Vector3.Lerp(at, man, k); from = Vector3.Lerp(from, man + new Vector3(Mathf.Sin(Time.unscaledTime * 0.5f) * 0.7f, 0.75f, -5.6f), k); }
             View.Clear(from, _party > 0.5f ? star : -1); from += (Vector3)(Random.insideUnitCircle * _shake * 0.5f); Cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from)); _punch = Mathf.Max(0f, _punch - dt * 2.5f); Cam.fieldOfView = 42f + 4f * _punch * _punch;

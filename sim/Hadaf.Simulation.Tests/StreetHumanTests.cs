@@ -105,6 +105,23 @@ namespace Hadaf.Sim.Tests
             var t = new StreetTuning { StartHaiba = 0.97f }; int lit = 0; for (ulong s = 1; s <= 12; s++) { m = new StreetMatch(s, t, true); var h = new OrdinaryPerson((int)s); for (int i = 0; i < 1800 && m.LitSide != 0; i++) { var a = h.Play(m); a.Held |= StreetButtons.Ignite; m.Step(a, default); } if (m.LitSide == 0) lit++; } Assert.Greater(lit, 5);
         }
 
+        [Test] public void Under_a_pushed_stick_the_man_stays_the_same_faces_that_way_and_runs_that_way()
+        {
+            int changed = 0, away = 0, astray = 0, all = 0;
+            for (ulong seed = 1; seed <= 20; seed++)
+            {
+                var m = new StreetMatch(seed, new StreetTuning(), true); m.Ai[1] = StreetSkill.Normal; int was = -1;
+                for (int i = 0; i < 1800 && m.Phase != StreetPhase.Over; i++)
+                {
+                    float a = i / 45 * 2.356f; m.Step(StreetInput.From(MathF.Cos(a), MathF.Sin(a), 0), default); int c = m.Controlled[0]; var p = m.Players[c];
+                    if (m.Phase != StreetPhase.Play) { was = -1; continue; } if (was >= 0 && c != was && m.Owner / 5 == 1) changed++; was = c;
+                    if (i % 45 < 15 || p.Act != StreetAct.None || p.Id == m.PassTo || p.Keeper) continue; all++; float Off(float b) => MathF.Abs(MathF.IEEERemainder(a - b, 2f * MathF.PI));
+                    if (Off(p.Heading) > 0.7f) away++; bool wall = MathF.Abs(p.Pos.X) > m.HalfLength - 1f || MathF.Abs(p.Pos.Z) > m.HalfWidth - 1f; if (!wall && p.Vel.Length > 1f && Off(MathF.Atan2(p.Vel.Z, p.Vel.X)) > 0.7f) astray++;
+                }
+            }
+            TestContext.WriteLine($"level stick: man changed {changed / 20f:0.0} times in 30 s while they have it, faces elsewhere {100 * away / all}%, runs elsewhere {100 * astray / all}% of {all} ticks"); Assert.Greater(all, 10000); Assert.Less(100 * away / all, 6); Assert.Less(100 * astray / all, 8); Assert.Less(changed / 20f, 5f);
+        }
+
         [Test] public void The_person_gives_it_out_of_his_keepers_hands_where_he_points()
         {
             foreach (float z in new[] { -1f, 1f })

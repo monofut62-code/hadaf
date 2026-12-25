@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using Hadaf.Sim.Street;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.HID;
 using UnityEngine.InputSystem.Layouts;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.Utilities;
@@ -34,17 +35,38 @@ namespace Hadaf.Street
         void Send() { ushort b = 0; for (int i = 1; i <= 12; i++) if ((_down & 1 << i) != 0) b |= (ushort)(1 << i - 1); InputSystem.QueueStateEvent(_pad, new StreetTestPadState { stick = _stick, buttons = b }); }
         IEnumerator For(float s) { for (float t = 0f; t < s; t += Time.unscaledDeltaTime) { Send(); yield return null; } }
         IEnumerator Press(int button, float s = 0.08f) { _down |= 1 << button; yield return For(s); _down &= ~(1 << button); yield return For(0.12f); }
+
+        /// The common twelve-button USB pad (0810:0001), by its own description, fed the very reports its chip sends: stick and cross, eight ways each, read as the player of this computer has set it.
+        IEnumerator Real(StreetControls h)
+        {
+            var chip = new HID.HIDDeviceDescriptorBuilder(HID.GenericDesktop.Joystick).StartReport(HID.HIDReportType.Input); foreach (var g in new[] { HID.GenericDesktop.Z, HID.GenericDesktop.Rz, HID.GenericDesktop.X, HID.GenericDesktop.Y }) chip = chip.AddElement(g, 8).WithLogicalMinMax(0, 255).WithPhysicalMinMax(0, 255);
+            chip = chip.AddElement(HID.GenericDesktop.HatSwitch, 4).WithLogicalMinMax(0, 7).WithPhysicalMinMax(0, 315); for (int i = 1; i <= 12; i++) chip = chip.AddElement(HID.UsagePage.Button, i, 1).WithLogicalMinMax(0, 1); var known = chip.Finish(); known.elements[4].flags |= HID.HIDElementFlags.NullState; known.vendorId = 0x0810; known.productId = 1; known.inputReportSize = 8;
+            var twin = InputSystem.AddDevice(new InputDeviceDescription { interfaceName = "HID", product = " USB Gamepad          ", capabilities = known.ToJson() }); var no = new byte[] { 1, 128, 128, 128, 128, 0x0F, 0, 0 };
+            void Report(byte[] b) { var p = StateEvent.From(twin, out var e); for (int i = 0; i < b.Length; i++) p[24 + i] = b[i]; InputSystem.QueueEvent(e); p.Dispose(); }
+            byte[] With(int at, byte v, int at2 = 0, byte v2 = 1) { var b = (byte[])no.Clone(); b[at] = v; b[at2] = v2; return b; }
+            for (int i = 0; i < 4; i++) { Report(With(6, 0x10)); yield return null; } for (int i = 0; i < 4; i++) { Report(no); yield return null; } Check("the real make of pad is taken up by a button", h.Pad == twin && h.Stick() == Vector2.zero);
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * 45f * Mathf.Deg2Rad; var way = new Vector2(Mathf.Sin(a), Mathf.Cos(a)); string n = new[] { "up", "up right", "right", "down right", "down", "down left", "left", "up left" }[k]; byte Axis(float v) => (byte)(v > 0.3f ? 255 : v < -0.3f ? 0 : 128);
+                foreach (bool cross in new[] { false, true })
+                {
+                    var b = cross ? With(5, (byte)k) : With(3, Axis(way.x), 4, Axis(-way.y)); int late = -1; for (int i = 0; i < 6; i++) { Report(b); yield return null; if (late < 0 && Vector2.Angle(h.Stick(), way) < 3f && h.Stick().magnitude > 0.95f) late = i; }
+                    Check($"real pad, {(cross ? "cross" : "stick")} {n}: {h.Stick():0.00}, after {late} frames", late >= 0 && late <= 1 && Vector2.Angle(h.Stick(), way) < 3f); for (int i = 0; i < 3; i++) { Report(no); yield return null; }
+                }
+            }
+            InputSystem.RemoveDevice(twin); yield return null; yield return null;
+        }
         IEnumerator Push(float x, float y) { _stick = new Vector2(x, y); yield return For(0.08f); _stick = Vector2.zero; yield return For(0.12f); }
 
         IEnumerator Start()
         {
-            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.RegisterLayout<StreetTestPad>(); _pad = InputSystem.AddDevice<StreetTestPad>("StreetTestPad"); yield return For(0.5f); var h = Game.Hands; int Count(StreetMatch m, StreetEventType t) => m.Events.Count(e => e.Type == t && e.Side == 0);
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.RegisterLayout<StreetTestPad>(); _pad = InputSystem.AddDevice<StreetTestPad>("StreetTestPad"); yield return For(0.5f); var h = Game.Hands; yield return Real(h); int Count(StreetMatch m, StreetEventType t) => m.Events.Count(e => e.Type == t && e.Side == 0);
             yield return Press(9); /* another pad may be plugged in: a button says this is the one now */ yield return Push(0f, -1f); Check("stick down moves the menu", Game.Row == 1); Check("the pad is in use, and named in the prompts", h.Pad == _pad && h.OnPad && h.Name("pass") == "3"); yield return Push(0f, 1f); Check("stick up moves it back", Game.Row == 0);
             yield return Press(3); Check("button 3 starts the match", Game.Where == "Play"); yield return For(1f); _down = 1 << 8; yield return For(0.3f); ScreenCapture.CaptureScreenshot(Report + ".early.png"); yield return For(0.3f); _down = 0; yield return For(0.1f);
-            foreach (var (name, x, y) in new[] { ("right", 1f, 0f), ("left", -1f, 0f), ("up", 0f, 1f), ("down", 0f, -1f) })
+            foreach (var (name, x, y) in new[] { ("right", 1f, 0f), ("left", -1f, 0f), ("up", 0f, 1f), ("down", 0f, -1f), ("up right", 0.707f, 0.707f), ("down left", -0.707f, -0.707f), ("up left", -0.707f, 0.707f), ("down right", 0.707f, -0.707f) })
             {
                 // Someone may knock him about: three tries.
-                bool ok = false; for (int i = 0; i < 3 && !ok; i++) { _stick = new Vector2(x, y); yield return For(0.35f); var v = Game.Match.Players[Game.Match.Controlled[0]].Vel; ok = v.X * x + v.Z * y > 1.5f; } Check("stick " + name + " runs that way", ok); _stick = Vector2.zero;
+                bool ok = false; for (int i = 0; i < 3 && !ok; i++) { _stick = new Vector2(x, y); yield return For(0.35f); var v = Game.Match.Players[Game.Match.Controlled[0]].Vel; ok = v.X * x + v.Z * y > 1.5f && Mathf.Abs(v.X * y - v.Z * x) < 0.45f * v.Length; } Check("stick " + name + " runs that way", ok); _stick = Vector2.zero;
             }
             _down = 1 << 6; _stick = Vector2.left; float best = 0f; for (int i = 0; i < 90; i++) { Send(); yield return null; best = Mathf.Max(best, Game.Match.Players[Game.Match.Controlled[0]].Vel.Length); } Check($"button 6 sprints ({best:0.0} m/s)", best > Game.Match.T.Run + 0.3f); _down = 0; _stick = Vector2.zero;
             yield return Until(3, () => Game.Pressed & StreetButtons.Pass); Check("button 3 passes", _seen); yield return Until(4, () => Game.Pressed & StreetButtons.Shoot); Check("button 4 shoots", _seen); yield return Until(1, () => Game.Pressed & StreetButtons.Lob); Check("button 1 lifts it", _seen); yield return Until(2, () => Game.Pressed & StreetButtons.Skill); Check("button 2 dodges or tackles", _seen); yield return Until(7, () => Game.Pressed & StreetButtons.Switch); Check("button 7 switches", _seen); yield return Until(8, () => Game.Pressed & StreetButtons.Ignite); Check("button 8 lights the haiba", _seen);

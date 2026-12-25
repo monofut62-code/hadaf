@@ -37,15 +37,18 @@ namespace Hadaf.Street
         void Use(InputDevice d)
         {
             Pad = d; _pad.Clear(); _move = null; _right = Vector2.right; if (d == null) return;
-            // Unity reads a plain USB stick as Windows does: pushed up it is -1.
-            _up = d is Joystick && d.layout.StartsWith("HID") ? Vector2.down : Vector2.up;
+            // Unity has already turned a plain USB stick the right way up (HID.cs, "invert"): pushed up it is +1, as on every other pad.
+            _up = Vector2.up;
             for (int i = 0; i < Actions.Length; i++)
             {
                 var b = JsonUtility.FromJson<PadBinding>(PlayerPrefs.GetString(Slot(Actions[i]), "{}")); if (string.IsNullOrEmpty(b?.path)) b = new PadBinding { path = d is Gamepad ? Known[i] : Numbered[i] };
                 if (b.path == "trigger" && d.TryGetChildControl("trigger") == null) b.path = "button1";
                 _pad[Actions[i]] = b;
             }
-            var m = JsonUtility.FromJson<PadMapping>(PlayerPrefs.GetString(Slot("stick"), "{}")); if (m != null && !string.IsNullOrEmpty(m.move) && PadMapping.AxesIndependent(m.up, m.right)) { _move = m.move; _up = m.up; _right = m.right; }
+            var m = JsonUtility.FromJson<PadMapping>(PlayerPrefs.GetString(Slot("way"), PlayerPrefs.GetString(Slot("stick"), "{}")));
+            // Kept by parts 9 and 10, which took up for down: a stick that is only upside down is not believed. Turned round on purpose since then, it is under "way".
+            bool old = !PlayerPrefs.HasKey(Slot("way")) && m != null && m.move == "stick" && m.up.y < -0.7f && m.right.x > 0.7f;
+            if (!old && m != null && !string.IsNullOrEmpty(m.move) && PadMapping.AxesIndependent(m.up, m.right)) { _move = m.move; _up = m.up; _right = m.right; }
             Debug.Log($"HADAF_PAD using '{PadMapping.ProductOf(d)}' layout={d.layout} controls=[{string.Join(" ", d.allControls.Where(c => c is InputControl<float> && !c.synthetic).Select(c => PadMapping.RelativePath(d, c) + "=" + ((InputControl<float>)c).ReadValue().ToString("0.00")))}]");
         }
 
@@ -155,7 +158,7 @@ namespace Hadaf.Street
                 var m = moves.OrderByDescending(x => x.ReadValue().magnitude).FirstOrDefault(); if (m == null || m.ReadValue().magnitude < 0.6f) return; var v = m.ReadValue().normalized; string path = PadMapping.RelativePath(Pad, m); _wait = true;
                 if (Asking == "up") { _stickPath = path; _stickUp = v; Asking = "right"; return; }
                 if (path != _stickPath || !PadMapping.AxesIndependent(_stickUp, v)) return;      // not across the first: asked again
-                _move = path; _up = _stickUp; _right = v; PlayerPrefs.SetString(Slot("stick"), JsonUtility.ToJson(new PadMapping { move = _move, up = _up, right = _right })); PlayerPrefs.Save(); Asking = null; return;
+                _move = path; _up = _stickUp; _right = v; PlayerPrefs.SetString(Slot("way"), JsonUtility.ToJson(new PadMapping { move = _move, up = _up, right = _right })); PlayerPrefs.Save(); Asking = null; return;
             }
             for (int i = 0; i < _cand.Count; i++)
             {
@@ -179,7 +182,7 @@ namespace Hadaf.Street
         public void Reset()
         {
             foreach (var k in KeysAtFirst) { _keys[k.Key] = k.Value; PlayerPrefs.DeleteKey("street.key." + k.Key); }
-            if (Pad != null) { foreach (var a in Actions) PlayerPrefs.DeleteKey(Slot(a)); PlayerPrefs.DeleteKey(Slot("stick")); Use(Pad); } PlayerPrefs.Save();
+            if (Pad != null) { foreach (var a in Actions) PlayerPrefs.DeleteKey(Slot(a)); PlayerPrefs.DeleteKey(Slot("stick")); PlayerPrefs.DeleteKey(Slot("way")); Use(Pad); } PlayerPrefs.Save();
         }
     }
 }
