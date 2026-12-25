@@ -281,7 +281,8 @@ namespace Hadaf.Animation
             float cycle = 0f, wMove = 0f;
             for (int i = 1; i < _all.Length; i++)
                 if (w[i] > 0f) { cycle += w[i] * rate[i] / _all[i].Motion.length; wMove += w[i]; }
-            if (wMove > 0f) _phase = Mathf.Repeat(_phase + dt * cycle / wMove, 1f);
+            float beat = wMove > 0f ? cycle / wMove : 0f; if (Fluid) beat = Pace(beat, speed, wf, dt);
+            _phase = Mathf.Repeat(_phase + dt * beat, 1f);
             _idleTime += dt;
             Rate = wMove > 0f ? (rate[k + 1] * w[k + 1] + rate[k] * w[k]) / Mathf.Max(w[k] + w[k + 1], 1e-4f) : 0f;
 
@@ -298,7 +299,7 @@ namespace Hadaf.Animation
                 _top.SetInputWeight(0, 1f - _actionWeight); _top.SetInputWeight(1, _actionWeight * _swap); _top.SetInputWeight(2, _actionWeight * (1f - _swap));
             }
             _graph.Evaluate(0f);
-            if (Fluid) { Posture(dt, 1f - _actionWeight); Twist(_twist * (1f - _actionWeight)); Swing(dt, 1f - _actionWeight); Puppet(); Look(dt); Settle(dt); }
+            if (Fluid) { Posture(dt, 1f - _actionWeight); Lengthen(1f - _actionWeight); Twist(_twist * (1f - _actionWeight)); Swing(dt, 1f - _actionWeight); Puppet(); Look(dt); Settle(dt); }
             Reach(0, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand); Reach(1, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
             if (!UseFootLock || _footLock == null) return;
             if (_actionWeight > 0f || Pose.Legs > 0f) _footLock.Reset(); else _footLock.Step(dt, Rate);

@@ -70,23 +70,23 @@ namespace Hadaf.Sim.Street
         public float Length = 34f, Width = 19f, GoalWidth = 3.6f, GoalHeight = 2.2f, GoalDepth = 1.0f, RoofNet = 5.5f;
         public float WallRestitution = 0.80f, WallGrip = 0.97f;
         // clock
-        public int MatchSeconds = 180, GoldenSeconds = 45, LastSeconds = 30, KickOffTicks = 26, GoalTicks = 175;
+        public int MatchSeconds = 180, GoldenSeconds = 45, LastSeconds = 30, KickOffTicks = 26, GoalTicks = 175, OwnGoalTicks = 90;
         /// After a goal: ticks until the scorer stops running and does his party piece, and until a press may cut it short.
         public int PartyTicks = 46, SkipTicks = 45;
         // running
-        public float Run = 6.8f, SprintSpeed = 9.5f, WithBall = 0.95f, Accel = 48f, OffBallGrip = 0.6f, Brake = 64f, TurnRate = 19f;
+        public float Run = 6.2f, SprintSpeed = 8.6f, WithBall = 0.95f, Accel = 32f, OffBallGrip = 0.65f, Brake = 46f, TurnRate = 13f;
         // the ball: a pass sets off at PassBase and a little more for every metre it has to go; a shot at ShotBase up to ShotBase + ShotMore
-        public float PassBase = 14.5f, PassPerMetre = 0.6f, PassLeast = 15.5f, PassMost = 25f, ShotBase = 21.5f, ShotMore = 9.5f;
+        public float PassBase = 13.2f, PassPerMetre = 0.57f, PassLeast = 14.2f, PassMost = 23f, ShotBase = 20f, ShotMore = 9.2f;
         /// A shot let go while the bar is between these is struck sweetly: harder and truer.
         public float SweetFrom = 0.70f, SweetTo = 0.93f, SweetSpeed = 3f, SweetAim = 0.35f;
         // buttons
-        public int BufferTicks = 18, ShotChargeTicks = 29, PassDelay = 3, ShotDelay = 6, ThrowDelay = 12, OneTouchTicks = 14;
+        public int BufferTicks = 18, ShotChargeTicks = 32, PassDelay = 3, ShotDelay = 6, ThrowDelay = 12, OneTouchTicks = 14;
         public float SwitchLead = 1.8f;
         // duel
-        public int SkillTicks = 18, SkillImmune = 15, SkillExposed = 11, SkillCooldown = 44;
-        public float SkillSpeed = 11.2f;
-        public int TackleTicks = 12, SlideTicks = 18, MissTicks = 11, FloorTicks = 28, KnockTicks = 13, FallTicks = 38, SafeTicks = 24;
-        public float TackleSpeed = 7.7f, SlideSpeed = 10.3f, SlideFrom = 1.55f, TackleReach = 0.95f, ExposedReach = 1.35f, LooseTackle = 0.18f, LooseSlide = 0.5f;
+        public int SkillTicks = 20, SkillImmune = 16, SkillExposed = 12, SkillCooldown = 48;
+        public float SkillSpeed = 10f;
+        public int TackleTicks = 13, SlideTicks = 20, MissTicks = 13, FloorTicks = 32, KnockTicks = 15, FallTicks = 44, SafeTicks = 26;
+        public float TackleSpeed = 7f, SlideSpeed = 9.4f, SlideFrom = 1.55f, TackleReach = 0.95f, ExposedReach = 1.35f, LooseTackle = 0.18f, LooseSlide = 0.5f;
         // bodies: how much of a push the man on the ball takes, how near a defender stands off, how lively the ball comes off a leg and a chest
         /// BodyGap: between two who are not after the ball; DuelGap: with the man who has it; SkillGap: past him in a dodge. Room: how near they come by choice. Settle: how much of a new direction is taken up each tick.
         public float BodyGap = 0.82f, DuelGap = 0.64f, SkillGap = 0.42f, Room = 2.4f, Settle = 0.30f, CarrierShare = 0.12f, StandOff = 1.40f, LegBounce = 0.45f, ChestBounce = 0.28f, BodyGrip = 0.82f;
@@ -96,7 +96,7 @@ namespace Hadaf.Sim.Street
         public float StartHaiba = 0f;
         public int WasteAfterTicks = 240, RepeatTicks = 420, IgniteTicks = 600;
         // keeper
-        public int KeeperReact = 6; public float KeeperDive = 7.2f, KeeperReach = 0.82f, KeeperError = 0.45f;
+        public int KeeperReact = 6; public float KeeperDive = 6.6f, KeeperReach = 0.82f, KeeperError = 0.45f;
 
         public SimConfig BallWorld()
         {
@@ -118,7 +118,7 @@ namespace Hadaf.Sim.Street
         public bool Wise;
         public static readonly StreetSkill Easy = new StreetSkill { Think = 14, React = 21, Settle = 28, Late = 3, Tackle = 0.005f, Dodge = 0.12f, Aim = 0.50f, Press = 0.78f, Range = 10f, Pace = 0.85f, First = 0f, Sweet = 0.05f };
         public static readonly StreetSkill Normal = new StreetSkill { Think = 13, React = 19, Settle = 27, Late = 1, Tackle = 0.006f, Dodge = 0.22f, Aim = 0.47f, Press = 0.86f, Range = 9f, Pace = 0.87f, First = 0.12f, Sweet = 0.1f, Wise = true };
-        public static readonly StreetSkill Hard = new StreetSkill { Think = 10, React = 15, Settle = 23, Late = 1, Tackle = 0.008f, Dodge = 0.3f, Aim = 0.42f, Press = 0.92f, Range = 9.8f, Pace = 0.875f, First = 0.3f, Sweet = 0.25f, Wise = true };
+        public static readonly StreetSkill Hard = new StreetSkill { Think = 10, React = 15, Settle = 23, Late = 1, Tackle = 0.008f, Dodge = 0.3f, Aim = 0.43f, Press = 0.9f, Range = 9.6f, Pace = 0.865f, First = 0.3f, Sweet = 0.25f, Wise = true };
         /// The person's own team-mates, the same at every level.
         public static readonly StreetSkill Mate = new StreetSkill { Think = 6, React = 9, Settle = 10, Tackle = 0.010f, Dodge = 0.35f, Aim = 0.2f, Press = 1f, Range = 11f, Pace = 1f, First = 0.3f, Sweet = 0.2f, Wise = true };
     }

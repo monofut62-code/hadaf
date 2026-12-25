@@ -12,7 +12,7 @@ namespace Hadaf.EditorTools
     ///   -executeMethod Hadaf.EditorTools.StreetStance.Sheet    captures/tmp/stance.png, and the angles of knees, back and arms in the log
     public static class StreetStance
     {
-        static readonly (string name, float speed, float way)[] Rows = { ("stand", 0f, 0f), ("walk", 1.4f, 0f), ("jog", 3.2f, 0f), ("run", 5.4f, 0f), ("sprint", 7.6f, 0f), ("back", 2.6f, 180f), ("side", 2.6f, 90f) };
+        static readonly (string name, float speed, float way)[] Rows = { ("stand", 0f, 0f), ("walk", 1.4f, 0f), ("jog", 3.2f, 0f), ("run", 6.2f, 0f), ("sprint", 8.6f, 0f), ("back", 2.6f, 180f), ("side", 2.6f, 90f) };
 
         public static void Sheet()
         {
@@ -46,7 +46,7 @@ namespace Hadaf.EditorTools
                         float yaw = c < 3 ? 0f : c < 6 ? 90f : 40f; cam.transform.position = Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 1.35f, 5.2f); cam.transform.LookAt(new Vector3(0f, 0.92f, 0f)); cam.Render(); if (r == 0 && c == 0) cam.Render();
                         RenderTexture.active = rt; tile.ReadPixels(new Rect(0, 0, W, H), 0, 0); RenderTexture.active = null; sheet.SetPixels32(W * c, H * (Rows.Length - 1 - r), W, H, tile.GetPixels32());
                     }
-                    Debug.Log($"HADAF_STANCE {Rows[r].name}: knees bent {knee / n / 2f:0} deg, back forward {back / n:0} deg, elbows {elbow / n / 2f:0} deg, hips at {hip / n:0.00} m, feet {wide / n:0.00} m apart"); UnityEngine.Object.DestroyImmediate(go);
+                    Debug.Log($"HADAF_STANCE {Rows[r].name}: knees bent {knee / n / 2f:0} deg, back forward {back / n:0} deg, elbows {elbow / n / 2f:0} deg, hips at {hip / n:0.00} m, feet {wide / n:0.00} m apart, {a.Cadence:0.00} strides a second, each {a.Stride:0.00} of the clip's"); UnityEngine.Object.DestroyImmediate(go);
                 }
                 File.WriteAllBytes(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "captures", "tmp", "stance.png")), sheet.EncodeToPNG()); code = 0;
             }

@@ -85,6 +85,32 @@ namespace Hadaf.Animation
             }
         }
 
+        /// Full strides (left and right) a second, last frame, and how much longer than the clip's each one is.
+        public float Cadence { get; private set; }
+        public float Stride { get; private set; } = 1f;
+
+        /// The fastest clip covers 4 m/s. Played faster to keep up with a sprint it looks like a film at double speed, so the legs keep
+        /// a man's rhythm (about 1.9 strides a second running, 2.2 sprinting) and each stride gets longer instead.
+        float Pace(float beat, float speed, float ahead, float dt)
+        {
+            float man = 1.15f + 0.125f * speed, want = Mathf.Clamp(beat / man, 1f, Mathf.Lerp(1.25f, 1.7f, ahead));
+            Stride = Mathf.Lerp(Stride, want, 1f - Mathf.Exp(-dt * 12f)); return Cadence = Mathf.Min(beat / Stride, man * Mathf.Lerp(1.3f, 1.12f, ahead));
+        }
+
+        /// Opens the thighs further along the way he goes, about where they hang on average; the lower foot never goes through the floor.
+        void Lengthen(float w)
+        {
+            float more = (Stride - 1f) * w; if (more < 0.01f || Speed < 0.5f) return; var way = _velocity.normalized; var axis = Vector3.Cross(Vector3.up, way); bool ahead = _dir == 0; float ground = transform.position.y, least = 0f;
+            for (int s = 0; s < 2; s++)
+            {
+                var thigh = _limb[s * 6 + 3]; var d = _limb[s * 6 + 4].position - thigh.position; float at = Mathf.Atan2(Vector3.Dot(d, way), -d.y) * Mathf.Rad2Deg, mid = ahead ? 14f : 0f;
+                float to = Mathf.Clamp(mid + (at - mid) * (1f + more), Mathf.Min(at, ahead ? -40f : -32f), Mathf.Max(at, ahead ? 78f : 32f));
+                thigh.rotation = Quaternion.AngleAxis(at - to, axis) * thigh.rotation;
+            }
+            for (int i = 0; i < 4; i++) least = Mathf.Min(least, _contactJoints[i].position.y - _contactRest[i] - ground);
+            _hips.position -= Vector3.up * least;
+        }
+
         void Puppet()
         {
             var p = Pose; if (p.Legs <= 0f && p.Arms <= 0f) return;

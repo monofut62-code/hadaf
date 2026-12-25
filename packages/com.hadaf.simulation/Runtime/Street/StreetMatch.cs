@@ -128,7 +128,7 @@ namespace Hadaf.Sim.Street
                     foreach (var p in Players) { Celebrate(p); Steer(p); }
                     // Whoever has seen enough presses, and they kick off.
                     for (int s = 0; s < 2; s++) if (_human[s] && PhaseTicks > T.SkipTicks && (_in[s].Held & ~_prev[s] & (StreetButtons.Pass | StreetButtons.Shoot | StreetButtons.Skill)) != 0) PhaseTicks = T.GoalTicks;
-                    if (PhaseTicks >= T.GoalTicks) { if (Golden) Finish(Score[0] > Score[1] ? 0 : 1); else SetKickOff(); }
+                    if (PhaseTicks >= (Scorer < 0 ? T.OwnGoalTicks : T.GoalTicks)) { if (Golden) Finish(Score[0] > Score[1] ? 0 : 1); else SetKickOff(); }
                     break;
                 case StreetPhase.Over:
                     if (Winner < 2) foreach (var p in Players) if (p.Side == Winner && !p.Keeper && p.Act == StreetAct.None && PhaseTicks < 150) { if (p.Id == Hero) Show(p); else Gather(p, Players[Hero]); }

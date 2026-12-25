@@ -73,18 +73,20 @@ namespace Hadaf.Sim.Tests
             var kinds = new HashSet<int>(); int goals = 0;
             for (ulong seed = 1; seed <= 12; seed++)
             {
-                var m = new StreetMatch(seed, new StreetTuning(), true); var man = new OrdinaryPerson((int)seed); int ticks = 0, joined = 0; bool scorer = false;
+                var m = new StreetMatch(seed, new StreetTuning(), true); var man = new OrdinaryPerson((int)seed); int ticks = 0, joined = 0; bool scorer = false, own = false;
                 for (int t = 0; t < 60 * 60 && m.Phase != StreetPhase.Over; t++)
                 {
                     bool goal = m.Phase == StreetPhase.Goal;
                     m.Step(!goal ? man.Play(m) : StreetInput.From(0f, 0f, press && ticks > 50 && ticks % 2 == 0 ? StreetButtons.Pass : StreetButtons.None), default);
                     if (m.Phase == StreetPhase.Goal)
                     {
-                        ticks++; if (m.Scorer < 0) continue; int side = m.Players[m.Scorer].Side;
+                        ticks++; if (m.Scorer < 0) { own = true; continue; } int side = m.Players[m.Scorer].Side;
                         scorer |= m.Players[m.Scorer].Act == StreetAct.Celebrate; joined = Math.Max(joined, m.Players.Count(q => q.Side == side && q.Id != m.Scorer && q.Act == StreetAct.Celebrate));
                     }
                     else if (goal)
                     {
+                        // Into his own net: nobody celebrates, and it is over sooner.
+                        if (own) { Assert.LessOrEqual(ticks, 91); ticks = joined = 0; scorer = own = false; continue; }
                         goals++; kinds.Add(m.Party); Assert.IsTrue(scorer, $"seed {seed}: the scorer celebrates");
                         if (press) Assert.Less(ticks, 60, "a press ends it"); else { Assert.GreaterOrEqual(ticks, 170, "it runs its length"); Assert.GreaterOrEqual(joined, 2, $"seed {seed}: mates join"); }
                         ticks = joined = 0; scorer = false;

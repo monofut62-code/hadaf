@@ -35,6 +35,13 @@ Last updated 2026-12-25
   - Play: faster running, passing, shooting, tackles, dives, keeper's throws and restarts. Levels tuned again for it.
   - Picture: crisp court lines and little wear, the goal text below the players, men standing before the camera hidden in replays and celebrations, faster replays. Shadows 48 m, 2 cascades; the court picture stays 2048.
   - `report.txt` of a `-shots` run now gives the opening time apart from the frame times, and lists frames over 50 ms.
+- **Part 8, after the user played part 7 and said the speed feels like x2**:
+  - Cause: the clock was right, the legs were not. The fastest running clip covers 4 m/s; to follow a man at 8.6-9.5 m/s it was played up to 2.4 times as fast, about 4 strides a second where a sprinter makes about 2.2.
+  - The legs now keep a man's rhythm (1.9 strides a second running, 2.4 sprinting) and each stride is up to 1.7 times longer (`CharacterAnimator.Pace` and `Lengthen` in `BodyPose.cs`; street match only). `StreetStance.Sheet` logs both numbers.
+  - Play between parts 6 and 7: run 6.2 m/s (was 6.0, then 6.8), sprint 8.6 (8.4, 9.5); starts, stops and turns take longer than in either; passes, shots, tackles and dives in between. The follow-through of a kick is slower.
+  - An own goal has no scorer and nobody celebrates: play restarts after 1.5 s, not 3.
+  - Same measures as below: ordinary person won 35 / 19 / 8 of 40; AI against AI 122 to 117, 790-753 goals, 99 passes a match (86% good); 45 s demo 58.9 fps mean, p99 16.7 ms, two slow frames.
+- The numbers from here down are part 7's.
 - Scripted ordinary person, 40 matches of 3 minutes a level: easy 8.0-3.4 (won 36), normal 5.2-5.8 (won 14), hard 4.2-7.8 (won 6). With other timings of the celebrations normal gave 26 wins, so one run of 40 is a rough measure. A script cannot say whether it is fun.
 - AI against AI, 240 matches: 110 to 128 wins, 753-772 goals (6.4 a match), 172 finished within two goals, 104 passes a match (85% good).
 - Frame time, 60 s demo match at 1600x900 in a window: 59.4 fps mean, 99% of frames within 16.7 ms, two frames over 50 ms (both in the first moments), opens in 5.1 s. Earlier the same day builds with a 4096 court picture gave 28 to 50 fps; it went back to 2048 and 58 to 59 fps followed, though other programs on the computer may have played a part.
@@ -48,7 +55,7 @@ Last updated 2026-12-25
 - Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. The user plays parts 5 to 7, with the pad, and says what feels good or bad.
+1. The user plays part 8, with the pad, and says what feels good or bad.
 2. Tune on that, then decide: story ("the wall"), or change the idea.
 3. Only then: saves and the classic mode under one roof.
 

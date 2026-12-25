@@ -40,8 +40,8 @@ namespace Hadaf.Street
                 case StreetAct.Pass when p.Keeper:
                     if (p.Kind == 1) Show(a, "goalkeeper overhand throw", 1.42f + hit * (hit < 0f ? 2.2f : 1.4f)); else Show(a, "goalkeeper pass", 1.18f + hit * (hit < 0f ? 1.8f : 1.4f)); return;
                 case StreetAct.Pass when hit > 0.20f: case StreetAct.Shoot when hit > 0.24f: a.SetAction(null); return;      // the ball is gone: the leg comes down and he runs on
-                case StreetAct.Pass: hit *= hit > 0f ? 1.4f : 1f; if (speed > 3.2f) Show(a, "Chip", 0.46f + hit, left); else Show(a, "Soccer Pass", 0.45f + hit, left); return;
-                case StreetAct.Shoot: hit *= hit > 0f ? 1.5f : 1f; if (k % 4 < 2) Show(a, "strike foward jog", 0.45f + hit, left); else Show(a, "soccer penalty kick", 0.71f + hit, left); return;
+                case StreetAct.Pass: hit *= hit > 0f ? 1.15f : 1f; if (speed > 3.2f) Show(a, "Chip", 0.46f + hit, left); else Show(a, "Soccer Pass", 0.45f + hit, left); return;
+                case StreetAct.Shoot: hit *= hit > 0f ? 1.2f : 1f; if (k % 4 < 2) Show(a, "strike foward jog", 0.45f + hit, left); else Show(a, "soccer penalty kick", 0.71f + hit, left); return;
                 case StreetAct.Tackle when p.Kind == 0: Show(a, "kick soccerball (2)", Mathf.Min(0.49f, 0.26f + t * 1.3f), left); return;
                 case StreetAct.Stumble when p.Kind == 0: a.SetAction(null); return;
                 // One movement from the lunge to standing again.
