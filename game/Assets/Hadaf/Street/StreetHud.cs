@@ -66,6 +66,8 @@ namespace Hadaf.Street
 
         public void Pop(string key, Color c, float life = 1.1f) { _popKey = key; _popColour = c; _popAge = 0f; _popLife = life; }
         /// The bar jumps for the side that has just gained.
+        /// He asked to light it too early: say so for a moment.
+        public void NotYet() { _early = 1.3f; Flash(0); } float _early;
         public void Flash(int side) { _flash = side; _flashT = 0.35f; }
 
         public void Show(StreetMatch m, bool playing, float dt, bool replay = false)
@@ -82,8 +84,9 @@ namespace Hadaf.Street
             _flashT -= dt; float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f); Color Tint(Color c, int side) => Color.Lerp(c, Color.white, _flash == side && _flashT > 0f ? _flashT * 2.4f : m.ReadySide == side || m.LitSide == side ? pulse * 0.45f : 0f);
             _fillUs.style.backgroundColor = Tint(StreetView.Us, 0); _fillThem.style.backgroundColor = Tint(StreetView.Them, 1);
             _lit.style.display = lit && playing ? DisplayStyle.Flex : DisplayStyle.None;
-            _call.style.display = playing && m.ReadySide >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            if (m.ReadySide >= 0) { _call.text = m.ReadySide == 0 ? _loc.Format("street.ready.us", ("ignite", Bidi.Isolate(Press("ignite")))) : _loc.Get("street.ready.them"); _call.style.color = m.ReadySide == 0 ? Color.Lerp(StreetView.Us, Color.white, pulse) : new Color(1f, 0.6f, 0.55f); }
+            _early -= dt; bool early = _early > 0f && m.ReadySide != 0 && m.LitSide < 0; _call.style.display = playing && (m.ReadySide >= 0 || early) ? DisplayStyle.Flex : DisplayStyle.None;
+            if (early) { _call.text = _loc.Get("street.ready.not"); _call.style.color = StreetView.Us; }
+            else if (m.ReadySide >= 0) { _call.text = m.ReadySide == 0 ? _loc.Format("street.ready.us", ("ignite", Bidi.Isolate(Press("ignite")))) : _loc.Get("street.ready.them"); _call.style.color = m.ReadySide == 0 ? Color.Lerp(StreetView.Us, Color.white, pulse) : new Color(1f, 0.6f, 0.55f); }
             _popAge += dt; bool pop = playing && _popKey != null && _popAge < _popLife; _pop.style.display = pop ? DisplayStyle.Flex : DisplayStyle.None;
             if (!pop) return;
             bool big = _popLife >= 1.5f; _pop.style.top = !big ? 146 : _popKey == "street.pop.golden" ? 300 : 800; _pop.style.fontSize = big ? 120 : 62; _pop.text = _loc.Get(_popKey); float grow = 1f + 0.5f * Mathf.Exp(-_popAge * 16f), fade = Mathf.Clamp01((_popLife - _popAge) / 0.25f); _pop.style.scale = new Scale(Vector3.one * grow); var c2 = _popColour; c2.a = fade; _pop.style.color = c2; _pop.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f, fade);

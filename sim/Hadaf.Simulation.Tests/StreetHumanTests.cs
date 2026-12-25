@@ -29,7 +29,7 @@ namespace Hadaf.Sim.Tests
                 // Their keeper off his line: half the time he thinks of lifting it over him. A rival through on goal: his own keeper out.
                 if (have && s.open && s.me.X > m.HalfLength - 12f && _r.Next(2) == 0) { b = StreetButtons.Lob; _busy = 25; }
                 else if (!have && s.owner > 5 && s.ball.X < 8f - m.HalfLength && s.me.X > s.ball.X) { b = StreetButtons.Lob; _busy = 20; }
-                else if (have && s.me.X > m.HalfLength - 9f) { _shoot = 8 + _r.Next(20); _busy = 40; }
+                else if (have && s.me.X > m.HalfLength - 9f) { _shoot = 6 + _r.Next(14);   /* as the pad of a real person showed: 0.1 to 0.33 s */ _busy = 40; }
                 else if (have && near < 2.2f) { b = _r.Next(3) == 0 ? StreetButtons.Skill : StreetButtons.Pass; _busy = 25; }
                 else if (!have && s.owner >= 0 && Vec3.Distance(s.ball, s.me) < 1.5f) { b = StreetButtons.Skill; _busy = 45; }
                 else if (m.ReadySide == 0) b = StreetButtons.Ignite;
@@ -90,6 +90,19 @@ namespace Hadaf.Sim.Tests
                 }
             TestContext.WriteLine($"level keeper: out to {outMost:0.0} m when called, {stays:0.0} when not; has it {won}/20"); Assert.Greater(outMost, stays + 1f); Assert.That(won, Is.InRange(4, 18), "worth trying, not a sure thing");
             var n = Alone(3, 0f); n.Step(StreetInput.From(0f, 0f, StreetButtons.Lob), default); n.Loose(9, new Vec3(12f, 0.11f, 6f), Vec3.Zero, false); for (int i = 0; i < 240; i++) n.Step(default, default); Assert.Less(Vec3.Distance(n.Players[0].Pos, new Vec3(-n.HalfLength, 0f, 0f)), 3.2f, "back on his line");
+        }
+
+        [Test] public void The_shot_button_tackles_the_pass_button_closes_down_and_a_held_light_waits_for_the_meter()
+        {
+            var m = Alone(5, 0f); while (m.Owner != 9) m.Step(default, default); var me = m.Players[m.Controlled[0]]; me.Pos = m.Players[9].Pos + new Vec3(1.2f, 0f, 0f); m.Step(StreetInput.From(0f, 0f, StreetButtons.Shoot), default); Assert.AreEqual(StreetAct.Tackle, m.Players[m.Controlled[0]].Act);
+            // Won with the button still down: letting it go is not a shot.
+            m = Alone(5, 0f); while (m.Owner != 9) m.Step(default, default); m.Step(StreetInput.From(0f, 0f, StreetButtons.Shoot), default); int mine = m.Controlled[0]; m.Loose(9, m.Players[mine].Pos + new Vec3(0.3f, 0.11f, 0f), Vec3.Zero, false);
+            for (int i = 0; i < 40 && m.Owner != mine; i++) m.Step(StreetInput.From(0f, 0f, StreetButtons.Shoot), default); for (int i = 0; i < 12; i++) m.Step(default, default); Assert.AreEqual(0, m.Events.Count(e => e.Type == StreetEventType.Shot && e.Side == 0));
+            foreach (bool pass in new[] { false, true })
+            {
+                m = Alone(5, 0f); while (m.Owner != 9) m.Step(default, default); var p = m.Players[m.Controlled[0]]; float d = Vec3.Distance(p.Pos, m.Ball.Pos); for (int i = 0; i < 25; i++) m.Step(StreetInput.From(0f, 0f, pass ? StreetButtons.Pass : 0), default); float speed = m.Players[m.Controlled[0]].Vel.Length; if (pass) Assert.Greater(speed, 0.5f, "he goes at it"); else Assert.Less(speed, 0.1f, "left alone he does not");
+            }
+            var t = new StreetTuning { StartHaiba = 0.97f }; int lit = 0; for (ulong s = 1; s <= 12; s++) { m = new StreetMatch(s, t, true); var h = new OrdinaryPerson((int)s); for (int i = 0; i < 1800 && m.LitSide != 0; i++) { var a = h.Play(m); a.Held |= StreetButtons.Ignite; m.Step(a, default); } if (m.LitSide == 0) lit++; } Assert.Greater(lit, 5);
         }
 
         [Test] public void The_person_gives_it_out_of_his_keepers_hands_where_he_points()

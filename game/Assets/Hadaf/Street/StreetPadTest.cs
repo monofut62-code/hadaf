@@ -40,7 +40,7 @@ namespace Hadaf.Street
         {
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.RegisterLayout<StreetTestPad>(); _pad = InputSystem.AddDevice<StreetTestPad>("StreetTestPad"); yield return For(0.5f); var h = Game.Hands; int Count(StreetMatch m, StreetEventType t) => m.Events.Count(e => e.Type == t && e.Side == 0);
             yield return Press(9); /* another pad may be plugged in: a button says this is the one now */ yield return Push(0f, -1f); Check("stick down moves the menu", Game.Row == 1); Check("the pad is in use, and named in the prompts", h.Pad == _pad && h.OnPad && h.Name("pass") == "3"); yield return Push(0f, 1f); Check("stick up moves it back", Game.Row == 0);
-            yield return Press(3); Check("button 3 starts the match", Game.Where == "Play"); yield return For(1f);
+            yield return Press(3); Check("button 3 starts the match", Game.Where == "Play"); yield return For(1f); _down = 1 << 8; yield return For(0.3f); ScreenCapture.CaptureScreenshot(Report + ".early.png"); yield return For(0.3f); _down = 0; yield return For(0.1f);
             foreach (var (name, x, y) in new[] { ("right", 1f, 0f), ("left", -1f, 0f), ("up", 0f, 1f), ("down", 0f, -1f) })
             {
                 // Someone may knock him about: three tries.

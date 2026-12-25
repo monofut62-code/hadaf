@@ -39,8 +39,9 @@ namespace Hadaf.Street
 
         void NewMatch()
         {
+            Keep();
             var a = CommandLine.Current; var t = new StreetTuning(); t.MatchSeconds = (int)a.Get("seconds", _minutes == 0 ? 120 : 180); t.StartHaiba = a.Get("haiba", 0f);
-            ulong seed = a.Get("seed", (ulong)System.DateTime.Now.Ticks & 0xFFFFFF); _m = new StreetMatch(seed, t, !_demo); _seen = 0; _acc = 0; _slow = 0f; _resultWait = 0f;
+            ulong seed = a.Get("seed", (ulong)System.DateTime.Now.Ticks & 0xFFFFFF); _m = new StreetMatch(seed, t, !_demo); _seed = seed; _level0 = _level; _seen = 0; _acc = 0; _slow = 0f; _resultWait = 0f;
             _m.Ai[1] = _level == 0 ? StreetSkill.Easy : _level == 1 ? StreetSkill.Normal : StreetSkill.Hard; _past = new StreetMatch(seed, t, !_demo); _past.Ai[1] = _m.Ai[1]; _tape.Clear(); _seenPast = 0; View.Hot = false; View.Bind(_m); _focus = Vector3.zero;
         }
 
@@ -133,7 +134,24 @@ namespace Hadaf.Street
         // The match is a pure function of its seed and what was pressed: a second one, some seconds behind, is the replay.
         const int Lag = 240, From = 160; StreetMatch _past; readonly Queue<StreetInput> _tape = new Queue<StreetInput>(); int _seenPast, _left, _angle; float _t;
 
-        void Remember(StreetInput i) { _tape.Enqueue(i); if (_tape.Count > Lag) _past.Step(_tape.Dequeue(), default); _seenPast = _past.Events.Count; }
+        void Remember(StreetInput i) { _all.Add(i); _tape.Enqueue(i); if (_tape.Count > Lag) _past.Step(_tape.Dequeue(), default); _seenPast = _past.Events.Count; }
+
+        // The last match and the one before, as pressed, on this computer only (persistent data, last-match.haiba): played again in the simulation they show
+        // what a button did when someone says it does nothing. Read by the test Every_press_of_a_kept_match.
+        readonly List<StreetInput> _all = new List<StreetInput>(); ulong _seed;
+        void Keep()
+        {
+            if (_all.Count > 300 && _shots == null && _ui == null && !_demo && (!CommandLine.Current.Has("padtest") || CommandLine.Current.Has("keep")))
+                try
+                {
+                    string f = Path.Combine(Application.persistentDataPath, "last-match.haiba"), before = Path.Combine(Application.persistentDataPath, "match-before.haiba"); if (File.Exists(f)) File.Copy(f, before, true);
+                    using (var w = new BinaryWriter(File.Create(f))) { w.Write(_seed); w.Write(_level0); w.Write(_m.T.MatchSeconds); w.Write(_m.T.StartHaiba); foreach (var i in _all) { w.Write(i.MoveX); w.Write(i.MoveZ); w.Write((int)i.Held); } }
+                }
+                catch (System.Exception e) { Debug.LogWarning("HADAF_KEEP " + e.Message); }
+            _all.Clear();
+        }
+        int _level0; bool _lightHeld;
+        void OnApplicationQuit() => Keep();
 
         void Replay() { _screen = Screen.Replay; _left = Lag - From + 34; _t = 0f; _acc = 0; _angle++; _mute = true; View.Bind(_past); View.Hot = false; }
 
@@ -190,7 +208,7 @@ namespace Hadaf.Street
             _acc += real * _speed; const double tick = 1.0 / StreetMatch.Hz;
             while (_acc >= tick)
             {
-                _acc -= tick; var s = _hands.Stick(); var now = StreetInput.From(s.x, s.y, _latched | Buttons()); if (_drill && _film) _film.Drill(_m); _m.Step(now, default); Remember(now); _latched = 0; View.Capture();
+                _acc -= tick; var s = _hands.Stick(); var now = StreetInput.From(s.x, s.y, _latched | Buttons()); if (_drill && _film) _film.Drill(_m); if ((now.Held & StreetButtons.Ignite) != 0 && !_lightHeld && _m.Phase == StreetPhase.Play && _m.ReadySide != 0 && _m.LitSide < 0) Hud.NotYet(); _lightHeld = (now.Held & StreetButtons.Ignite) != 0; _m.Step(now, default); Remember(now); _latched = 0; View.Capture();
                 for (; _seen < _m.Events.Count; _seen++) On(_m.Events[_seen]);
                 if (_m.Phase == StreetPhase.Goal && (_m.PhaseTicks == 30 || _m.PhaseTicks == 52 || _m.PhaseTicks == 75 || _m.PhaseTicks == 135)) Snap("party" + _m.Party); if (_m.Phase == StreetPhase.Over && (_m.PhaseTicks == 85 || _m.PhaseTicks == 170)) Snap("over");
                 if (_m.Phase == StreetPhase.Goal && _m.PhaseTicks == From && _tape.Count >= Lag && !_film) { Replay(); return; }

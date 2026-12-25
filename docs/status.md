@@ -48,6 +48,12 @@ Last updated 2026-12-25
   - Players: more lean when they change speed, a free man asks for the ball with an arm, a shooter rues a save or a post.
   - Pad faults found and fixed: up and down were swapped by default on plain USB pads; a button held after a panel or replay deafened the others; a pass pressed while the rival had the ball was played after winning it; a press during a dodge was lost; Start did not leave the pause; unplugging the pad did not pause. Buttons of the common "USB Gamepad" are shown by their marks. `-padtest`: 31 checks pass, with a made-up pad; the user's own pad was not plugged in that day.
   - Ordinary person won 33 / 16 / 9 of 40. Rival keepers first came out too often and rivals punished the person's keeper too well (8 of 40 on normal); `StreetSkill.Out` and `First` hold that now. AI against AI 129 to 111, 833-802 goals (6.8 a match). 45 s demo 59.3 fps mean, p99 19.8 ms, one slow frame at the start.
+- **Part 10, the pad again, from the user's own hands** (80 s of the real pad's reports read while they played; the pad itself is healthy: one report, 8 ms, no gaps):
+  - The shot button did nothing without the ball in 94% of presses while the rival had it; it now tackles, like the dodge button (26%).
+  - Shots were weak: the user holds the button 0.2 to 0.34 s and the green began at 0.37. The bar now fills in 22 ticks, not 32 (green 0.26 to 0.34 s).
+  - Pass held without the ball, stick at rest: he goes at the ball. Haiba button held before the meter is full counts when it fills; pressed too early, a line says so.
+  - The game keeps the last two matches as pressed, on this computer only (`last-match.haiba`, `match-before.haiba` in persistent data). `HAIBA_MATCH=<file>` with the test `Every_press_of_a_kept_match` lists what each press did: use it first when a button "does nothing".
+  - Ordinary person, now with the user's own shot timing, won 38 / 17 / 5 of 40.
 - The numbers from here down are part 7's.
 - Scripted ordinary person, 40 matches of 3 minutes a level: easy 8.0-3.4 (won 36), normal 5.2-5.8 (won 14), hard 4.2-7.8 (won 6). With other timings of the celebrations normal gave 26 wins, so one run of 40 is a rough measure. A script cannot say whether it is fun.
 - AI against AI, 240 matches: 110 to 128 wins, 753-772 goals (6.4 a match), 172 finished within two goals, 104 passes a match (85% good).
@@ -62,7 +68,7 @@ Last updated 2026-12-25
 - Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. The user plays part 9, with the pad, and says what feels good or bad.
+1. The user plays part 10, with the pad, and says what feels good or bad.
 2. Tune on that, then decide: story ("the wall"), or change the idea.
 3. Only then: saves and the classic mode under one roof.
 
@@ -71,7 +77,7 @@ Last updated 2026-12-25
 - B-011: reference A3 is temporarily missing.
 
 ## Latest metrics
-- Tests (2026-12-25): .NET 314 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
+- Tests (2026-12-25): .NET 315 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
 - AI acceptance (50 × 90 min): goals 3, shots 21, possession 0.517, pass completion 0.793, fouls 21.5, idle 0.
 - Benchmark (on battery, not comparable with M2; two 300 s runs): 290 / 281 fps; sim incl. AI p99 616 / 1,005 µs (budget 1,500); frames over 50 ms 0 / 3 (B-017).
 

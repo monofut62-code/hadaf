@@ -202,7 +202,8 @@ namespace Hadaf.Sim.Street
         {
             var held = _in[s].Held; var press = held & ~_prev[s]; var release = _prev[s] & ~held;
             var stick = _in[s].Move;
-            if ((press & StreetButtons.Ignite) != 0) Ignite(s);
+            // Held already when the meter fills, it counts too.
+            if ((held & StreetButtons.Ignite) != 0) Ignite(s);
             AutoSwitch(s, (press & StreetButtons.Switch) != 0);
             var p = Players[Controlled[s]];
             p.Move = stick; p.Sprint = (held & StreetButtons.Sprint) != 0;
@@ -210,6 +211,12 @@ namespace Hadaf.Sim.Street
             // Without the ball the lifted pass calls the keeper out: as long as it is held, and a moment for a tap.
             if (!ours && (held & StreetButtons.Lob) != 0) _rushUntil[s] = Math.Max(_rushUntil[s], Tick + ((press & StreetButtons.Lob) != 0 ? 36 : 6));
             if (ours) _rushUntil[s] = -1;
+            // While they have it or nobody does, the pass button held with the stick at rest sends him at the ball; the shot button goes in for it, as the dodge does.
+            bool theirs = Owner >= 0 && !ours && !_held;
+            if (!ours && !_held && (held & StreetButtons.Pass) != 0 && stick.LengthSq < 0.04f && !p.Keeper)
+            {
+                var to = (theirs ? Ball.Pos + Players[Owner].Vel * 0.2f - p.Pos : LooseSpot(p) - p.Pos).Flat; p.Move = to.Length > 0.9f || !theirs && to.Length > 0.1f ? to.Normalized : to * 0.6f; p.Sprint |= to.Length > 3f;
+            }
             // In his own keeper's hands: he walks a little, slowly, and gives it out where the stick points; left alone he does it himself.
             if (mine && _held)
             {
@@ -218,7 +225,7 @@ namespace Hadaf.Sim.Street
             }
             bool ready = mine && Free(p) && (!_held || Tick >= _holdUntil);
 
-            if ((held & StreetButtons.Shoot) != 0 && ((press & StreetButtons.Shoot) != 0 || _charge[s] > 0)) _charge[s]++;
+            if ((held & StreetButtons.Shoot) != 0 && ((press & StreetButtons.Shoot) != 0 && !theirs || _charge[s] > 0)) _charge[s]++;
             bool shoot = (release & StreetButtons.Shoot) != 0 && _charge[s] > 0;
             float power = Math.Min(1f, _charge[s] / (float)T.ShotChargeTicks);
             if (shoot || (held & StreetButtons.Shoot) == 0) _charge[s] = 0;
@@ -235,7 +242,7 @@ namespace Hadaf.Sim.Street
                 else if (pass) { _bufferTick[s] = -1000; HumanPass(p, stick, lob); }
                 else if (Tick - _bufferSkill[s] <= T.SkillBuffer && Tick >= p.SkillReady) { _bufferSkill[s] = -1000; StartSkill(p, stick); }
             }
-            else if (!ours && (press & StreetButtons.Skill) != 0) StartTackle(p);
+            else if (!ours && (press & StreetButtons.Skill) != 0 || theirs && (press & StreetButtons.Shoot) != 0) StartTackle(p);
         }
 
         readonly int[] _rushUntil = { -1, -1 }, _bufferSkill = { -1000, -1000 }, _left = { -1, -1 };
