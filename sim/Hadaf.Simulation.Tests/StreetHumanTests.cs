@@ -78,6 +78,18 @@ namespace Hadaf.Sim.Tests
             m.Players[0].Pos = new Vec3(-15.6f, 0f, 0f); m.Players[9].Pos = new Vec3(-7f, 0f, z); m.Loose(9, new Vec3(-7.6f, 0.11f, z), new Vec3(-3f, 0f, 0f), false); return m;
         }
 
+        [Test] public void Each_neighbourhood_of_the_story_is_harder_than_the_one_two_before()
+        {
+            const int N = 40; var won = new int[StreetRivals.Count]; var line = new string[StreetRivals.Count];
+            Parallel.For(0, StreetRivals.Count, c =>
+            {
+                int us = 0, them = 0;
+                for (int g = 0; g < N; g++) { var m = new StreetMatch((ulong)(3000 + g), new StreetTuning { StartHaiba = StreetRivals.Start(c) }, true); m.Ai[1] = StreetRivals.Of(StreetRivals.Story + c); var h = new OrdinaryPerson(g); while (m.Phase != StreetPhase.Over) m.Step(h.Play(m), default); us += m.Score[0]; them += m.Score[1]; if (m.Winner == 0) won[c]++; }
+                line[c] = $"level story {c + 1}: goals {us / (float)N:0.0}-{them / (float)N:0.0}, won {won[c]}/{N}";
+            });
+            foreach (var l in line) TestContext.WriteLine(l); for (int c = 2; c < won.Length; c++) Assert.Less(won[c], won[c - 2]); Assert.GreaterOrEqual(won[0], 28, "a kind start"); Assert.That(won[4], Is.InRange(5, 20), "the last is hard, not hopeless");
+        }
+
         [Test] public void The_lift_button_without_the_ball_brings_the_keeper_out_and_he_goes_back_when_it_is_let_go()
         {
             int won = 0; float outMost = 0f, stays = 0f;

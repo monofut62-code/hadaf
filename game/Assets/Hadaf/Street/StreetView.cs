@@ -17,6 +17,8 @@ namespace Hadaf.Street
         public GameObject Body; public Material[] Looks;
         static readonly float[] Tall = { 1.04f, 1.03f, 0.97f, 0.99f, 1.00f, 1.05f, 1.02f, 0.98f, 1.01f, 0.97f };
         public Rooftop Roof { get; private set; }
+        /// The rivals' shirts in another colour than the red they are painted in; null: that red.
+        public void Kit(Color? c) { for (int i = 5; i < Looks.Length; i++) Looks[i].SetColor("_Kit", c is Color k ? new Color(k.r, k.g, k.b, 1f) : Color.clear); }
         public Transform Ball { get; private set; }
         StreetMatch _m; CharacterSet _set; readonly Transform[] _p = new Transform[StreetMatch.Count]; readonly CharacterAnimator[] _a = new CharacterAnimator[StreetMatch.Count];
         readonly Vector3[] _prev = new Vector3[StreetMatch.Count + 1], _cur = new Vector3[StreetMatch.Count + 1], _vp = new Vector3[StreetMatch.Count], _vc = new Vector3[StreetMatch.Count], _lean = new Vector3[StreetMatch.Count];

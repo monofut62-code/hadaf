@@ -55,20 +55,26 @@ Last updated 2026-12-25
   - The game keeps the last two matches as pressed, on this computer only (`last-match.haiba`, `match-before.haiba` in persistent data). `HAIBA_MATCH=<file>` with the test `Every_press_of_a_kept_match` lists what each press did: use it first when a button "does nothing".
   - Ordinary person, now with the user's own shot timing, won 38 / 17 / 5 of 40.
 - **Part 11, the direction buttons, and eleven picture techniques the user asked for**:
-  - **Cause: up and down were the wrong way round on the user's pad.** Part 9 believed Unity gives -1 for up on a plain USB stick; it gives +1. The stick direction kept for that pad was also upside down. Evidence: in the user's two kept matches, replayed on the code they were played on, their up/down push went toward the ball only 23% and 18% of the time when they did not have it (left/right 50% and 63%).
+  - **Cause: up and down were the wrong way round on the user's pad.** Part 9 believed Unity gives -1 for up on a plain USB stick; it gives +1. The stick direction kept for that pad was also upside down. Evidence, from the kept matches played again by the game itself (`Haiba.exe -batchmode -nographics -again FILE`): without the ball the user's up/down push went toward it 20% and 24% of the time before the change, 49% and 47% in the two matches played after it on the real pad (left/right 46% and 73% before, 54% and 75% after).
   - `StreetControls` now takes up as +1 and does not believe an upside-down direction kept by parts 9 and 10; one taught on the buttons page from now on is kept under a new name (`way`). The old values are left in place.
   - `-padtest` now also builds a twin of the user's make of pad from its own USB description and sends raw reports: stick and cross, eight ways each, right within one frame, with the user's saved settings. The real pad was not plugged in.
-  - Also changed: a man under a pushed stick is kept unless he is far from play (over 9 m, and another 5 m nearer), faces and runs where the stick points, and picks up faster after a change of man. Unasked changes in the kept matches went from 38 and 24 to 26 and 13. The price: the person must switch by hand more often.
-  - `Is_the_stick_the_right_way_up` (with `HAIBA_MATCH`) measures this on any kept match; only valid on the code the match was played on.
+  - Also changed: a man under a pushed stick is kept unless he is far from play (over 9 m, and another 5 m nearer), faces and runs where the stick points, and picks up faster after a change of man. (The numbers first given for this came from the .NET replay, see next line, and are withdrawn.) The price: the person must switch by hand more often.
+  - **The .NET tests do not replay the user's matches faithfully**: the game runs on Mono, which rounds differently, and one bit off is soon another match (2-3 in .NET, 5-2 in the game). What `Every_press_of_a_kept_match`, `Does_he_go_where_the_stick_points` and `Is_the_stick_the_right_way_up` say about a kept match is therefore only a hint, also in part 10. Use `-again`, which writes every tick to `FILE.csv`, with a build of the code the match was played on. The goal replays inside the game are not touched by this: both run on Mono.
   - Picture, all in `game/Assets/Hadaf/Street/Look/`: noise-made surfaces with normal, roughness and occlusion maps (walls, court, cloth, skin), screen-space ambient occlusion, soft sun shadows, light under the skin, a true mirror of the scene in the puddles, moving water light on the far wall, in puddles and in a water basin on the near side, a Fresnel rim on players, ray-marched haze with lamp beams, ACES. The rooftop has its own pipeline assets (`Haiba_*`); the classic match keeps its own.
   - New menu row, Graphics: full, or light (no mirror, haze, occlusion or edge smoothing).
   - Cost at 1920x1080 on the user's computer, night, vsync off: 13.7 ms a frame with everything, 10.7 with none (haze 1.5, occlusion 1.1, mirror 0.7, edge smoothing 2.9). Budget 16.6. Night demo with vsync at 1600x900, tests running beside it: 58.9 fps mean, p99 26.4 ms.
 - **After part 11, the user asked for a slightly slower game**: a match is played at 0.9 of its speed (`StreetGame.Tempo`), everything together, so players, ball, keepers and rivals keep their proportions. The match clock slows with it: 3:00 takes 3:20. The shot bar fills in 20 ticks (was 22), so the green comes after the same time under the thumb. Ordinary person, timed for the new pace, won 34 / 24 / 14 of 40. Street tests 27 passed, `-padtest` all passed, night demo 59.0 fps mean, p99 20.2 ms.
+- **Part 12, the story "The Wall"** (`StreetStory.cs`, `StreetRivals.cs` in the simulation): title row "Story", five neighbourhoods one after another (Sea, Market, Hill, Citadel, Light), a talk before each match and after each win, and a restart that asks twice.
+  - Each win gives a name back to the far wall of the court, and it stays there in every match. Names not yet won show as pale marks; the last place stays empty until the end. The progress is one number in the player's settings (`street.story`).
+  - Each neighbourhood has its own way of playing, shirt colour, colour on the bar, and hour of the day. Quick matches keep the red Hill Block and the three levels.
+  - Scripted ordinary person, 40 matches each: won 37 / 28 / 19 / 21 / 10. The third and fourth are about equal; the last two start with the meter on the rival's side. A script cannot say whether it is fun or fair to a person.
+  - Checks: `-padtest FILE -story -seconds 4` plays a lost and a won match of the first chapter by the pad, then wipes the story and puts the player's own progress back; `-chapter 1..5` and `-won 0..5` are for pictures. Only the first chapter was played through to its end this way; the others were seen in demo matches and on the talk pages.
+  - Frame time: with the names, without them and with them redrawn every frame: 21.8 / 22.0 / 21.6 ms in one run, so no measurable cost. The absolute numbers are higher than part 11's 13.7 ms because Roblox Studio was open on the computer; measure again with it closed.
 - The numbers from here down are part 7's.
 - Scripted ordinary person, 40 matches of 3 minutes a level: easy 8.0-3.4 (won 36), normal 5.2-5.8 (won 14), hard 4.2-7.8 (won 6). With other timings of the celebrations normal gave 26 wins, so one run of 40 is a rough measure. A script cannot say whether it is fun.
 - AI against AI, 240 matches: 110 to 128 wins, 753-772 goals (6.4 a match), 172 finished within two goals, 104 passes a match (85% good).
 - Frame time, 60 s demo match at 1600x900 in a window: 59.4 fps mean, 99% of frames within 16.7 ms, two frames over 50 ms (both in the first moments), opens in 5.1 s. Earlier the same day builds with a 4096 court picture gave 28 to 50 fps; it went back to 2048 and 58 to 59 fps followed, though other programs on the computer may have played a part.
-- Known gaps: arms and legs can still pass through another man in a close duel; faces do not move, also in celebrations; the rival rarely fills his meter against a person (0.1 ignitions a match on normal); the game reads the user's pad (VID_0810 PID_0001, 12 buttons) but nobody has played on it yet; sound has not been listened to; no story or link to the main game yet.
+- Known gaps: arms and legs can still pass through another man in a close duel; faces do not move, also in celebrations; the rival rarely fills his meter against a person (0.1 ignitions a match on normal); the game reads the user's pad (VID_0810 PID_0001, 12 buttons) but nobody has played on it yet; sound has not been listened to; no link to the main game yet.
 - Removed as no longer needed: `spikes/` (kept in the history, tag `m0`), three old player builds, the frame pictures of the drills and the shootout (made again by `run-shell.ps1 -Part`).
 
 ## Done (M3, 2026-12-12)
@@ -78,16 +84,16 @@ Last updated 2026-12-25
 - Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. The user plays part 11, with the pad (first: up and down), and says what feels good or bad.
-2. Tune on that, then decide: story ("the wall"), or change the idea.
-3. Only then: saves and the classic mode under one roof.
+1. The user plays the story with the pad and says what feels good, bad, too easy or too hard.
+2. Tune on that; faces that move; arms and legs that do not pass through in duels; sound with the user's ear.
+3. Then: saves and the classic mode under one roof.
 
 ## Blockers (need the user)
 - B-016: the user's real pad.
 - B-011: reference A3 is temporarily missing.
 
 ## Latest metrics
-- Tests (2026-12-25): .NET 316 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
+- Tests (2026-12-25): .NET 317 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
 - AI acceptance (50 × 90 min): goals 3, shots 21, possession 0.517, pass completion 0.793, fouls 21.5, idle 0.
 - Benchmark (on battery, not comparable with M2; two 300 s runs): 290 / 281 fps; sim incl. AI p99 616 / 1,005 µs (budget 1,500); frames over 50 ms 0 / 3 (B-017).
 

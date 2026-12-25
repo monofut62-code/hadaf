@@ -5,14 +5,14 @@ Shader "Haiba/Player"
     Properties
     {
         _BaseMap ("Colour, smoothness", 2D) = "white" {} _BaseColor ("Tint", Color) = (1, 1, 1, 1) _BumpMap ("Slopes", 2D) = "bump" {} _BumpScale ("Slope", Float) = 0.7
-        _Skin ("Skin", Range(0, 1)) = 1 _Rim ("Edge light", Range(0, 2)) = 1 _Grain ("Weave and pores", Range(0, 2)) = 1 _GrainTile ("Weave tiles", Float) = 46
+        _Skin ("Skin", Range(0, 1)) = 1 _Rim ("Edge light", Range(0, 2)) = 1 _Grain ("Weave and pores", Range(0, 2)) = 1 _GrainTile ("Weave tiles", Float) = 46 _Kit ("Red cloth becomes, how much", Color) = (1, 0, 0, 0)
     }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" }
         HLSLINCLUDE
         #include "HaibaCommon.hlsl"
-        CBUFFER_START(UnityPerMaterial) float4 _BaseMap_ST; half4 _BaseColor; half _BumpScale, _Skin, _Rim, _Grain; float _GrainTile; CBUFFER_END
+        CBUFFER_START(UnityPerMaterial) float4 _BaseMap_ST; half4 _BaseColor, _Kit; half _BumpScale, _Skin, _Rim, _Grain; float _GrainTile; CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
         ENDHLSL
         Pass
@@ -40,6 +40,7 @@ Shader "Haiba/Player"
             half4 Frag(HaibaV2F i) : SV_Target
             {
                 half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv); c *= _BaseColor; half skin = _Skin * smoothstep(0.345, 0.365, c.a) * (1 - smoothstep(0.43, 0.47, c.a)) * smoothstep(1.03, 1.14, c.r / max(c.g, 0.01)) * smoothstep(0.98, 1.08, c.g / max(c.b, 0.01));
+                half red = (1 - skin) * _Kit.a * smoothstep(2.4, 3.4, c.r / max(max(c.g, c.b), 0.004)) * smoothstep(0.02, 0.06, c.r); c.rgb = lerp(c.rgb, _Kit.rgb * (c.r * 1.7 + 0.1), red);
                 half4 g = Baked(TEXTURE2D_ARGS(_HaibaCloth, sampler_trilinear_repeat_aniso4), i.uv * _GrainTile), p = Baked(TEXTURE2D_ARGS(_HaibaConcrete, sampler_trilinear_repeat_aniso4), i.uv * 22); half2 fine = lerp(g.xy * 0.45, p.xy * 0.30, skin) * _Grain; half cloth = 1 - skin;
                 half3 nt = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale); nt.xy -= fine; float3 N = normalize(i.n), B = cross(N, i.t.xyz) * i.t.w; float3 n = normalize(i.t.xyz * nt.x + B * nt.y + N * nt.z);
                 SurfaceData s = (SurfaceData)0; s.albedo = c.rgb * lerp(1, g.w, 0.35 * cloth * saturate(_Grain)); s.smoothness = saturate(c.a * lerp(1.18 - 0.36 * g.z, 1.28 - 0.42 * p.z, skin)); s.occlusion = 1; s.alpha = 1; s.normalTS = half3(0, 0, 1);

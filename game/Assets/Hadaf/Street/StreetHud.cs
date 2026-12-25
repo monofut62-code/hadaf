@@ -28,7 +28,9 @@ namespace Hadaf.Street
         }
         public void SetLanguage(string l) { var t = _tables.TryGetValue(l, out var f) ? f : _tables["ar"]; _loc = new Localiser(t, Numerals.Western); }
         public void ToggleLanguage() { SetLanguage(Locale == "ar" ? "en" : "ar"); PlayerPrefs.SetString("street.lang", Locale); Names(); }
-        void Names() { _us.text = _loc.Get("street.us"); _them.text = _loc.Get("street.them"); _meter.text = _loc.Get("street.meter"); _lit.text = _loc.Get("street.lit"); foreach (var l in _words) l.languageDirection = Locale == "ar" ? LanguageDirection.RTL : LanguageDirection.LTR; }
+        /// Who we play, and the colour of his side of the bar.
+        public void Rival(string key, Color c) { _themKey = key; _themColour = c; if (_sThem == null) return; /* not built yet: Build does it */ _sThem.style.color = Color.Lerp(c, Color.white, 0.3f); Names(); } string _themKey = "street.them"; Color _themColour = StreetView.Them;
+        void Names() { _us.text = _loc.Get("street.us"); _them.text = _loc.Get(_themKey); _meter.text = _loc.Get("street.meter"); _lit.text = _loc.Get("street.lit"); foreach (var l in _words) l.languageDirection = Locale == "ar" ? LanguageDirection.RTL : LanguageDirection.LTR; }
         readonly List<Label> _words = new List<Label>();
 
         Label L(VisualElement to, int size, Color c, bool bold = false)
@@ -52,7 +54,7 @@ namespace Hadaf.Street
             _pop = L(root, 84, Paper, true); At(_pop, 146, null, 0, 0); _call = L(root, 34, Paper, true); At(_call, null, 60, 0, 0);
             foreach (var l in new[] { _lit, _pop, _call }) { l.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f); l.style.unityTextOutlineWidth = l == _pop ? 2.5f : 1.2f; }
             _panel = new VisualElement(); At(_panel, 0, 0, 0, 0); _panel.style.backgroundColor = new Color(0.05f, 0.04f, 0.09f, 0.72f); _panel.style.alignItems = Align.Center; _panel.style.justifyContent = Justify.Center; root.Add(_panel);
-            _head = L(_panel, 120, StreetView.Us, true); _sub = L(_panel, 34, Paper); _sub.style.marginBottom = 26; _list = new VisualElement(); _list.style.alignItems = Align.Center; _panel.Add(_list);
+            _head = L(_panel, 120, StreetView.Us, true); _sub = L(_panel, 34, Paper); _sub.style.marginBottom = 26; _sub.style.maxWidth = 1250; _list = new VisualElement(); _list.style.alignItems = Align.Center; _panel.Add(_list);
             for (int i = 0; i < Rows; i++)
             {
                 var r = new VisualElement(); r.style.flexDirection = FlexDirection.Row; r.style.alignItems = Align.Center; r.style.justifyContent = Justify.Center; Round(r, 12); r.style.marginBottom = 7; _list.Add(r); _row[i] = r;
@@ -61,7 +63,7 @@ namespace Hadaf.Street
             _foot = L(_panel, 24, Dim); _foot.style.marginTop = 22; _foot.style.maxWidth = 1500;
             foreach (bool top in new[] { true, false }) { var b = new VisualElement { pickingMode = PickingMode.Ignore }; At(b, top ? 0 : (float?)null, top ? (float?)null : 0, 0, 0); b.style.height = 0; b.style.backgroundColor = Color.black; root.Add(b); _bars[top ? 0 : 1] = b; }
             _again = L(root, 40, StreetView.Us, true); At(_again, 26, null, 60, 60); _again.style.unityTextAlign = TextAnchor.MiddleLeft;
-            Names();
+            Rival(_themKey, _themColour);
         }
 
         public void Pop(string key, Color c, float life = 1.1f) { _popKey = key; _popColour = c; _popAge = 0f; _popLife = life; }
@@ -82,7 +84,7 @@ namespace Hadaf.Street
             if (lit) { float f = m.LitTicks / (float)m.T.IgniteTicks; us = m.LitSide == 0 ? 612f * f : 0f; them = m.LitSide == 1 ? 612f * f : 0f; }
             _fillUs.style.width = us; _fillThem.style.width = them; _knob.style.left = us + 1f; _knob.style.display = lit ? DisplayStyle.None : DisplayStyle.Flex;
             _flashT -= dt; float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f); Color Tint(Color c, int side) => Color.Lerp(c, Color.white, _flash == side && _flashT > 0f ? _flashT * 2.4f : m.ReadySide == side || m.LitSide == side ? pulse * 0.45f : 0f);
-            _fillUs.style.backgroundColor = Tint(StreetView.Us, 0); _fillThem.style.backgroundColor = Tint(StreetView.Them, 1);
+            _fillUs.style.backgroundColor = Tint(StreetView.Us, 0); _fillThem.style.backgroundColor = Tint(_themColour, 1);
             _lit.style.display = lit && playing ? DisplayStyle.Flex : DisplayStyle.None;
             _early -= dt; bool early = _early > 0f && m.ReadySide != 0 && m.LitSide < 0; _call.style.display = playing && (m.ReadySide >= 0 || early) ? DisplayStyle.Flex : DisplayStyle.None;
             if (early) { _call.text = _loc.Get("street.ready.not"); _call.style.color = StreetView.Us; }
@@ -99,13 +101,13 @@ namespace Hadaf.Street
         public string Help() => string.Join("\n", _loc.Format("street.help.1", Named("pass", "shoot", "lob", "sprint")), _loc.Format("street.help.2", Named("skill", "switch", "ignite")), _loc.Get("street.help.3"));
         (string, object)[] Named(params string[] a) { var r = new (string, object)[a.Length]; for (int i = 0; i < a.Length; i++) r[i] = (a[i], Bidi.Isolate(Press(a[i]))); return r; }
 
-        /// A list of rows with one lit; a row with a value shows it between arrows, to be changed left and right.
+        /// A list of rows with one lit; a row with a value shows it between arrows, to be changed left and right; one that starts with = is only shown.
         public void Menu(string head, string sub, string foot, int lit, params (string label, string value)[] rows)
         {
             Frame(head, 120, sub, foot, rows.Length);
             for (int i = 0; i < rows.Length; i++)
             {
-                bool v = rows[i].value != null, on = i == lit; _row[i].style.width = 620; _row[i].style.backgroundColor = on ? On : Off; Cell(i, 0, rows[i].label, v ? 290 : 580, on ? Dark : Paper, Color.clear); Cell(i, 1, v ? "\u2039  " + rows[i].value + "  \u203a" : null, 290, on ? Dark : StreetView.Us, Color.clear); Cell(i, 2, null, 0, Paper, Color.clear);
+                bool v = rows[i].value != null, on = i == lit; _row[i].style.width = 620; _row[i].style.backgroundColor = on ? On : Off; Cell(i, 0, rows[i].label, v ? 290 : 580, on ? Dark : Paper, Color.clear); Cell(i, 1, !v ? null : rows[i].value.StartsWith("=") ? rows[i].value.Substring(1) : "\u2039  " + rows[i].value + "  \u203a", 290, on ? Dark : StreetView.Us, Color.clear); Cell(i, 2, null, 0, Paper, Color.clear);
             }
         }
 

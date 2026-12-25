@@ -38,16 +38,17 @@ namespace Hadaf.Sim.Tests
             while (r.BaseStream.Position < r.BaseStream.Length) tape.Add(new StreetInput { MoveX = r.ReadSByte(), MoveZ = r.ReadSByte(), Held = (StreetButtons)r.ReadInt32() });
             // HAIBA_SEEDS: hands taken from the pad alone, without their match, are tried on that many.
             int seeds = int.TryParse(Environment.GetEnvironmentVariable("HAIBA_SEEDS"), out int n) ? n : 1; var all = new SortedDictionary<string, (int all, int none)>();
-            for (int s = 0; s < seeds; s++) { var m = new StreetMatch(seed + (ulong)s, t, true); m.Ai[1] = level == 0 ? StreetSkill.Easy : level == 1 ? StreetSkill.Normal : StreetSkill.Hard; Read(m, tape, all); if (seeds == 1) TestContext.WriteLine($"score {m.Score[0]}-{m.Score[1]}, {m.Phase} at {m.Tick / 60} s"); }
+            for (int s = 0; s < seeds; s++) { var m = new StreetMatch(seed + (ulong)s, t, true); m.Ai[1] = StreetRivals.Of(level); Read(m, tape, all); if (seeds == 1) TestContext.WriteLine($"score {m.Score[0]}-{m.Score[1]}, {m.Phase} at {m.Tick / 60} s"); }
             foreach (var l in all) TestContext.WriteLine($"PRESS {l.Key,-32} {l.Value.all,5}, nothing came of {100 * l.Value.none / l.Value.all}%");
         }
 
+        /// Beware: .NET rounds differently from the game's Mono, so after a while this is another match than the one played. Haiba.exe -again FILE is the faithful one.
         static (StreetMatch m, List<StreetInput> tape) Open()
         {
             string f = Environment.GetEnvironmentVariable("HAIBA_MATCH"); if (string.IsNullOrEmpty(f)) Assert.Ignore("HAIBA_MATCH is not set");
             using var r = new BinaryReader(File.OpenRead(f)); ulong seed = r.ReadUInt64(); int level = r.ReadInt32(); var t = new StreetTuning { MatchSeconds = r.ReadInt32(), StartHaiba = r.ReadSingle() }; var tape = new List<StreetInput>();
             while (r.BaseStream.Position < r.BaseStream.Length) tape.Add(new StreetInput { MoveX = r.ReadSByte(), MoveZ = r.ReadSByte(), Held = (StreetButtons)r.ReadInt32() });
-            var m = new StreetMatch(seed, t, true); m.Ai[1] = level == 0 ? StreetSkill.Easy : level == 1 ? StreetSkill.Normal : StreetSkill.Hard; return (m, tape);
+            var m = new StreetMatch(seed, t, true); m.Ai[1] = StreetRivals.Of(level); return (m, tape);
         }
 
         /// Is his stick the right way up? Without the ball a person runs to it, so his push and the way to the ball agree, across the court as much as along it.
