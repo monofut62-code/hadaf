@@ -150,9 +150,10 @@ namespace Hadaf.Street
                 var t = _p[i]; var v = Vector3.LerpUnclamped(_vp[i], _vc[i], alpha); t.localPosition = Vector3.LerpUnclamped(_prev[i], _cur[i], alpha);
                 // He leans into what he does: starts, stops and turns are read from the body before the feet.
                 var acc = (_vc[i] - _vp[i]) * StreetMatch.Hz; var s = _m.Players[i]; bool down = s.Act == StreetAct.Dive || s.Act == StreetAct.Catch || s.Act == StreetAct.Tackle;
-                var want = down ? Vector3.zero : Vector3.ClampMagnitude(acc * 0.006f, 0.17f); if (s.Act == StreetAct.Skill) want = U(s.ActDir) * 0.30f;
+                var want = down ? Vector3.zero : Vector3.ClampMagnitude(acc * 0.0075f, 0.21f); if (s.Act == StreetAct.Skill) want = U(s.ActDir) * 0.30f;
                 _lean[i] = Vector3.Lerp(_lean[i], want, 1f - Mathf.Exp(-dt * 14f));
                 float h = Mathf.LerpAngle(_hp[i] * Mathf.Rad2Deg, _hc[i] * Mathf.Rad2Deg, alpha); if (dt <= 0f && _reach[i] == 0f) _turn[i] = h; h = _turn[i] = Mathf.LerpAngle(_turn[i], h, 1f - Mathf.Exp(-dt * 22f));
+                t.localPosition += Vector3.up * Leap(s, (float)now);
                 t.localRotation = Quaternion.FromToRotation(Vector3.up, (Vector3.up + _lean[i]).normalized) * Quaternion.Euler(0f, 90f - h, 0f);
                 _poses.Pose(_m, i, s, (float)now, dt, _a[i]); Arms(i, s, (float)now, i == _m.Owner && _m.Held ? Ball.position : ball, dt); Mood(i, s, dt); _a[i].SetLook(Eyes(i, s, ball), down || s.Act == StreetAct.Stumble ? 0f : 0.85f); _a[i].Low = s.Act == StreetAct.Tackle && s.Kind == 1 || s.Act == StreetAct.Stumble; _a[i].SetVelocity(v); _a[i].Advance(dt);
             }
@@ -190,6 +191,24 @@ namespace Hadaf.Street
             bool to = side >= 0 && _m.PassTo >= 0 && _m.Players[_m.PassTo].Side == side; _target.gameObject.SetActive(to && !on); if (to) _target.localPosition = _p[_m.PassTo].localPosition + Vector3.up * 0.02f;
         }
 
+        /// A dive for a high ball leaves the ground higher than the clip does: up to it when the ball is there, and down again as things fall.
+        static float Leap(StreetPlayer p, float now)
+        {
+            bool caught = p.Act == StreetAct.Catch && p.Kind == 1; if (p.Act != StreetAct.Dive && !caught || p.ActAt.Y < 1.25f) return 0f;
+            float top = Mathf.Min(0.55f, (p.ActAt.Y - 1.25f) * 0.75f), t = now - p.ActHit; return top * (t < 0f ? Mathf.SmoothStep(0f, 1f, 1f + t / 12f) : Mathf.Max(0f, 1f - t * t / 260f));
+        }
+
+        /// The ball he had struck was stopped or went by: for a moment his hands go to his head.
+        public void Rue(int who) { if (who >= 0) _rue[who] = 1.1f; }
+        readonly float[] _rue = new float[StreetMatch.Count], _call = new float[StreetMatch.Count], _single = new float[StreetMatch.Count];
+
+        /// Free, further up than the man with the ball: now and then he puts an arm up for it.
+        bool Calls(int i, StreetPlayer p)
+        {
+            if (p.Keeper || p.Act != StreetAct.None || _m.Phase != StreetPhase.Play || _m.Owner < 0 || _m.Owner == i || _m.Held || _m.Players[_m.Owner].Side != p.Side || (_m.Tick / 50 + i * 3) % 5 != 0) return false;
+            float ahead = (p.Pos.X - _m.Ball.Pos.X) * StreetMatch.Dir(p.Side); if (ahead < 1f) return false; foreach (var q in _m.Players) if (q.Side != p.Side && (q.Pos - p.Pos).Length < 2.4f) return false; return true;
+        }
+
         /// Eyes on the ball; the man who has it looks up at the goal, and down at it now and then.
         Vector3 Eyes(int i, StreetPlayer p, Vector3 ball)
         {
@@ -205,6 +224,7 @@ namespace Hadaf.Street
         void Mood(int i, StreetPlayer p, float dt)
         {
             var a = _a[i]; int kind = StreetParty.Of(_m, p, out float t); bool legs = kind >= 0 && StreetParty.Show(a.Pose, kind, t, i);
+            _rue[i] -= dt; bool rue = kind < 0 && _rue[i] > 0f && p.Act == StreetAct.None && _m.Phase == StreetPhase.Play && _m.Owner != i && _m.PassTo != i; if (rue) { StreetParty.Show(a.Pose, StreetParty.Sad, 1.1f - _rue[i], i); kind = StreetParty.Sad; }
             a.Pose.Legs = Mathf.MoveTowards(a.Pose.Legs, legs ? 1f : 0f, dt * 6.5f); a.Pose.Arms = Mathf.MoveTowards(a.Pose.Arms, kind >= 0 ? 1f : 0f, dt * 6.5f);
             float l = 0f, r = 0f; var right = _p[i].right;
             if (p.Act == StreetAct.Skill) l = r = 0.75f;
@@ -238,7 +258,8 @@ namespace Hadaf.Street
         {
             var a = _a[i]; var t = _p[i]; bool has = _m.Owner == i && _m.Held; float want = 0f; Vector3 l = Vector3.zero, r = Vector3.zero;
             if (has) { want = p.Act == StreetAct.Pass ? 0f : 0.9f; l = ball - t.right * 0.12f; r = ball + t.right * 0.12f; }
-            else if ((p.Act == StreetAct.Dive || p.Act == StreetAct.Save) && tick > p.ActHit - 9 && tick < p.ActHit + 7 && Vector3.Distance(ball, (a.Shoulder(0) + a.Shoulder(1)) * 0.5f) < 1.1f) { want = 0.85f; l = ball - t.right * 0.07f; r = ball + t.right * 0.07f; }
+            else if ((p.Act == StreetAct.Dive || p.Act == StreetAct.Save) && tick > p.ActHit - 12 && tick < p.ActHit + 7 && Vector3.Distance(ball, (a.Shoulder(0) + a.Shoulder(1)) * 0.5f) < 1.35f) { want = 0.85f; l = ball - t.right * 0.07f; r = ball + t.right * 0.07f; }
+            _call[i] = Mathf.MoveTowards(_call[i], want <= 0f && Calls(i, p) ? 0.95f : 0f, dt * 4f); if (_call[i] > 0f && _reach[i] <= 0f && want <= 0f) { a.SetReach(0, l, 0f); a.SetReach(1, a.Shoulder(1) + Vector3.up * 0.56f + t.right * 0.10f + t.forward * 0.08f, Mathf.SmoothStep(0f, 1f, _call[i])); return; }
             _reach[i] = Mathf.MoveTowards(_reach[i], want, dt * (want > 0f ? 9f : 6f)); if (want > 0f) { _lt[i] = l; _rt[i] = r; }
             a.SetReach(0, _lt[i], _reach[i]); a.SetReach(1, _rt[i], _reach[i]);
         }

@@ -26,10 +26,24 @@ namespace Hadaf.Street
             _count.TryGetValue(s, out int n); if (n >= Each || _n < 30 || _due.Count > 0) return; _count[s] = n + 1; _due.Add((_n, s + n)); _who = e.Player; _until = _n + 40;
         }
 
+        // -keeper: one shot after another at the far keeper, each to its own part of the goal, then men who come at him alone; a strip of each, seen from in front of him.
+        static readonly (float y, float z, string name)[] Shots = { (0.25f, 1.45f, "low_l"), (0.25f, -1.45f, "low_r"), (1.0f, 1.5f, "mid_l"), (1.0f, -1.5f, "mid_r"), (1.9f, 1.45f, "top_l"), (1.9f, -1.45f, "top_r"), (0.3f, 0.15f, "feet"), (1.2f, 0.1f, "chest"), (2.0f, 0f, "over"), (1.1f, 0.75f, "near"), (0f, 0f, "alone1"), (0f, 0f, "alone2"), (0f, 0f, "alone3") };
+        int _next = 40, _shot; bool _front;
+        public void Drill(StreetMatch m)
+        {
+            if (m.Tick < _next || _shot >= Shots.Length || m.Phase != StreetPhase.Play) return; _next = m.Tick + 125; var s = Shots[_shot++]; _front = true; _due.Clear();
+            for (int i = 0; i < StreetMatch.Count; i++) { var p = m.Players[i]; p.Act = StreetAct.None; p.Vel = default; p.Pos = new Hadaf.Sim.Vec3(-12f + i % 5, 0f, (i % 5 - 2) * 3f); }
+            var k = m.Players[5]; k.Pos = new Hadaf.Sim.Vec3(15.4f, 0f, 0f); k.Heading = Mathf.PI; m.Players[0].Pos = new Hadaf.Sim.Vec3(-16f, 0f, 0f); bool run = s.name.StartsWith("alone"); var man = m.Players[4]; man.Pos = new Hadaf.Sim.Vec3(run ? 7f : 7.6f, 0f, run ? _shot % 3 - 1 : 0f); man.Heading = 0f;
+            if (run) { m.Loose(4, man.Pos + new Hadaf.Sim.Vec3(0.6f, 0.11f, 0f), new Hadaf.Sim.Vec3(3f, 0f, 0f), false); }
+            else { const float t = 0.40f; var from = new Hadaf.Sim.Vec3(8f, 0.11f, 0f); m.Loose(4, from, new Hadaf.Sim.Vec3(9.4f / t, (s.y - 0.11f) / t + 4.9f * t, s.z / t), true); }
+            _due.Add((_n + (run ? 50 : 14), "k_" + s.name)); _who = 5; _until = _n + 120;
+        }
+
         public void Frame(StreetMatch m, StreetView v)
         {
+            if (_front) { var k = StreetView.U(m.Players[5].Pos); k.y = 0.85f; _cam.transform.position = k + new Vector3(-5.6f, 1.0f, -2.4f); _cam.transform.LookAt(k); _cam.fieldOfView = 38f; }
             var b = v.Ball.position; var aim = _who >= 0 && _n < _until ? Vector3.Lerp(StreetView.U(m.Players[_who].Pos), b, 0.35f) : b; aim.y = 0.8f; _at = Vector3.Lerp(_at, aim, 0.25f);
-            _cam.transform.position = _at + new Vector3(0f, 2.2f, -8.5f); _cam.transform.LookAt(_at); _cam.Render(); RenderTexture.active = _rt; _ring[_n % Keep].ReadPixels(new Rect(0, 0, W, H), 0, 0); RenderTexture.active = null; _n++;
+            if (!_front) { _cam.transform.position = _at + new Vector3(0f, 2.2f, -8.5f); _cam.transform.LookAt(_at); } _cam.Render(); RenderTexture.active = _rt; _ring[_n % Keep].ReadPixels(new Rect(0, 0, W, H), 0, 0); RenderTexture.active = null; _n++;
             for (int i = _due.Count - 1; i >= 0; i--) if (_n > _due[i].at + (Tiles - Before) * Step) { Save(_due[i]); _due.RemoveAt(i); }
         }
 

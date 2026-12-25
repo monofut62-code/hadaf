@@ -57,6 +57,13 @@ namespace Hadaf.Sim.Street
                 StartSkill(p, (a * 0.5f + q).Normalized);
                 return;
             }
+            // Their keeper is coming out at him: over him, past him along the floor, or round him when he is near.
+            var gk = Players[(1 - p.Side) * PerSide]; float gd = Vec3.Distance(gk.Pos, p.Pos);
+            if (skill.Wise && Rushing(1 - p.Side) && gd < 6f && Vec3.Distance(p.Pos, goal) < 11f)
+            {
+                if (gd < 2.6f && Tick >= p.SkillReady && _rng.NextFloat() < skill.Dodge * 0.35f) { var a = (gk.Pos - p.Pos).Flat.Normalized; var q = new Vec3(-a.Z, 0f, a.X); if (q.Z * p.Pos.Z > 0f) q = -q; StartSkill(p, (a * 0.6f + q).Normalized); return; }
+                if (gd > 2.4f && _rng.NextFloat() < skill.First * 0.12f) { if (CanChip(p) && _rng.NextFloat() < 0.5f) Chip(p, skill.Aim * 0.6f); else Shoot(p, KeeperGap(p.Side) * (T.GoalWidth * 0.5f - 0.4f), 0.5f, skill.Aim); return; }
+            }
             int since = Tick - _gainTick;
             bool first = since == 2;                                     // a chance to play it first time
             if (first && _rng.NextFloat() >= skill.First) return;
@@ -308,6 +315,8 @@ namespace Hadaf.Sim.Street
             bool coming = _readTick >= 0 && Owner < 0 && Ball.Vel.X * dir < 0f;
             if (coming && _onTarget)
             {
+                // Caught on the move the ball will pass him elsewhere than he first saw.
+                if (Math.Abs(k.Vel.X) > 0.6f && FlyTo(Ball.Pos, Ball.Vel, k.Pos.X, out float cy, out float cz, out float when)) { _crossY = cy; _crossZ = cz; _crossTick = Tick + (int)(when * Hz + 0.5f); }
                 if (Tick - _readTick < T.KeeperReact + Ai[k.Side].Late) return;
                 float dz = _crossZ + k.Guess - k.Pos.Z; int left = _crossTick - Tick;
                 if (Ball.Vel.Length > 9f && left < 45 && left > -4)
@@ -318,13 +327,47 @@ namespace Hadaf.Sim.Street
                 RunTo(k, new Vec3(k.Pos.X, 0f, _crossZ), false, 0.3f);
                 return;
             }
-            // A loose ball in front of him is his.
-            if (Owner < 0 && Vec3.Distance(ball, own) < 4.5f && Ball.Vel.Length < 9f) { RunTo(k, Meet(k), true, 0.2f); return; }
+            // A man about to strike: he stops and sets himself.
+            if (_pendTick >= 0 && _pendShot && Owner >= 0 && Players[Owner].Side != k.Side) return;
+            if (!_human[k.Side] && Alone(k)) _rushUntil[k.Side] = Tick + 14;
+            if (Rushing(k.Side)) { ComeOut(k); return; }
+            // A loose ball in front of him is his, further out too when he is there first.
+            if (Owner < 0 && Ball.Vel.Length < 9f)
+            {
+                var at0 = Meet(k); float out0 = Vec3.Distance(at0, own); if (out0 < 4.5f || out0 < 8.5f && PassTo < 0 && NearestRival(at0, k.Side, out _) > Vec3.Distance(at0, k.Pos) + 1.2f) { RunTo(k, at0, true, 0.2f); return; }
+            }
             // Otherwise on the line from the ball to the goal, further out the nearer the ball.
-            var line = (ball - own).Flat; float l = line.Length, outBy = Clamp(2.6f - l * 0.06f, 0.9f, 1.9f);
+            var line = (ball - own).Flat; float l = line.Length, outBy = Clamp(2.6f - l * 0.06f, 0.9f, 1.9f); if (Ai[k.Side].Wise && l > 5f && Alone(k)) outBy = 2.9f;
             var at = own + line.Normalized * Math.Min(outBy, l * 0.5f);
             at.Z = Clamp(at.Z, -T.GoalWidth * 0.5f, T.GoalWidth * 0.5f);
             RunTo(k, at, false, 0.6f);
+        }
+
+        /// A rival comes at goal with the ball and nobody but the keeper is left to stop him.
+        bool Alone(StreetPlayer k)
+        {
+            if (Owner < 0 || _held || Players[Owner].Side == k.Side || Players[Owner].Keeper || !Ai[k.Side].Wise) return false;
+            var c = Players[Owner]; var own = GoalOf(k.Side); var d = (own - c.Pos).Flat; float l = d.Length; if (l > (_human[k.Side] ? 9f : Ai[k.Side].Out) || l < 2.5f || Vec3.Dot(c.Vel, d) < l * 1.5f) return false;
+            foreach (var q in Players)
+            {
+                if (q.Side != k.Side || q.Keeper || q.Act == StreetAct.Stumble) continue; var to = (q.Pos - c.Pos).Flat; float t = Vec3.Dot(to, d) / (l * l);
+                if (t > -0.02f && t < 1f && Vec3.Distance(q.Pos, c.Pos + d * t) < 1.8f || to.Length < 1.3f) return false;
+            }
+            return true;
+        }
+
+        /// Off his line and at the ball: fast while it is far, on short steps near a man who may shoot, and down at his feet once in reach.
+        void ComeOut(StreetPlayer k)
+        {
+            var own = GoalOf(k.Side); var ball = Ball.Pos.Flat; bool theirs = Owner >= 0 && Players[Owner].Side != k.Side; var c = theirs ? Players[Owner] : null;
+            var at = theirs ? ball + c.Vel * 0.12f : Meet(k); float far = Vec3.Distance(at, own), d = Vec3.Distance(ball, k.Pos);
+            // He sweeps up in front of his goal; he does not run the length of the court.
+            if (far > 12f) at = own + (at - own).Flat.Normalized * 5.5f;
+            RunTo(k, at, !theirs || d > 3.6f, 0.3f);
+            if (d > T.SmotherFrom || Ball.Pos.Y > 0.7f || theirs && c.Keeper || !theirs && (Ball.Vel.Length > 10f || NearestRival(ball, k.Side, out _) > 1.6f)) return;
+            const int down = 9; var to = theirs ? c.Vel : Ball.Vel; var aim = ball + to.Flat * (down * Dt * 0.8f); var f = (aim - k.Pos).Flat; f = f.LengthSq > 0.01f ? f.Normalized : k.Forward;
+            var side = new Vec3(-f.Z, 0f, f.X); if (Vec3.Dot(side, to) < 0f) side = -side;
+            Begin(k, StreetAct.Dive, down + 40, side); k.Kind = 1; k.ActHit = Tick + down; k.ActAt = aim + new Vec3(0f, 0.2f, 0f); k.TackleFooled = false; k.Heading = MathF.Atan2(f.Z, f.X);
         }
     }
 }

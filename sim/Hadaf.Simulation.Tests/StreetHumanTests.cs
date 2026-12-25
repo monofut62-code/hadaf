@@ -11,14 +11,14 @@ namespace Hadaf.Sim.Tests
     /// eight directions, and does the obvious thing. It says whether the levels are fair to him; it cannot say if they are fun.
     sealed class OrdinaryPerson
     {
-        readonly Random _r; readonly Queue<(Vec3 me, Vec3 ball, int owner, Vec3 rival)> _seen = new Queue<(Vec3, Vec3, int, Vec3)>();
+        readonly Random _r; readonly Queue<(Vec3 me, Vec3 ball, int owner, Vec3 rival, bool open)> _seen = new Queue<(Vec3, Vec3, int, Vec3, bool)>();
         int _shoot, _busy; Vec3 _dir;
         public OrdinaryPerson(int seed) { _r = new Random(seed); }
 
         public StreetInput Play(StreetMatch m)
         {
             var p = m.Players[m.Controlled[0]]; var rival = m.Players.Where(q => q.Side == 1).OrderBy(q => Vec3.Distance(q.Pos, p.Pos)).First();
-            _seen.Enqueue((p.Pos, m.Ball.Pos, m.Owner, rival.Pos)); if (_seen.Count < 20) return default;
+            _seen.Enqueue((p.Pos, m.Ball.Pos, m.Owner, rival.Pos, Vec3.Distance(m.Players[5].Pos, new Vec3(m.HalfLength, 0f, 0f)) > 3.4f)); if (_seen.Count < 20) return default;
             var s = _seen.Dequeue(); var b = StreetButtons.None;
             if (_shoot > 0) { _shoot--; return StreetInput.From(_dir.X, _dir.Z, _shoot > 0 ? StreetButtons.Shoot : StreetButtons.None); }
             bool have = s.owner >= 0 && s.owner / 5 == 0; var to = have ? new Vec3(m.HalfLength, 0f, 0f) - s.me : s.ball - s.me; to.Y = 0f;
@@ -26,7 +26,10 @@ namespace Hadaf.Sim.Tests
             if (--_busy <= 0)
             {
                 float near = Vec3.Distance(s.rival, s.me);
-                if (have && s.me.X > m.HalfLength - 9f) { _shoot = 8 + _r.Next(20); _busy = 40; }
+                // Their keeper off his line: half the time he thinks of lifting it over him. A rival through on goal: his own keeper out.
+                if (have && s.open && s.me.X > m.HalfLength - 12f && _r.Next(2) == 0) { b = StreetButtons.Lob; _busy = 25; }
+                else if (!have && s.owner > 5 && s.ball.X < 8f - m.HalfLength && s.me.X > s.ball.X) { b = StreetButtons.Lob; _busy = 20; }
+                else if (have && s.me.X > m.HalfLength - 9f) { _shoot = 8 + _r.Next(20); _busy = 40; }
                 else if (have && near < 2.2f) { b = _r.Next(3) == 0 ? StreetButtons.Skill : StreetButtons.Pass; _busy = 25; }
                 else if (!have && s.owner >= 0 && Vec3.Distance(s.ball, s.me) < 1.5f) { b = StreetButtons.Skill; _busy = 45; }
                 else if (m.ReadySide == 0) b = StreetButtons.Ignite;
@@ -65,6 +68,44 @@ namespace Hadaf.Sim.Tests
             foreach (var l in line) TestContext.WriteLine(l);
             Assert.GreaterOrEqual(wins[0], 30, "easy lets him win"); Assert.That(wins[1], Is.InRange(8, 28), "normal is a real match"); Assert.Greater(margin[2], -6.0, "hard is hard, not a massacre");
             Assert.Greater(margin[0], margin[1]); Assert.Greater(margin[1], margin[2]);
+        }
+
+        static StreetMatch Alone(ulong seed, float z)
+        {
+            // One of theirs through on our goal, everybody else far behind him.
+            var m = new StreetMatch(seed, new StreetTuning(), true); while (m.Phase == StreetPhase.KickOff) m.Step(default, default);
+            foreach (var p in m.Players) { p.Act = StreetAct.None; p.Vel = Vec3.Zero; p.Pos = new Vec3(9f + p.Id % 5, 0f, (p.Id % 5 - 2) * 3f); }
+            m.Players[0].Pos = new Vec3(-15.6f, 0f, 0f); m.Players[9].Pos = new Vec3(-7f, 0f, z); m.Loose(9, new Vec3(-7.6f, 0.11f, z), new Vec3(-3f, 0f, 0f), false); return m;
+        }
+
+        [Test] public void The_lift_button_without_the_ball_brings_the_keeper_out_and_he_goes_back_when_it_is_let_go()
+        {
+            int won = 0; float outMost = 0f, stays = 0f;
+            for (ulong s = 1; s <= 20; s++)
+                foreach (bool call in new[] { false, true })
+                {
+                    var m = Alone(s, (s % 5 - 2f) * 0.8f); var goal = new Vec3(-m.HalfLength, 0f, 0f); float o = 0f;
+                    for (int i = 0; i < 150 && m.Phase == StreetPhase.Play && m.Owner != 0; i++) { m.Step(StreetInput.From(0f, 0f, call ? StreetButtons.Lob : 0), default); o = Math.Max(o, Vec3.Distance(m.Players[0].Pos, goal)); }
+                    if (call) { outMost += o / 20f; if (m.Owner == 0) won++; } else stays += o / 20f;
+                }
+            TestContext.WriteLine($"level keeper: out to {outMost:0.0} m when called, {stays:0.0} when not; has it {won}/20"); Assert.Greater(outMost, stays + 1f); Assert.That(won, Is.InRange(4, 18), "worth trying, not a sure thing");
+            var n = Alone(3, 0f); n.Step(StreetInput.From(0f, 0f, StreetButtons.Lob), default); n.Loose(9, new Vec3(12f, 0.11f, 6f), Vec3.Zero, false); for (int i = 0; i < 240; i++) n.Step(default, default); Assert.Less(Vec3.Distance(n.Players[0].Pos, new Vec3(-n.HalfLength, 0f, 0f)), 3.2f, "back on his line");
+        }
+
+        [Test] public void The_person_gives_it_out_of_his_keepers_hands_where_he_points()
+        {
+            foreach (float z in new[] { -1f, 1f })
+            {
+                var m = Alone(7, 0f); foreach (var p in m.Players) if (p.Side == 1) p.Pos = new Vec3(14f, 0f, p.Id - 7f); m.Players[2].Pos = new Vec3(-10f, 0f, -6f); m.Players[3].Pos = new Vec3(-10f, 0f, 6f); m.Loose(9, new Vec3(-14.6f, 0.11f, 0f), new Vec3(-2f, 0f, 0f), false);
+                for (int i = 0; i < 120 && !(m.Held && m.Owner == 0); i++) m.Step(default, default); Assert.AreEqual(0, m.Owner); for (int i = 0; i < 60; i++) m.Step(default, default); Assert.AreEqual(0, m.Owner, "he waits for the person"); Assert.AreEqual(0, m.Controlled[0]);
+                m.Step(StreetInput.From(0.4f, z, StreetButtons.Pass), default); for (int i = 0; i < 40 && m.PassTo < 0; i++) m.Step(StreetInput.From(0.4f, z, 0), default); Assert.AreEqual(z < 0f ? 2 : 3, m.PassTo);
+            }
+        }
+
+        [Test] public void A_pass_pressed_while_the_rival_has_it_is_not_played_after_the_ball_is_won()
+        {
+            var m = Alone(5, 0f); while (m.Owner != 9) m.Step(default, default); m.Step(StreetInput.From(0f, 0f, StreetButtons.Pass), default); int me = m.Controlled[0]; var p = m.Players[me];
+            m.Loose(9, p.Pos + new Vec3(0.3f, 0.11f, 0f), Vec3.Zero, false); for (int i = 0; i < 14; i++) { m.Step(default, default); Assert.AreNotEqual(StreetAct.Pass, p.Act); } Assert.AreEqual(me, m.Owner);
         }
 
         /// After a goal the scorer celebrates and at least two mates join him; a press cuts it short, and leaving it alone does not.

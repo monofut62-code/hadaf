@@ -49,7 +49,7 @@ namespace Hadaf.Sim.Street
         public Vec3 ActDir;
         public int SkillReady;
         /// Which one of the act. Tackle: 0 a foot in, 1 a slide. Stumble: 0 a foot that missed, 1 a slide that missed, 2 knocked off the ball, 3 brought down.
-        /// Catch: 0 picked up, 1 out of a dive, 2 standing. Pass by a keeper: 0 rolled, 1 thrown.
+        /// Catch: 0 picked up, 1 out of a dive, 2 standing. Pass by a keeper: 0 rolled, 1 thrown. Dive: 0 across the goal, 1 down at the feet of a man.
         public int Kind;
         /// Keeper: where he means to meet the ball (ActHit says when).
         public Vec3 ActAt;
@@ -96,7 +96,9 @@ namespace Hadaf.Sim.Street
         public float StartHaiba = 0f;
         public int WasteAfterTicks = 240, RepeatTicks = 420, IgniteTicks = 600;
         // keeper
-        public int KeeperReact = 6; public float KeeperDive = 6.6f, KeeperReach = 0.82f, KeeperError = 0.45f;
+        public int KeeperReact = 6; public float KeeperDive = 6.6f, KeeperReach = 0.82f, KeeperError = 0.45f, SmotherFrom = 2.0f, SmotherReach = 1.0f;
+        /// How long a person may keep it in his keeper's hands before the keeper gives it out himself; how long a dodge pressed too early waits.
+        public int HoldTicks = 210, SkillBuffer = 14;
 
         public SimConfig BallWorld()
         {
@@ -113,13 +115,14 @@ namespace Hadaf.Sim.Street
     {
         /// Settle: ticks he keeps the ball before he plays it on. Range: how far out he shoots (m). Pace: his running speed
         /// against a person's. First: how often he plays it first time. Late: ticks his keeper takes to react, over the quickest.
-        public int Think, React, Settle, Late; public float Tackle, Dodge, Aim, Press, Range, Pace, First, Sweet;
+        /// Out: how near goal (m) a man alone with the ball brings the keeper out to him (0: he stays).
+        public int Think, React, Settle, Late; public float Tackle, Dodge, Aim, Press, Range, Pace, First, Sweet, Out;
         /// He runs on after his pass, breaks in behind, lifts the ball over a leg, looks for the better placed man and covers the shot.
         public bool Wise;
         public static readonly StreetSkill Easy = new StreetSkill { Think = 14, React = 21, Settle = 28, Late = 3, Tackle = 0.005f, Dodge = 0.12f, Aim = 0.50f, Press = 0.78f, Range = 10f, Pace = 0.85f, First = 0f, Sweet = 0.05f };
-        public static readonly StreetSkill Normal = new StreetSkill { Think = 13, React = 19, Settle = 27, Late = 1, Tackle = 0.006f, Dodge = 0.22f, Aim = 0.47f, Press = 0.86f, Range = 9f, Pace = 0.87f, First = 0.12f, Sweet = 0.1f, Wise = true };
-        public static readonly StreetSkill Hard = new StreetSkill { Think = 10, React = 15, Settle = 23, Late = 1, Tackle = 0.008f, Dodge = 0.3f, Aim = 0.43f, Press = 0.9f, Range = 9.6f, Pace = 0.865f, First = 0.3f, Sweet = 0.25f, Wise = true };
+        public static readonly StreetSkill Normal = new StreetSkill { Think = 13, React = 19, Settle = 28, Late = 2, Tackle = 0.006f, Dodge = 0.22f, Aim = 0.51f, Press = 0.85f, Range = 9f, Pace = 0.86f, First = 0.12f, Sweet = 0.1f, Out = 3.8f, Wise = true };
+        public static readonly StreetSkill Hard = new StreetSkill { Think = 10, React = 15, Settle = 23, Late = 1, Tackle = 0.008f, Dodge = 0.3f, Aim = 0.47f, Press = 0.88f, Range = 9.4f, Pace = 0.855f, First = 0.3f, Sweet = 0.25f, Out = 4.2f, Wise = true };
         /// The person's own team-mates, the same at every level.
-        public static readonly StreetSkill Mate = new StreetSkill { Think = 6, React = 9, Settle = 10, Tackle = 0.010f, Dodge = 0.35f, Aim = 0.2f, Press = 1f, Range = 11f, Pace = 1f, First = 0.3f, Sweet = 0.2f, Wise = true };
+        public static readonly StreetSkill Mate = new StreetSkill { Think = 6, React = 9, Settle = 10, Tackle = 0.010f, Dodge = 0.35f, Aim = 0.2f, Press = 1f, Range = 11f, Pace = 1f, First = 0.3f, Sweet = 0.2f, Out = 7.5f, Wise = true };
     }
 }

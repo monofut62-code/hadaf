@@ -26,7 +26,7 @@ namespace Hadaf.Street
         {
             _hands = new StreetControls(); LookSettings.DefaultQuality = "high"; Cam.gameObject.AddComponent<LookSettings>(); QualitySettings.vSyncCount = 1;
             // Everything that casts a shadow is within 48 m: two sharp cascades instead of four over 120 m.
-            var a = CommandLine.Current; _demo = a.Has("demo"); _level = Mathf.Clamp((int)a.Get("level", PlayerPrefs.GetInt("street.level", 1)), 0, 2); _shots = a.Get("shots", null); if (string.IsNullOrEmpty(_shots)) _shots = null; else Directory.CreateDirectory(_shots);
+            var a = CommandLine.Current; _demo = a.Has("demo"); _level = Mathf.Clamp((int)a.Get("level", PlayerPrefs.GetInt("street.level", 1)), 0, 2); _shots = a.Get("shots", null); _drill = a.Has("keeper"); if (string.IsNullOrEmpty(_shots)) _shots = null; else Directory.CreateDirectory(_shots);
             if (QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) { urp.shadowDistance = 48f; urp.shadowCascadeCount = 2; }
             _minutes = PlayerPrefs.GetInt("street.minutes", 1); _light = Mathf.Clamp((int)a.Get("light", PlayerPrefs.GetInt("street.light", 0)), 0, 2); _ui = a.Get("ui", null); if (string.IsNullOrEmpty(_ui)) _ui = null; else Directory.CreateDirectory(_ui); Hud.Press = _hands.Name; NewMatch(); Light();
             _screen = _shots != null ? Screen.Play : Screen.Title;
@@ -45,18 +45,17 @@ namespace Hadaf.Street
         }
 
         // ------------------------------------------------------------------ hands
-        StreetControls _hands; int _row, _col, _minutes = 1, _light; Screen _behind;
+        StreetButtons _stale; StreetControls _hands; int _row, _col, _minutes = 1, _light; Screen _behind;
 
         StreetButtons Buttons()
         {
             var b = _hands.Buttons();
-            // The button that closed a panel must not also pass or shoot.
-            if (_mute) { if ((b & ~StreetButtons.Sprint) == 0) _mute = false; else b &= StreetButtons.Sprint; }
-            return b;
+            // The button that closed a panel must not also pass or shoot: each one held then counts again once it has been let go.
+            if (_mute) { _stale = b & ~StreetButtons.Sprint; _mute = false; } _stale &= b; return b & ~_stale;
         }
 
         // for the pad test
-        public StreetControls Hands => _hands; public StreetMatch Match => _m; public string Where => _screen.ToString(); public int Row => _row; public StreetButtons Pressed => _hands.Buttons();
+        public StreetControls Hands => _hands; public StreetMatch Match => _m; public string Where => _screen.ToString(); public int Row => _row; public StreetButtons Pressed => _hands.Buttons(); public StreetButtons Heard => _hands.Buttons() & ~_stale;
 
         void Open(Screen s) { _screen = s; _row = 0; _col = 0; }
 
@@ -88,7 +87,7 @@ namespace Hadaf.Street
         void Paused()
         {
             bool ok = Pick(4, out _); string T(string k) => Hud.Text(k); Hud.Menu(T("street.paused"), Hud.Score(_m), Hud.Help(), _row, (T("street.menu.resume"), null), (T("street.menu.new"), null), (T("street.menu.controls"), null), (T("street.menu.home"), null));
-            if (_hands.Back) { Go(); return; } if (!ok) return; if (_row == 0) Go(); else if (_row == 1) { NewMatch(); Go(); } else if (_row == 2) { _behind = Screen.Pause; Open(Screen.Controls); } else Open(Screen.Title);
+            if (_hands.Back || _hands.Resume) { Go(); return; } if (!ok) return; if (_row == 0) Go(); else if (_row == 1) { NewMatch(); Go(); } else if (_row == 2) { _behind = Screen.Pause; Open(Screen.Controls); } else Open(Screen.Title);
         }
 
         void Result()
@@ -191,7 +190,7 @@ namespace Hadaf.Street
             _acc += real * _speed; const double tick = 1.0 / StreetMatch.Hz;
             while (_acc >= tick)
             {
-                _acc -= tick; var s = _hands.Stick(); var now = StreetInput.From(s.x, s.y, _latched | Buttons()); _m.Step(now, default); Remember(now); _latched = 0; View.Capture();
+                _acc -= tick; var s = _hands.Stick(); var now = StreetInput.From(s.x, s.y, _latched | Buttons()); if (_drill && _film) _film.Drill(_m); _m.Step(now, default); Remember(now); _latched = 0; View.Capture();
                 for (; _seen < _m.Events.Count; _seen++) On(_m.Events[_seen]);
                 if (_m.Phase == StreetPhase.Goal && (_m.PhaseTicks == 30 || _m.PhaseTicks == 52 || _m.PhaseTicks == 75 || _m.PhaseTicks == 135)) Snap("party" + _m.Party); if (_m.Phase == StreetPhase.Over && (_m.PhaseTicks == 85 || _m.PhaseTicks == 170)) Snap("over");
                 if (_m.Phase == StreetPhase.Goal && _m.PhaseTicks == From && _tape.Count >= Lag && !_film) { Replay(); return; }
@@ -211,15 +210,15 @@ namespace Hadaf.Street
                 case StreetEventType.WallPass: Hud.Flash(e.Side); if (us) Hud.Pop("street.pop.wall", c, 0.8f); Snap("wall"); break;
                 case StreetEventType.OneTouch: Hud.Flash(e.Side); break;
                 case StreetEventType.TackleWon: Hud.Flash(e.Side); View.Dust(at, 8); if (us && !_demo) Hud.Pop("street.pop.tackle", c, 0.6f); Snap("tackle"); break;
-                case StreetEventType.Save: _shake = 0.12f; if (e.Value > 15f) Hud.Pop("street.pop.save", c, 0.9f); Snap("save"); break;
+                case StreetEventType.Save: View.Rue(_shooter); _shooter = -1; _shake = 0.12f; if (e.Value > 15f) Hud.Pop("street.pop.save", c, 0.9f); Snap("save"); break;
                 case StreetEventType.Sweet: View.Hot = true; View.Sparks(at, 26); _shake = 0.16f; _punch = 1f; if (us) Hud.Pop("street.pop.sweet", c, 0.8f); Snap("sweet"); break;
                 case StreetEventType.Volley: Hud.Flash(e.Side); if (us) Hud.Pop("street.pop.volley", c, 0.9f); _slow = 0.16f; Snap("volley"); break;
                 case StreetEventType.Lob: Snap("lob"); break;
-                case StreetEventType.Shot: _shake = Mathf.Max(_shake, 0.06f); View.Dust(new Vector3(at.x, 0.05f, at.z), 5); Snap("shot"); break;
+                case StreetEventType.Shot: _shooter = e.Player; _shake = Mathf.Max(_shake, 0.06f); View.Dust(new Vector3(at.x, 0.05f, at.z), 5); Snap("shot"); break;
                 case StreetEventType.Block: View.Hit(e.Player, StreetView.U(_m.Players[e.Player].Pos) - new Vector3(at.x, 0f, at.z), e.Value); View.Dust(at, e.Value > 10f ? 7 : 3); if (e.Value > 12f) _shake = Mathf.Max(_shake, 0.09f); if (e.Value > 9f) Snap("block"); break;
                 case StreetEventType.Catch: Snap("catch"); break;
-                case StreetEventType.Post: _shake = 0.25f; View.Sparks(at, 12); break;
-                case StreetEventType.WallBounce: if (e.Value > 7f) { _shake = Mathf.Max(_shake, 0.05f); View.Dust(at, 5); } break;
+                case StreetEventType.Post: View.Rue(_shooter); _shooter = -1; _shake = 0.25f; View.Sparks(at, 12); break;
+                case StreetEventType.WallBounce: if (Mathf.Abs(e.Pos.X) > _m.HalfLength - 0.5f) View.Rue(_shooter); _shooter = -1; if (e.Value > 7f) { _shake = Mathf.Max(_shake, 0.05f); View.Dust(at, 5); } break;
                 case StreetEventType.Ignite: Hud.Pop("street.pop.ignite", c, 1.6f); _slow = 0.45f; _shake = 0.3f; View.Sparks(at, 80); View.Roof.Crowd?.Cheer(e.Side == 0 ? 2 : 3, 9f); Snap("ignite"); break;
                 case StreetEventType.LastMinute: Hud.Pop("street.pop.minute", Color.white, 1.4f); break;
                 case StreetEventType.GoldenGoal: Hud.Pop("street.pop.golden", Color.white, 2f); break;
@@ -247,7 +246,7 @@ namespace Hadaf.Street
             View.Clear(from, _party > 0.5f ? star : -1); from += (Vector3)(Random.insideUnitCircle * _shake * 0.5f); Cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from)); _punch = Mathf.Max(0f, _punch - dt * 2.5f); Cam.fieldOfView = 42f + 4f * _punch * _punch;
         }
 
-        float _party, _opened;
+        float _party, _opened; bool _drill; int _shooter = -1;
 
         // ------------------------------------------------------------------ pictures and numbers for checking
         readonly Dictionary<string, int> _taken = new Dictionary<string, int>();

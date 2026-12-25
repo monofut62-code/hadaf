@@ -177,7 +177,7 @@ namespace Hadaf.Simulation.Tests
                     int was = m.LitSide, a = m.Score[0] + m.Score[1]; m.Step(None, None);
                     if (was < 0 && m.LitSide >= 0) lit++;
                     int d = m.Score[0] + m.Score[1] - a;
-                    if (d > 0) { Assert.AreEqual(m.LitSide >= 0 || was >= 0 ? 2 : 1, d); if (d == 2) dbl++; }
+                    if (d > 0) { Assert.AreEqual(m.LitSide >= 0 ? 2 : 1, d, "the minute ends before the ball moves in the same tick"); if (d == 2) dbl++; }
                     if (was >= 0 && m.LitSide < 0) Assert.That(Math.Abs(m.Haiba), Is.LessThan(0.35f));   // emptied; the same tick may already hold a new move
                 }
             }

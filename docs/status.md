@@ -41,6 +41,13 @@ Last updated 2026-12-25
   - Play between parts 6 and 7: run 6.2 m/s (was 6.0, then 6.8), sprint 8.6 (8.4, 9.5); starts, stops and turns take longer than in either; passes, shots, tackles and dives in between. The follow-through of a kick is slower.
   - An own goal has no scorer and nobody celebrates: play restarts after 1.5 s, not 3.
   - Same measures as below: ordinary person won 35 / 19 / 8 of 40; AI against AI 122 to 117, 790-753 goals, 99 passes a match (86% good); 45 s demo 58.9 fps mean, p99 16.7 ms, two slow frames.
+- **Part 9, asked for by the user: the keeper, more life in the players, pad faults**:
+  - Lob button without the ball (triangle on the user's pad): held, the person's keeper comes out at the ball and goes down at the striker's feet; let go, he returns to his line. He can be dodged or lifted over. Lob towards goal lifts the ball over a rival keeper who is off his line.
+  - With the ball in the keeper's hands the person now aims the throw (pass: short, lob: long); after 3.5 s he gives it by himself.
+  - Dive: right side and height, a push-off, a slide, no turning in the air, `Leap` in `StreetView.cs` for high balls. He sets himself before a shot and sweeps up loose balls. Drill with pictures: `Haiba.exe -demo -film -keeper -shots DIR`.
+  - Players: more lean when they change speed, a free man asks for the ball with an arm, a shooter rues a save or a post.
+  - Pad faults found and fixed: up and down were swapped by default on plain USB pads; a button held after a panel or replay deafened the others; a pass pressed while the rival had the ball was played after winning it; a press during a dodge was lost; Start did not leave the pause; unplugging the pad did not pause. Buttons of the common "USB Gamepad" are shown by their marks. `-padtest`: 31 checks pass, with a made-up pad; the user's own pad was not plugged in that day.
+  - Ordinary person won 33 / 16 / 9 of 40. Rival keepers first came out too often and rivals punished the person's keeper too well (8 of 40 on normal); `StreetSkill.Out` and `First` hold that now. AI against AI 129 to 111, 833-802 goals (6.8 a match). 45 s demo 59.3 fps mean, p99 19.8 ms, one slow frame at the start.
 - The numbers from here down are part 7's.
 - Scripted ordinary person, 40 matches of 3 minutes a level: easy 8.0-3.4 (won 36), normal 5.2-5.8 (won 14), hard 4.2-7.8 (won 6). With other timings of the celebrations normal gave 26 wins, so one run of 40 is a rough measure. A script cannot say whether it is fun.
 - AI against AI, 240 matches: 110 to 128 wins, 753-772 goals (6.4 a match), 172 finished within two goals, 104 passes a match (85% good).
@@ -55,7 +62,7 @@ Last updated 2026-12-25
 - Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. The user plays part 8, with the pad, and says what feels good or bad.
+1. The user plays part 9, with the pad, and says what feels good or bad.
 2. Tune on that, then decide: story ("the wall"), or change the idea.
 3. Only then: saves and the classic mode under one roof.
 
@@ -64,7 +71,7 @@ Last updated 2026-12-25
 - B-011: reference A3 is temporarily missing.
 
 ## Latest metrics
-- Tests (2026-12-25): .NET 311 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
+- Tests (2026-12-25): .NET 314 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
 - AI acceptance (50 × 90 min): goals 3, shots 21, possession 0.517, pass completion 0.793, fouls 21.5, idle 0.
 - Benchmark (on battery, not comparable with M2; two 300 s runs): 290 / 281 fps; sim incl. AI p99 616 / 1,005 µs (budget 1,500); frames over 50 ms 0 / 3 (B-017).
 

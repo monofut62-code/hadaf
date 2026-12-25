@@ -25,6 +25,8 @@ namespace Hadaf.Street
         readonly bool[] _was = new bool[16], _is = new bool[16]; Vector2 _navWas, _nav; float _repeat;
         /// The pad in use, or null; whether it, and not the keyboard, was touched last (for the prompts).
         public InputDevice Pad { get; private set; } public bool OnPad { get; private set; }
+        /// The pad in use was pulled out this frame.
+        public bool Lost { get; private set; }
 
         public StreetControls() { foreach (var k in KeysAtFirst) _keys[k.Key] = System.Enum.TryParse(PlayerPrefs.GetString("street.key." + k.Key, ""), out Key x) && x != Key.None ? x : k.Value; }
 
@@ -34,7 +36,9 @@ namespace Hadaf.Street
 
         void Use(InputDevice d)
         {
-            Pad = d; _pad.Clear(); _move = null; _up = Vector2.up; _right = Vector2.right; if (d == null) return;
+            Pad = d; _pad.Clear(); _move = null; _right = Vector2.right; if (d == null) return;
+            // Unity reads a plain USB stick as Windows does: pushed up it is -1.
+            _up = d is Joystick && d.layout.StartsWith("HID") ? Vector2.down : Vector2.up;
             for (int i = 0; i < Actions.Length; i++)
             {
                 var b = JsonUtility.FromJson<PadBinding>(PlayerPrefs.GetString(Slot(Actions[i]), "{}")); if (string.IsNullOrEmpty(b?.path)) b = new PadBinding { path = d is Gamepad ? Known[i] : Numbered[i] };
@@ -53,7 +57,7 @@ namespace Hadaf.Street
         /// Once a frame, before anything is asked.
         public void Begin(float dt)
         {
-            if (Pad != null && !Pad.added) Use(null);
+            Lost = false; if (Pad != null && !Pad.added) { Use(null); Lost = true; }
             foreach (var d in InputSystem.devices) if (IsPad(d) && d != Pad && (Pad == null || Busy(d))) { Use(d); break; }
             System.Array.Copy(_is, _was, _is.Length); for (int i = 0; i < Actions.Length; i++) _is[i] = Pressed(Actions[i]) || PadMapping.Down(Pad, Of(Actions[i]));
             for (int i = 0; i < Ways.Length; i++) _is[Actions.Length + i] = Pressed(Ways[i]);
@@ -92,8 +96,10 @@ namespace Hadaf.Street
         public Vector2Int Nav() { if (_nav == Vector2.zero || _nav == _navWas && _repeat > 0f) return Vector2Int.zero; if (_nav == _navWas) _repeat = 0.11f; return new Vector2Int((int)_nav.x, (int)_nav.y); }
         /// Enter, the pass button, or a pad's start.
         public bool Ok => Tapped(Key.Enter) || Tapped(Key.NumpadEnter) || Down("pass") || Down("pause");
-        public bool Back => Tapped(Key.Escape) || Down("skill") && !Ok;
-        public bool Pause => Tapped(Key.Escape) || Down("pause");
+        public bool Back => Tapped(Key.Escape) || (Down("skill") || Down("shoot")) && !Ok;
+        public bool Pause => Tapped(Key.Escape) || Down("pause") || Lost;
+        /// Start, and nothing else: in the pause it goes on playing.
+        public bool Resume => Down("pause");
         public bool AnyAction => Ok || Down("shoot") || Down("skill") || Down("lob") || Tapped(Key.Escape);
 
         // ------------------------------------------------------------------ names
@@ -103,9 +109,14 @@ namespace Hadaf.Street
         public string PadName(string a)
         {
             var b = Of(a); if (b == null) return ""; string p = b.path;
+            // The common twelve-button copy of a PlayStation pad: called by what is printed on it.
+            if (PadProduct == "USB Gamepad" || AsPrinted) { int i = System.Array.IndexOf(Printed, p); if (i >= 0) return Marks[i]; }
             switch (p) { case "buttonSouth": return "A"; case "buttonEast": return "B"; case "buttonWest": return "X"; case "buttonNorth": return "Y"; case "leftShoulder": return "LB"; case "rightShoulder": return "RB"; case "leftTrigger": return "LT"; case "rightTrigger": return "RT"; case "start": return "Start"; case "select": return "Select"; case "trigger": return "1"; }
             return p.StartsWith("button") ? p.Substring(6) : p.ToUpperInvariant() + (b.sign > 0f ? "+" : b.sign < 0f ? "-" : "");
         }
+        /// For a picture of the page only: call the test's pad by those marks too.
+        public bool AsPrinted;
+        static readonly string[] Printed = { "trigger", "button2", "button3", "button4", "button5", "button6", "button7", "button8", "button9", "button10" }, Marks = { "<size=160%>△</size>", "<size=160%>○</size>", "✕", "<size=160%>□</size>", "L2", "R2", "L1", "R1", "Select", "Start" };
         /// What to press now for an action, on whichever the player is using.
         public string Name(string a) => OnPad && PadName(a) != "" ? PadName(a) : KeyName(a);
         public string PadProduct => Pad == null ? "" : PadMapping.ProductOf(Pad).Trim();

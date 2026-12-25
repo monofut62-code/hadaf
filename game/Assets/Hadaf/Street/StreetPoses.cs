@@ -82,7 +82,7 @@ namespace Hadaf.Street
 
         void Dive(CharacterAnimator a, StreetPlayer p, int k, float tick)
         {
-            bool left = p.ActDir.Z * StreetMatch.Dir(p.Side) > 0f;
+            bool left = p.ActDir.Z * Mathf.Cos(p.Heading) - p.ActDir.X * Mathf.Sin(p.Heading) > 0f;
             // Low ones he goes down behind; the rest he flies at. The clips named (2) go to his right as they are.
             if (p.ActAt.Y < 0.7f)
             {
