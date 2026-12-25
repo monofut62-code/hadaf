@@ -80,7 +80,7 @@ namespace Hadaf.Sim.Street
         /// A shot let go while the bar is between these is struck sweetly: harder and truer.
         public float SweetFrom = 0.70f, SweetTo = 0.93f, SweetSpeed = 3f, SweetAim = 0.35f;
         // buttons
-        public int BufferTicks = 18, ShotChargeTicks = 22, PassDelay = 3, ShotDelay = 6, ThrowDelay = 12, OneTouchTicks = 14;
+        public int BufferTicks = 18, ShotChargeTicks = 20, PassDelay = 3, ShotDelay = 6, ThrowDelay = 12, OneTouchTicks = 14;
         public float SwitchLead = 1.8f;
         // duel
         public int SkillTicks = 20, SkillImmune = 16, SkillExposed = 12, SkillCooldown = 48;

@@ -207,10 +207,12 @@ namespace Hadaf.Street
 
         void Go() { _screen = Screen.Play; _mute = true; _latched = 0; }
 
+        /// How fast a match is played. All of it together, so nothing between the sides changes; asked for by the user after part 11.
+        const float Tempo = 0.9f;
         void Advance(float real)
         {
             _latched |= Buttons(); _slow = Mathf.Max(0f, _slow - real); _speed = Mathf.MoveTowards(_speed, _slow > 0f ? 0.3f : 1f, real * (_slow > 0f ? 30f : 7f));
-            _acc += real * _speed; const double tick = 1.0 / StreetMatch.Hz;
+            _acc += real * _speed * Tempo; const double tick = 1.0 / StreetMatch.Hz;
             while (_acc >= tick)
             {
                 _acc -= tick; var s = _hands.Stick(); var now = StreetInput.From(s.x, s.y, _latched | Buttons()); if (_drill && _film) _film.Drill(_m); if ((now.Held & StreetButtons.Ignite) != 0 && !_lightHeld && _m.Phase == StreetPhase.Play && _m.ReadySide != 0 && _m.LitSide < 0) Hud.NotYet(); _lightHeld = (now.Held & StreetButtons.Ignite) != 0; _m.Step(now, default); Remember(now); _latched = 0; View.Capture();

@@ -18,7 +18,7 @@ namespace Hadaf.Sim.Tests
         public StreetInput Play(StreetMatch m)
         {
             var p = m.Players[m.Controlled[0]]; var rival = m.Players.Where(q => q.Side == 1).OrderBy(q => Vec3.Distance(q.Pos, p.Pos)).First();
-            _seen.Enqueue((p.Pos, m.Ball.Pos, m.Owner, rival.Pos, Vec3.Distance(m.Players[5].Pos, new Vec3(m.HalfLength, 0f, 0f)) > 3.4f)); if (_seen.Count < 20) return default;
+            _seen.Enqueue((p.Pos, m.Ball.Pos, m.Owner, rival.Pos, Vec3.Distance(m.Players[5].Pos, new Vec3(m.HalfLength, 0f, 0f)) > 3.4f)); if (_seen.Count < 18) return default;   // a third of a second: a match is played at 54 ticks a second (StreetGame.Tempo)
             var s = _seen.Dequeue(); var b = StreetButtons.None;
             if (_shoot > 0) { _shoot--; return StreetInput.From(_dir.X, _dir.Z, _shoot > 0 ? StreetButtons.Shoot : StreetButtons.None); }
             bool have = s.owner >= 0 && s.owner / 5 == 0; var to = have ? new Vec3(m.HalfLength, 0f, 0f) - s.me : s.ball - s.me; to.Y = 0f;
@@ -29,7 +29,7 @@ namespace Hadaf.Sim.Tests
                 // Their keeper off his line: half the time he thinks of lifting it over him. A rival through on goal: his own keeper out.
                 if (have && s.open && s.me.X > m.HalfLength - 12f && _r.Next(2) == 0) { b = StreetButtons.Lob; _busy = 25; }
                 else if (!have && s.owner > 5 && s.ball.X < 8f - m.HalfLength && s.me.X > s.ball.X) { b = StreetButtons.Lob; _busy = 20; }
-                else if (have && s.me.X > m.HalfLength - 9f) { _shoot = 6 + _r.Next(14);   /* as the pad of a real person showed: 0.1 to 0.33 s */ _busy = 40; }
+                else if (have && s.me.X > m.HalfLength - 9f) { _shoot = (6 + _r.Next(14)) * 9 / 10;   /* as the pad of a real person showed: 0.1 to 0.33 s */ _busy = 40; }
                 else if (have && near < 2.2f) { b = _r.Next(3) == 0 ? StreetButtons.Skill : StreetButtons.Pass; _busy = 25; }
                 else if (!have && s.owner >= 0 && Vec3.Distance(s.ball, s.me) < 1.5f) { b = StreetButtons.Skill; _busy = 45; }
                 else if (m.ReadySide == 0) b = StreetButtons.Ignite;
