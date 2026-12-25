@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-24
+Last updated 2026-12-25
 
 **Current work:** the **Haiba prototype** (branch `haiba-prototype`), approved by the user on 2026-12-22: a short five-a-side rooftop match with one shared "haiba" meter. The 11-a-side game (M0 to M5, closed and tagged) stays as it is and becomes the "classic mode" later. M6 Career is on hold.
 
@@ -29,10 +29,16 @@ Last updated 2026-12-24
   - Shirt: the web under the raised arm is gone (weights by nearest part, `armhole`), calmer folds, stitches, a clean diagonal band. Rounder shoes. Colour sheets are 2048 (were 1024), body 11,000 triangles (was 9,000).
   - Player files are LFS-lockable: `git lfs lock` before a rebuild, unlock after the push. A full build takes about 6.5 minutes.
   - Demo match at 1600x900 in a window: 56.9 fps mean, 99% of frames within 17.5 ms. Game size 324 MB (was 284).
-- Scripted ordinary person, 40 matches of 3 minutes a level: easy 5.8-3.3 (won 31), normal 4.4-5.0 (won 16), hard 3.2-7.6 (won 5). A script cannot say whether it is fun.
-- AI against AI, 240 matches: 116 to 124 wins, 692-691 goals (5.4 a match), 161 finished within two goals.
-- Frame time, demo matches at 1600x900 in a window: 55.7 to 57.0 fps mean, 99% of frames within 16.7 ms.
-- Known gaps: arms and legs can still pass through another man in a close duel; faces do not move; the rival rarely fills his meter against a person (0.1 ignitions a match on normal); the game reads the user's pad (VID_0810 PID_0001, 12 buttons) but nobody has played on it yet; sound has not been listened to; no story or link to the main game yet.
+- **Part 7, after the user asked for it** (arms, celebrations, faster and cleaner play, anything that looks bad):
+  - Arms: they swing with the opposite leg and open for balance in turns and duels (`Animation/BodyPose.cs`, off in the classic match); hands are loosely closed, not flat.
+  - Celebrations (`StreetParty.cs`): knee slide, folded arms, leap with a turn, somersault, dance, hand to the ear; mates run in and jump, clap or pump their fists; the beaten hold their heads or hips. The simulation picks them (`StreetMatch.Party`), a press skips them after 0.75 s, and the winners gather at full time. `Hadaf.EditorTools.StreetStance.Party` draws them all on one sheet.
+  - Play: faster running, passing, shooting, tackles, dives, keeper's throws and restarts. Levels tuned again for it.
+  - Picture: crisp court lines and little wear, the goal text below the players, men standing before the camera hidden in replays and celebrations, faster replays. Shadows 48 m, 2 cascades; the court picture stays 2048.
+  - `report.txt` of a `-shots` run now gives the opening time apart from the frame times, and lists frames over 50 ms.
+- Scripted ordinary person, 40 matches of 3 minutes a level: easy 8.0-3.4 (won 36), normal 5.2-5.8 (won 14), hard 4.2-7.8 (won 6). With other timings of the celebrations normal gave 26 wins, so one run of 40 is a rough measure. A script cannot say whether it is fun.
+- AI against AI, 240 matches: 110 to 128 wins, 753-772 goals (6.4 a match), 172 finished within two goals, 104 passes a match (85% good).
+- Frame time, 60 s demo match at 1600x900 in a window: 59.4 fps mean, 99% of frames within 16.7 ms, two frames over 50 ms (both in the first moments), opens in 5.1 s. Earlier the same day builds with a 4096 court picture gave 28 to 50 fps; it went back to 2048 and 58 to 59 fps followed, though other programs on the computer may have played a part.
+- Known gaps: arms and legs can still pass through another man in a close duel; faces do not move, also in celebrations; the rival rarely fills his meter against a person (0.1 ignitions a match on normal); the game reads the user's pad (VID_0810 PID_0001, 12 buttons) but nobody has played on it yet; sound has not been listened to; no story or link to the main game yet.
 - Removed as no longer needed: `spikes/` (kept in the history, tag `m0`), three old player builds, the frame pictures of the drills and the shootout (made again by `run-shell.ps1 -Part`).
 
 ## Done (M3, 2026-12-12)
@@ -42,7 +48,7 @@ Last updated 2026-12-24
 - Unity: the playable build uses the new AI and referee; `-difficulty 1..5`; HUD banners for cards, offside and advantage; AI debug overlays (F4/F5/F6); AI cost fixed and measured.
 
 ## Next three tasks
-1. The user plays parts 5 and 6, with the pad, and says what feels good or bad.
+1. The user plays parts 5 to 7, with the pad, and says what feels good or bad.
 2. Tune on that, then decide: story ("the wall"), or change the idea.
 3. Only then: saves and the classic mode under one roof.
 
@@ -51,7 +57,7 @@ Last updated 2026-12-24
 - B-011: reference A3 is temporarily missing.
 
 ## Latest metrics
-- Tests (2026-12-24): .NET 309 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
+- Tests (2026-12-25): .NET 311 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
 - AI acceptance (50 × 90 min): goals 3, shots 21, possession 0.517, pass completion 0.793, fouls 21.5, idle 0.
 - Benchmark (on battery, not comparable with M2; two 300 s runs): 290 / 281 fps; sim incl. AI p99 616 / 1,005 µs (budget 1,500); frames over 50 ms 0 / 3 (B-017).
 

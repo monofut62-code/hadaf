@@ -103,13 +103,12 @@ namespace Hadaf.Street
                     if (inside && star < 0.55f) c = line;
                     float l = 9f;
                     if (inside) { l = Mathf.Min(l, Mathf.Abs(ax)); if (star < 1.75f) l = 9f; l = Mathf.Min(l, Mathf.Abs(r - 3f)); l = Mathf.Min(l, Mathf.Abs(area - 5f)); l = Mathf.Min(l, Mathf.Min(HL - ax, HW - az) - 0.12f); }
-                    if (l < 0.055f) c = line;
                     // Wear: the paint has gone where people play and where the slab has cracked.
                     float n = Mathf.PerlinNoise(X * 0.35f + 40f, Z * 0.35f + 9f), f = Mathf.PerlinNoise(X * 2.7f + 3f, Z * 2.7f + 71f), g = Mathf.PerlinNoise(X * 13f, Z * 13f);
-                    float worn = Mathf.Clamp01((n * 0.6f + f * 0.4f - 0.60f) * 5f) * (inside ? 0.55f : 0f);
+                    float worn = Mathf.Clamp01((n * 0.6f + f * 0.4f - 0.64f) * 3f) * (inside ? 0.28f : 0f);
                     // The slab under the paint was poured in 4 m squares; the joints show faintly.
                     float joint = Mathf.Min(Mathf.Abs(Mathf.Repeat(X + 2f, 4f) - 2f), Mathf.Abs(Mathf.Repeat(Z + 2f, 4f) - 2f));
-                    c = Color.Lerp(c, bare, worn); if (joint < 0.018f && l > 0.055f) c *= 0.86f;
+                    c = Color.Lerp(c, bare, worn); if (joint < 0.018f) c *= 0.88f; c = Color.Lerp(line, c, Mathf.Clamp01((l - 0.055f) / m + 0.5f));
                     c *= 0.90f + 0.12f * f + 0.08f * g; c.a = 1f; px[y * W + x] = c;
                 }
             var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { anisoLevel = 8, wrapMode = TextureWrapMode.Clamp, name = "Court" };

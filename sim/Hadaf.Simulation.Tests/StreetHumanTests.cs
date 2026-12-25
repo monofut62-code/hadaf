@@ -66,5 +66,32 @@ namespace Hadaf.Sim.Tests
             Assert.GreaterOrEqual(wins[0], 30, "easy lets him win"); Assert.That(wins[1], Is.InRange(8, 28), "normal is a real match"); Assert.Greater(margin[2], -6.0, "hard is hard, not a massacre");
             Assert.Greater(margin[0], margin[1]); Assert.Greater(margin[1], margin[2]);
         }
+
+        /// After a goal the scorer celebrates and at least two mates join him; a press cuts it short, and leaving it alone does not.
+        [TestCase(false)] [TestCase(true)] public void After_a_goal_they_celebrate_and_a_press_skips_it(bool press)
+        {
+            var kinds = new HashSet<int>(); int goals = 0;
+            for (ulong seed = 1; seed <= 12; seed++)
+            {
+                var m = new StreetMatch(seed, new StreetTuning(), true); var man = new OrdinaryPerson((int)seed); int ticks = 0, joined = 0; bool scorer = false;
+                for (int t = 0; t < 60 * 60 && m.Phase != StreetPhase.Over; t++)
+                {
+                    bool goal = m.Phase == StreetPhase.Goal;
+                    m.Step(!goal ? man.Play(m) : StreetInput.From(0f, 0f, press && ticks > 50 && ticks % 2 == 0 ? StreetButtons.Pass : StreetButtons.None), default);
+                    if (m.Phase == StreetPhase.Goal)
+                    {
+                        ticks++; if (m.Scorer < 0) continue; int side = m.Players[m.Scorer].Side;
+                        scorer |= m.Players[m.Scorer].Act == StreetAct.Celebrate; joined = Math.Max(joined, m.Players.Count(q => q.Side == side && q.Id != m.Scorer && q.Act == StreetAct.Celebrate));
+                    }
+                    else if (goal)
+                    {
+                        goals++; kinds.Add(m.Party); Assert.IsTrue(scorer, $"seed {seed}: the scorer celebrates");
+                        if (press) Assert.Less(ticks, 60, "a press ends it"); else { Assert.GreaterOrEqual(ticks, 170, "it runs its length"); Assert.GreaterOrEqual(joined, 2, $"seed {seed}: mates join"); }
+                        ticks = joined = 0; scorer = false;
+                    }
+                }
+            }
+            TestContext.WriteLine($"goals {goals}, celebrations {string.Join(" ", kinds.OrderBy(k => k))}"); Assert.Greater(goals, 10); Assert.GreaterOrEqual(kinds.Count, 4, "not always the same one");
+        }
     }
 }

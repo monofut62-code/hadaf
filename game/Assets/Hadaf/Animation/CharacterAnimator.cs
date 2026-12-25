@@ -15,7 +15,7 @@ namespace Hadaf.Animation
     /// Time is game time: the view calls Advance(dt) with the simulation time that passed since the last frame
     /// (the graph is evaluated manually), so the gait matches the body at any simulation speed (replays, autoplay).
     [RequireComponent(typeof(Animator))]
-    public sealed class CharacterAnimator : MonoBehaviour
+    public sealed partial class CharacterAnimator : MonoBehaviour
     {
         const float MoveThreshold = 0.15f;   // m/s: below this the character stands
         const float DirectionFade = 0.20f;   // s: cross-fade between forward/backward/strafe
@@ -67,7 +67,7 @@ namespace Hadaf.Animation
                 _clips[i].SetApplyFootIK(false);
                 _graph.Connect(_clips[i], 0, _mixer, i);
             }
-            Bones(); _headFront = Quaternion.Inverse(_head.rotation) * transform.rotation;      // the bind pose looks straight ahead
+            Bones(); BindLimbs(); _headFront = Quaternion.Inverse(_head.rotation) * transform.rotation;      // the bind pose looks straight ahead
             _dirWeight[0] = 1f;
             _phase = Random.value; if (Fluid) _idleTime = _phase * 7f;                         // presentation only: players do not step in unison
             _graph.Play();
@@ -298,10 +298,10 @@ namespace Hadaf.Animation
                 _top.SetInputWeight(0, 1f - _actionWeight); _top.SetInputWeight(1, _actionWeight * _swap); _top.SetInputWeight(2, _actionWeight * (1f - _swap));
             }
             _graph.Evaluate(0f);
-            if (Fluid) { Posture(dt, 1f - _actionWeight); Twist(_twist * (1f - _actionWeight)); Look(dt); Settle(dt); }
+            if (Fluid) { Posture(dt, 1f - _actionWeight); Twist(_twist * (1f - _actionWeight)); Swing(dt, 1f - _actionWeight); Puppet(); Look(dt); Settle(dt); }
             Reach(0, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand); Reach(1, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
             if (!UseFootLock || _footLock == null) return;
-            if (_actionWeight > 0f) _footLock.Reset(); else _footLock.Step(dt, Rate);
+            if (_actionWeight > 0f || Pose.Legs > 0f) _footLock.Reset(); else _footLock.Step(dt, Rate);
         }
 
         void OnDestroy()

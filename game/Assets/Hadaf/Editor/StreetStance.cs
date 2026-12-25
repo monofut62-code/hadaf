@@ -53,5 +53,35 @@ namespace Hadaf.EditorTools
             catch (Exception e) { Debug.LogException(e); }
             if (Application.isBatchMode) EditorApplication.Exit(code);
         }
+
+        /// Every celebration, eight moments of it: captures/tmp/party.png
+        public static void Party()
+        {
+            int code = 1;
+            try
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); var (body, looks) = StreetPlayers.Load(); var set = AssetDatabase.LoadAssetAtPath<CharacterSet>(CharacterLabSetup.SetPath);
+                var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.intensity = 1.5f; sun.transform.rotation = Quaternion.Euler(42f, 145f, 0f); RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.5f, 0.5f, 0.56f); var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); floor.transform.localScale = Vector3.one * 4f;
+                var cam = new GameObject("Cam").AddComponent<Camera>(); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.6f, 0.68f); cam.fieldOfView = 26f; const int W = 200, H = 230, Cols = 9; int[] kinds = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 20, 21, 22 };
+                var rt = new RenderTexture(W, H, 24) { antiAliasing = 4 }; cam.targetTexture = rt; var sheet = new Texture2D(W * Cols, H * kinds.Length, TextureFormat.RGB24, false); var tile = new Texture2D(W, H, TextureFormat.RGB24, false);
+                for (int r = 0; r < kinds.Length; r++)
+                {
+                    int who = 1 + r % 9; if (who == 5) who = 2; var go = UnityEngine.Object.Instantiate(body);
+                    foreach (var s in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { if (s.name != "Body" && s.name != "Head_" + who && s.name != "Hair_" + who) { UnityEngine.Object.DestroyImmediate(s.gameObject); continue; } s.sharedMaterial = looks[who]; s.forceMatrixRecalculationPerRender = true; }
+                    var a = go.AddComponent<CharacterAnimator>(); a.Fluid = true; a.Init(set); var v = kinds[r] >= 10 && kinds[r] < 13 ? Vector3.forward * 7f : Vector3.zero; for (int i = 0; i < 60; i++) { a.SetVelocity(v); a.Advance(1f / 60f); }
+                    for (int c = 0; c < Cols; c++)
+                    {
+                        // The last picture is the side of the one before it.
+                        for (int i = 0; i < 12 && c < Cols - 1; i++) { bool legs = Hadaf.Street.StreetParty.Show(a.Pose, kinds[r], (c * 12 + i) / 60f, 0); a.Pose.Legs = Mathf.MoveTowards(a.Pose.Legs, legs ? 1f : 0f, 0.11f); a.Pose.Arms = Mathf.MoveTowards(a.Pose.Arms, 1f, 0.11f); a.SetVelocity(v); a.SetLook(new Vector3(0f, 2f, 7f), 0.85f); a.Advance(1f / 60f); }
+                        cam.transform.position = Quaternion.Euler(0f, c == Cols - 1 ? 90f : 18f, 0f) * new Vector3(0f, 1.3f, 5.6f); cam.transform.LookAt(new Vector3(0f, 1.05f, 0f)); cam.Render(); if (r == 0 && c == 0) cam.Render();
+                        RenderTexture.active = rt; tile.ReadPixels(new Rect(0, 0, W, H), 0, 0); RenderTexture.active = null; sheet.SetPixels32(W * c, H * (kinds.Length - 1 - r), W, H, tile.GetPixels32());
+                    }
+                    UnityEngine.Object.DestroyImmediate(go);
+                }
+                File.WriteAllBytes(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "captures", "tmp", "party.png")), sheet.EncodeToPNG()); code = 0;
+            }
+            catch (Exception e) { Debug.LogException(e); }
+            if (Application.isBatchMode) EditorApplication.Exit(code);
+        }
     }
 }

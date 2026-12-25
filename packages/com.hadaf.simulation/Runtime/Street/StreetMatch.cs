@@ -126,7 +126,12 @@ namespace Hadaf.Sim.Street
                     break;
                 case StreetPhase.Goal:
                     foreach (var p in Players) { Celebrate(p); Steer(p); }
+                    // Whoever has seen enough presses, and they kick off.
+                    for (int s = 0; s < 2; s++) if (_human[s] && PhaseTicks > T.SkipTicks && (_in[s].Held & ~_prev[s] & (StreetButtons.Pass | StreetButtons.Shoot | StreetButtons.Skill)) != 0) PhaseTicks = T.GoalTicks;
                     if (PhaseTicks >= T.GoalTicks) { if (Golden) Finish(Score[0] > Score[1] ? 0 : 1); else SetKickOff(); }
+                    break;
+                case StreetPhase.Over:
+                    if (Winner < 2) foreach (var p in Players) if (p.Side == Winner && !p.Keeper && p.Act == StreetAct.None && PhaseTicks < 150) { if (p.Id == Hero) Show(p); else Gather(p, Players[Hero]); }
                     break;
             }
             _prev[0] = side0.Held; _prev[1] = side1.Held;
@@ -153,11 +158,43 @@ namespace Hadaf.Sim.Street
 
         void Finish(int winner) { Winner = winner; Phase = StreetPhase.Over; PhaseTicks = 0; Say(StreetEventType.FullTime, winner, -1); }
 
+        /// How the scorer celebrates: 0 a slide on his knees, 1 arms folded and a cold stare, 2 a leap with a turn, 3 a somersault, 4 a dance, 5 a hand to the ear.
+        public int Party { get; private set; }
+        public const int Parties = 6;
+
+        /// The scorer runs to the near side, where he is seen, and does his piece; his side comes to him; the others stand about.
         void Celebrate(StreetPlayer p)
         {
-            int side = Scorer < 0 ? 0 : Players[Scorer].Side;
-            if (p.Id == Scorer) { p.Move = (new Vec3(Dir(side) * (HalfLength - 4f), 0f, p.Pos.Z >= 0 ? HalfWidth - 1.5f : 1.5f - HalfWidth) - p.Pos).Flat; if (p.Move.LengthSq > 1f) p.Move = p.Move.Normalized; else p.Move = Vec3.Zero; }
-            else if (p.Side == side && !p.Keeper && Scorer >= 0) { var d = (Players[Scorer].Pos - p.Pos).Flat; if (d.Length > 1.8f) p.Move = d.Normalized; }
+            if (Scorer < 0 || p.Act != StreetAct.None) return;
+            var s = Players[Scorer];
+            if (p.Id == Scorer)
+            {
+                float l = Show(p);
+                if (PhaseTicks >= T.PartyTicks || l < 0.8f && PhaseTicks > 12) { Begin(p, StreetAct.Celebrate, T.GoalTicks, Party == 0 && p.Vel.Length > 2f ? p.Vel.Flat.Normalized : new Vec3(0f, 0f, -1f)); p.Kind = Party; }
+            }
+            else if (p.Side == s.Side && !p.Keeper)
+            {
+                float l = Gather(p, s); int n = p.Id % PerSide;
+                if (s.Act == StreetAct.Celebrate && l < 0.7f) { Begin(p, StreetAct.Celebrate, T.GoalTicks, ((s.Pos - p.Pos).Flat.Normalized * 0.7f + new Vec3(0f, 0f, -1f)).Normalized); p.Kind = Parties + (n + Party) % 3; }
+            }
+        }
+
+        /// The man the winners gather round at the end: whoever scored last, if he is one of theirs.
+        public int Hero => Winner < 0 || Winner > 1 ? -1 : Scorer >= 0 && Players[Scorer].Side == Winner && Scorer % PerSide != 0 ? Scorer : Winner * PerSide + 4;
+
+        /// He runs to the near side, where he is seen; returns how far he still has to go.
+        float Show(StreetPlayer p)
+        {
+            var d = (new Vec3(Clamp(p.Pos.X, 7f - HalfLength, HalfLength - 7f) + p.Forward.X * 0.5f, 0f, 3.2f - HalfWidth) - p.Pos).Flat; float l = d.Length;
+            p.Move = l > 0.6f ? d / l : Vec3.Zero; p.Sprint = l > 2f; return l;
+        }
+
+        /// The others come round him in a half circle, open to the camera.
+        float Gather(StreetPlayer p, StreetPlayer hero)
+        {
+            int n = 0; for (int i = p.Side * PerSide + 1; i < p.Id; i++) if (i != hero.Id) n++;
+            float a = MathF.PI * (0.12f + 0.38f * n); var d = (Inside(hero.Pos + new Vec3(MathF.Cos(a), 0f, MathF.Sin(a)) * 2.3f, 0.6f) - p.Pos).Flat; float l = d.Length;
+            p.Move = l > 1f ? d / l : l > 0.2f ? d : Vec3.Zero; p.Sprint = l > 3f; return l;
         }
 
         // ------------------------------------------------------------------ the human's hands
@@ -277,7 +314,7 @@ namespace Hadaf.Sim.Street
         // ------------------------------------------------------------------ kicks
         Vec3 Lead(StreetPlayer from, StreetPlayer to)
         {
-            float t = Vec3.Distance(from.Pos, to.Pos) / 15.5f;
+            float t = Vec3.Distance(from.Pos, to.Pos) / 17.5f;
             return Inside(to.Pos + to.Vel * (t * 0.8f), 0.7f);
         }
 
@@ -571,6 +608,8 @@ namespace Hadaf.Sim.Street
                     float off = p.ActAt.Z - p.Pos.Z, need = Math.Max(0f, Math.Abs(off) - (p.Act == StreetAct.Dive ? 0.72f : 0f)); int left = Math.Max(1, p.ActHit - Tick);
                     want = Tick <= p.ActHit ? new Vec3(0f, 0f, Math.Sign(off) * Math.Min(need * Hz / left, p.Act == StreetAct.Dive ? T.KeeperDive : 3.5f)) : p.Vel * 0.9f; grip = 2f; break;
                 }
+                // On his knees he slides on; for the rest he stands where he is.
+                case StreetAct.Celebrate: want = Vec3.Zero; grip = p.Kind == 0 ? 0.17f : 0.6f; break;
                 case StreetAct.Catch: want = Vec3.Zero; grip = p.Kind == 1 ? 0.3f : 1f; break;
                 case StreetAct.Shoot: want = p.Move * (T.Run * 0.45f); break;
                 case StreetAct.Pass: want = _held ? Vec3.Zero : p.Move * (T.Run * 0.85f); break;
@@ -594,6 +633,7 @@ namespace Hadaf.Sim.Street
             bool watch = !p.Keeper && p.Act == StreetAct.None && !p.Sprint && Owner >= 0 && Players[Owner].Side != p.Side && Vec3.Distance(p.Pos, Ball.Pos.Flat) < 6f;
             Vec3 look = watch || p.Act == StreetAct.Stumble || p.Act == StreetAct.Dive || p.Act == StreetAct.Save || p.Keeper && Owner != p.Id ? Ball.Pos - p.Pos : p.Act != StreetAct.None ? p.ActDir
                       : p.Move.LengthSq > 0.03f && (Owner == p.Id || p.Vel.Length > 2.2f) ? p.Move : Owner == p.Id ? p.Forward : Ball.Pos - p.Pos;
+            if (Phase == StreetPhase.Over && p.Side == Winner && p.Vel.Length < 1f) look = new Vec3(0f, 0f, -1f);
             if (look.Flat.LengthSq < 1e-4f) return;
             float to = MathF.Atan2(look.Z, look.X), d = Wrap(to - p.Heading), step = T.TurnRate * Dt;
             p.Heading = Wrap(p.Heading + Clamp(d, -step, step));
@@ -613,9 +653,9 @@ namespace Hadaf.Sim.Street
         void Catch(StreetPlayer p)
         {
             int kind = p.Act == StreetAct.Dive ? 1 : p.Act == StreetAct.Save ? 2 : 0, hit = kind == 0 ? Tick : p.ActHit; var at = kind == 0 ? Ball.Pos : p.ActAt;
-            int ticks = kind == 1 ? 58 : kind == 2 ? 30 : 34;
+            int ticks = kind == 1 ? 50 : kind == 2 ? 24 : 26;
             Begin(p, StreetAct.Catch, ticks, p.Forward); p.Kind = kind; p.ActHit = hit; p.ActAt = at; _held = true;
-            _holdUntil = Tick + ticks + 6; Say(StreetEventType.Catch, p.Side, p.Id);
+            _holdUntil = Tick + ticks + 3; Say(StreetEventType.Catch, p.Side, p.Id);
         }
 
         void MoveBall()
@@ -660,6 +700,8 @@ namespace Hadaf.Sim.Street
             Scorer = _lastKicker >= 0 && Players[_lastKicker].Side == side ? _lastKicker : _shotBy >= 0 && Players[_shotBy].Side == side && Tick - _shotTick < 3 * Hz ? _shotBy : -1;
             Give(side, _kickOneTouch && Scorer >= 0 ? T.HOneTouchGoal : T.HGoal);
             Phase = StreetPhase.Goal; PhaseTicks = 0; _kickOffSide = 1 - side; PassTo = -1; _pendTick = -1;
+            // Not the same one twice running.
+            Party = (Party + 1 + (Tick / 7 + Math.Max(0, Scorer)) % (Parties - 1)) % Parties;
             Say(StreetEventType.Goal, side, Scorer, worth);
             foreach (var p in Players) if (p.Side == side && !p.Keeper) p.Act = StreetAct.None;
         }

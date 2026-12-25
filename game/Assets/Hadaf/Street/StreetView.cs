@@ -2,6 +2,7 @@ using Hadaf.Animation;
 using Hadaf.Presentation;
 using Hadaf.Sim;
 using Hadaf.Sim.Street;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -43,11 +44,11 @@ namespace Hadaf.Street
                 _poses = new StreetPoses(_set); 
                 for (int i = 0; i < StreetMatch.Count; i++)
                 {
-                    var c = Man(i); _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Fluid = true; _a[i].Init(Fitted(c)); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform;
+                    var c = Man(i); _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Fluid = true; _a[i].Init(Fitted(c)); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform; _skin[i] = c.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.sharedMaterial == Looks[i]).ToArray();
                 }
                 BuildBall(); BuildMarks();
             }
-            foreach (var a in _a) a.CutAction();
+            foreach (var a in _a) { a.CutAction(); a.Pose.Legs = a.Pose.Arms = 0f; }
             Capture(); Capture(); _trail.Clear();
         }
 
@@ -153,7 +154,7 @@ namespace Hadaf.Street
                 _lean[i] = Vector3.Lerp(_lean[i], want, 1f - Mathf.Exp(-dt * 14f));
                 float h = Mathf.LerpAngle(_hp[i] * Mathf.Rad2Deg, _hc[i] * Mathf.Rad2Deg, alpha); if (dt <= 0f && _reach[i] == 0f) _turn[i] = h; h = _turn[i] = Mathf.LerpAngle(_turn[i], h, 1f - Mathf.Exp(-dt * 22f));
                 t.localRotation = Quaternion.FromToRotation(Vector3.up, (Vector3.up + _lean[i]).normalized) * Quaternion.Euler(0f, 90f - h, 0f);
-                _poses.Pose(_m, i, s, (float)now, dt, _a[i]); Arms(i, s, (float)now, i == _m.Owner && _m.Held ? Ball.position : ball, dt); _a[i].SetLook(Eyes(i, s, ball), down || s.Act == StreetAct.Stumble ? 0f : 0.85f); _a[i].Low = s.Act == StreetAct.Tackle && s.Kind == 1 || s.Act == StreetAct.Stumble; _a[i].SetVelocity(v); _a[i].Advance(dt);
+                _poses.Pose(_m, i, s, (float)now, dt, _a[i]); Arms(i, s, (float)now, i == _m.Owner && _m.Held ? Ball.position : ball, dt); Mood(i, s, dt); _a[i].SetLook(Eyes(i, s, ball), down || s.Act == StreetAct.Stumble ? 0f : 0.85f); _a[i].Low = s.Act == StreetAct.Tackle && s.Kind == 1 || s.Act == StreetAct.Stumble; _a[i].SetVelocity(v); _a[i].Advance(dt);
             }
             Ball.localPosition = ball;
             if (dt > 0f && !_m.Held)
@@ -192,22 +193,52 @@ namespace Hadaf.Street
         /// Eyes on the ball; the man who has it looks up at the goal, and down at it now and then.
         Vector3 Eyes(int i, StreetPlayer p, Vector3 ball)
         {
+            if (p.Act == StreetAct.Celebrate && (i == _m.Scorer || p.Kind >= StreetParty.Mates)) return i == _m.Scorer ? _p[i].position + new Vector3(0f, 2.1f, -7f) : _p[_m.Scorer].position + Vector3.up * 1.5f;
+            if (_m.Phase == StreetPhase.Over && p.Side == _m.Winner) return _p[i].position + new Vector3(0f, 2.4f, -7f);
+            if (_m.Phase == StreetPhase.Goal && _m.Scorer >= 0 && p.Side != _m.Players[_m.Scorer].Side || _m.Phase == StreetPhase.Over) return _p[i].position + _p[i].forward * 2.5f;
             if (_m.Phase == StreetPhase.Goal && i == _m.Scorer) return _p[i].position + _p[i].forward * 5f + Vector3.up * 2.4f;
             if (_m.Owner != i || _m.Held || p.Act != StreetAct.None) return ball;
             var up = _p[i].position + _p[i].forward * 7f + Vector3.up * 1.2f; return Vector3.Lerp(ball + _p[i].forward * 0.8f, up, Mathf.SmoothStep(0f, 1f, Mathf.PingPong(_m.Tick * 0.022f + i, 1f) * 2f - 0.3f));
         }
 
-        /// Arms: a keeper's go to the ball as it arrives and stay on it while he has it; a scorer's go up.
+        /// Joy and gloom, and in play an arm out: for balance in a turn or a dodge, between the ball and the man who wants it.
+        void Mood(int i, StreetPlayer p, float dt)
+        {
+            var a = _a[i]; int kind = StreetParty.Of(_m, p, out float t); bool legs = kind >= 0 && StreetParty.Show(a.Pose, kind, t, i);
+            a.Pose.Legs = Mathf.MoveTowards(a.Pose.Legs, legs ? 1f : 0f, dt * 6.5f); a.Pose.Arms = Mathf.MoveTowards(a.Pose.Arms, kind >= 0 ? 1f : 0f, dt * 6.5f);
+            float l = 0f, r = 0f; var right = _p[i].right;
+            if (p.Act == StreetAct.Skill) l = r = 0.75f;
+            else if (!p.Keeper && p.Act == StreetAct.None && _m.Phase == StreetPhase.Play)
+            {
+                // Turning at speed, the arm on the outside goes out.
+                float turn = Vector3.Dot((_vc[i] - _vp[i]) * StreetMatch.Hz, right) / 40f; if (turn > 0.2f) l = turn; else if (turn < -0.2f) r = -turn;
+                if (_m.Owner >= 0 && (_m.Owner == i || _m.Players[_m.Owner].Side != p.Side))
+                    foreach (var q in _m.Players)
+                    {
+                        if (q.Side == p.Side || _m.Owner != i && q.Id != _m.Owner) continue; var to = U(q.Pos - p.Pos); float d = to.magnitude; if (d > 1.9f || d < 0.05f) continue; float near = Mathf.InverseLerp(1.9f, 1.0f, d), s = Vector3.Dot(to / d, right);
+                        // With it, the arm on his side; without it, low and ready, both.
+                        if (_m.Owner == i) { if (s > 0f) r = Mathf.Max(r, near * s * 0.9f); else l = Mathf.Max(l, -near * s * 0.9f); } else l = r = Mathf.Max(l, 0.55f * near);
+                    }
+            }
+            a.SetWide(Mathf.Clamp01(l), Mathf.Clamp01(r));
+        }
+
+        /// The camera does not look out of somebody's chest: whoever is on top of it is not drawn.
+        /// In a party nor is an opponent who stands before the man of the moment (`star`).
+        public void Clear(Vector3 eye, int star = -1)
+        {
+            for (int i = 0; i < StreetMatch.Count; i++) { var d = eye - _p[i].position; float up = Mathf.Max(0f, d.y - 1.8f); d.y = 0f; bool show = d.sqrMagnitude + up * up > 1.5f * 1.5f;
+                if (star >= 0 && i != star) { Vector3 to = _p[star].position - eye, at = _p[i].position - eye; to.y = at.y = 0f; float k = Vector3.Dot(at, to) / Mathf.Max(0.1f, to.sqrMagnitude); if (k < 0.93f && (at - to * Mathf.Max(0f, k)).magnitude < (_m.Players[i].Side == _m.Players[star].Side ? 0.7f : 1.3f)) show = false; }
+                if (show == _shown[i]) continue; _shown[i] = show; foreach (var r in _skin[i]) r.enabled = show; }
+        }
+        readonly bool[] _shown = Enumerable.Repeat(true, StreetMatch.Count).ToArray(); readonly Renderer[][] _skin = new Renderer[StreetMatch.Count][];
+
+        /// Arms: a keeper's go to the ball as it arrives and stay on it while he has it.
         void Arms(int i, StreetPlayer p, float tick, Vector3 ball, float dt)
         {
             var a = _a[i]; var t = _p[i]; bool has = _m.Owner == i && _m.Held; float want = 0f; Vector3 l = Vector3.zero, r = Vector3.zero;
             if (has) { want = p.Act == StreetAct.Pass ? 0f : 0.9f; l = ball - t.right * 0.12f; r = ball + t.right * 0.12f; }
             else if ((p.Act == StreetAct.Dive || p.Act == StreetAct.Save) && tick > p.ActHit - 9 && tick < p.ActHit + 7 && Vector3.Distance(ball, (a.Shoulder(0) + a.Shoulder(1)) * 0.5f) < 1.1f) { want = 0.85f; l = ball - t.right * 0.07f; r = ball + t.right * 0.07f; }
-            else if (_m.Phase == StreetPhase.Goal && _m.Scorer >= 0 && p.Side == _m.Players[_m.Scorer].Side && !p.Keeper && p.Act == StreetAct.None)
-            {
-                want = i == _m.Scorer ? 1f : 0.8f; float sway = Mathf.Sin(tick * 0.16f + i * 2f) * 0.12f; var up = t.up * (0.56f + sway * 0.4f);
-                l = a.Shoulder(0) + up - t.right * (0.22f - sway); r = a.Shoulder(1) + up + t.right * (0.22f + sway);
-            }
             _reach[i] = Mathf.MoveTowards(_reach[i], want, dt * (want > 0f ? 9f : 6f)); if (want > 0f) { _lt[i] = l; _rt[i] = r; }
             a.SetReach(0, _lt[i], _reach[i]); a.SetReach(1, _rt[i], _reach[i]);
         }

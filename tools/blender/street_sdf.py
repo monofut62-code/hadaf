@@ -189,7 +189,7 @@ def arms(m):
 
 
 def hands(m):
-    """A loose hand, thumb forward, fingers a little curled. fr: its frame (down the hand, forward, to the palm)."""
+    """A runner's hand: loosely closed, thumb forward. fr: its frame (down the hand, forward, to the palm)."""
     f = np.array([0, -1.0, 0])
     pal = np.cross(D, f)                                                                # to the body
     pal = pal / np.linalg.norm(pal)
@@ -204,10 +204,10 @@ def hands(m):
     d = smin(d, cone(m, P(0.035, -0.016, 0.001), P(0.078, -0.022, 0.002), 0.021, 0.0155, 0.80, pal), 0.02)
     d = smin(d, egg(m, P(0.040, 0.026, 0.012), [0.020, 0.020, 0.026]), 0.015)          # ball of the thumb
     for b, ln, k in ((0.028, 0.072, 0.0), (0.0095, 0.080, 0.002), (-0.0095, 0.074, 0.004), (-0.0275, 0.058, 0.007)):
-        a0, a1, a2, a3 = P(0.080, b, 0.0), P(0.080 + ln * 0.46, b * 1.06, 0.006 + k), P(0.080 + ln * 0.78, b * 1.05, 0.018 + k * 1.6), P(0.080 + ln * 0.97, b * 1.02, 0.032 + k * 2)
+        a0, a1, a2, a3 = P(0.080, b, 0.0), P(0.080 + ln * 0.42, b * 1.02, 0.012 + k), P(0.080 + ln * 0.62, b * 0.98, 0.033 + k), P(0.080 + ln * 0.56, b * 0.95, 0.052 + k)
         fin = chain(m, [a0, a1, a2, a3], [0.0102, 0.0096, 0.0088, 0.0076], 0.004)
         d = smin(d, fin, 0.006)
-    th = chain(m, [P(0.022, 0.026, 0.010), P(0.052, 0.050, 0.020), P(0.080, 0.056, 0.027), P(0.102, 0.053, 0.033)], [0.0145, 0.0125, 0.0108, 0.0088], 0.006)
+    th = chain(m, [P(0.022, 0.026, 0.010), P(0.050, 0.046, 0.024), P(0.076, 0.047, 0.036), P(0.096, 0.036, 0.045)], [0.0145, 0.0125, 0.0108, 0.0088], 0.006)
     return smin(d, th, 0.010)
 
 

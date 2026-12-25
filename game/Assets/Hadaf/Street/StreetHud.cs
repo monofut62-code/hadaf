@@ -86,7 +86,7 @@ namespace Hadaf.Street
             if (m.ReadySide >= 0) { _call.text = m.ReadySide == 0 ? _loc.Format("street.ready.us", ("ignite", Bidi.Isolate(Press("ignite")))) : _loc.Get("street.ready.them"); _call.style.color = m.ReadySide == 0 ? Color.Lerp(StreetView.Us, Color.white, pulse) : new Color(1f, 0.6f, 0.55f); }
             _popAge += dt; bool pop = playing && _popKey != null && _popAge < _popLife; _pop.style.display = pop ? DisplayStyle.Flex : DisplayStyle.None;
             if (!pop) return;
-            bool big = _popLife >= 1.5f; _pop.style.top = !big ? 146 : _popKey == "street.pop.ignite" ? 760 : 300; _pop.style.fontSize = big ? 120 : 62; _pop.text = _loc.Get(_popKey); float grow = 1f + 0.5f * Mathf.Exp(-_popAge * 16f), fade = Mathf.Clamp01((_popLife - _popAge) / 0.25f); _pop.style.scale = new Scale(Vector3.one * grow); var c2 = _popColour; c2.a = fade; _pop.style.color = c2; _pop.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f, fade);
+            bool big = _popLife >= 1.5f; _pop.style.top = !big ? 146 : _popKey == "street.pop.golden" ? 300 : 800; _pop.style.fontSize = big ? 120 : 62; _pop.text = _loc.Get(_popKey); float grow = 1f + 0.5f * Mathf.Exp(-_popAge * 16f), fade = Mathf.Clamp01((_popLife - _popAge) / 0.25f); _pop.style.scale = new Scale(Vector3.one * grow); var c2 = _popColour; c2.a = fade; _pop.style.color = c2; _pop.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f, fade);
         }
 
         // ------------------------------------------------------------------ panels

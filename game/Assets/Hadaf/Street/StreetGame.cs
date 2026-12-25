@@ -25,9 +25,9 @@ namespace Hadaf.Street
         void Awake()
         {
             _hands = new StreetControls(); LookSettings.DefaultQuality = "high"; Cam.gameObject.AddComponent<LookSettings>(); QualitySettings.vSyncCount = 1;
-            // Everything that casts a shadow is within 60 m: two sharp cascades instead of four over 120 m.
-            if (QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) { urp.shadowDistance = 60f; urp.shadowCascadeCount = 2; }
+            // Everything that casts a shadow is within 48 m: two sharp cascades instead of four over 120 m.
             var a = CommandLine.Current; _demo = a.Has("demo"); _level = Mathf.Clamp((int)a.Get("level", PlayerPrefs.GetInt("street.level", 1)), 0, 2); _shots = a.Get("shots", null); if (string.IsNullOrEmpty(_shots)) _shots = null; else Directory.CreateDirectory(_shots);
+            if (QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) { urp.shadowDistance = 48f; urp.shadowCascadeCount = 2; }
             _minutes = PlayerPrefs.GetInt("street.minutes", 1); _light = Mathf.Clamp((int)a.Get("light", PlayerPrefs.GetInt("street.light", 0)), 0, 2); _ui = a.Get("ui", null); if (string.IsNullOrEmpty(_ui)) _ui = null; else Directory.CreateDirectory(_ui); Hud.Press = _hands.Name; NewMatch(); Light();
             _screen = _shots != null ? Screen.Play : Screen.Title;
             if (_shots != null && a.Has("film")) { Time.captureDeltaTime = 1f / StreetMatch.Hz; QualitySettings.vSyncCount = 0; _film = gameObject.AddComponent<StreetFilm>(); _film.Dir = _shots; }
@@ -93,6 +93,8 @@ namespace Hadaf.Street
 
         void Result()
         {
+            // They go on celebrating behind it.
+            _acc += Mathf.Min(Time.unscaledDeltaTime, 0.1f); const double tick = 1.0 / StreetMatch.Hz; while (_acc >= tick) { _acc -= tick; _m.Step(default, default); View.Capture(); }
             bool ok = Pick(2, out _); Hud.Menu(Hud.Outcome(_m), Hud.Score(_m), Hud.Stats(_m), _row, (Hud.Text("street.menu.again"), null), (Hud.Text("street.menu.home"), null));
             if (ok && _row == 0) { NewMatch(); Go(); } else if (ok || _hands.Back) Open(Screen.Title);
         }
@@ -130,7 +132,7 @@ namespace Hadaf.Street
 
         // ------------------------------------------------------------------ the goal again
         // The match is a pure function of its seed and what was pressed: a second one, some seconds behind, is the replay.
-        const int Lag = 205, From = 96; StreetMatch _past; readonly Queue<StreetInput> _tape = new Queue<StreetInput>(); int _seenPast, _left, _angle; float _t;
+        const int Lag = 240, From = 160; StreetMatch _past; readonly Queue<StreetInput> _tape = new Queue<StreetInput>(); int _seenPast, _left, _angle; float _t;
 
         void Remember(StreetInput i) { _tape.Enqueue(i); if (_tape.Count > Lag) _past.Step(_tape.Dequeue(), default); _seenPast = _past.Events.Count; }
 
@@ -139,7 +141,7 @@ namespace Hadaf.Street
         void Again(float real)
         {
             // At full pace up to the strike, then slowly, to see it go in.
-            bool flying = _past.Owner < 0 && _past.Ball.Vel.Length > 15f; _speed = Mathf.MoveTowards(_speed, flying ? 0.32f : 0.72f, real * 4f); _acc += real * _speed; _t += real; const double tick = 1.0 / StreetMatch.Hz;
+            bool flying = _past.Owner < 0 && _past.Ball.Vel.Length > 15f; _speed = Mathf.MoveTowards(_speed, flying ? 0.34f : 0.85f, real * 4f); _acc += real * _speed; _t += real; const double tick = 1.0 / StreetMatch.Hz;
             while (_acc >= tick && _left > 0)
             {
                 _acc -= tick; _left--; _past.Step(_tape.Dequeue(), default); View.Capture();
@@ -159,7 +161,7 @@ namespace Hadaf.Street
                 case 1: at = Vector3.Lerp(ball, new Vector3(g * (hl - 5f), 0.8f, 0f), 0.35f); from = new Vector3(g * (hl + 2.1f), 1.9f, Mathf.Clamp(-ball.z * 0.25f, -1.2f, 1.2f)); fov = 58f; break;
                 default: at = Vector3.Lerp(ball, new Vector3(g * hl, 1f, 0f), 0.45f); from = ball + new Vector3(-g * 5.5f, 2.3f, ball.z > 0f ? -1.8f : 1.8f); from.z = Mathf.Clamp(from.z, -_m.HalfWidth + 0.5f, _m.HalfWidth - 0.5f); from.x = Mathf.Clamp(from.x, -hl + 0.5f, hl - 0.5f); from.y = 2.4f; fov = 50f; break;
             }
-            at.y = Mathf.Max(0.7f, at.y); float k = _t < 0.05f ? 1f : 1f - Mathf.Exp(-dt * 5f); _from = Vector3.Lerp(_from, from, k); _to = Vector3.Lerp(_to, at, k); Cam.transform.SetPositionAndRotation(_from, Quaternion.LookRotation(_to - _from)); Cam.fieldOfView = fov;
+            at.y = Mathf.Max(0.7f, at.y); float k = _t < 0.05f ? 1f : 1f - Mathf.Exp(-dt * 5f); _from = Vector3.Lerp(_from, from, k); _to = Vector3.Lerp(_to, at, k); Cam.transform.SetPositionAndRotation(_from, Quaternion.LookRotation(_to - _from)); Cam.fieldOfView = fov; View.Clear(_from);
         }
         Vector3 _from, _to, _goalAt;
 
@@ -185,16 +187,17 @@ namespace Hadaf.Street
 
         void Advance(float real)
         {
-            _latched |= Buttons(); _slow = Mathf.Max(0f, _slow - real); _speed = Mathf.MoveTowards(_speed, _slow > 0f ? 0.25f : 1f, real * (_slow > 0f ? 30f : 5f));
+            _latched |= Buttons(); _slow = Mathf.Max(0f, _slow - real); _speed = Mathf.MoveTowards(_speed, _slow > 0f ? 0.3f : 1f, real * (_slow > 0f ? 30f : 7f));
             _acc += real * _speed; const double tick = 1.0 / StreetMatch.Hz;
             while (_acc >= tick)
             {
                 _acc -= tick; var s = _hands.Stick(); var now = StreetInput.From(s.x, s.y, _latched | Buttons()); _m.Step(now, default); Remember(now); _latched = 0; View.Capture();
                 for (; _seen < _m.Events.Count; _seen++) On(_m.Events[_seen]);
+                if (_m.Phase == StreetPhase.Goal && (_m.PhaseTicks == 30 || _m.PhaseTicks == 52 || _m.PhaseTicks == 75 || _m.PhaseTicks == 135)) Snap("party" + _m.Party); if (_m.Phase == StreetPhase.Over && (_m.PhaseTicks == 85 || _m.PhaseTicks == 170)) Snap("over");
                 if (_m.Phase == StreetPhase.Goal && _m.PhaseTicks == From && _tape.Count >= Lag && !_film) { Replay(); return; }
             }
-            if (_m.Phase == StreetPhase.Over && (_resultWait += real) > 1.6f) { Open(Screen.Result); if (_shots != null) Report(); }
-            if (_shots != null) { _frames.Add(Time.unscaledDeltaTime); _nextShot -= real; if (_nextShot <= 0f) { _nextShot = 6f; Snap("time"); } }
+            if (_m.Phase == StreetPhase.Over && (_resultWait += real) > (_m.Winner > 1 ? 1.6f : 3.2f)) { Open(Screen.Result); if (_shots != null) Report(); }
+            if (_shots != null) { if (_opened <= 0f) _opened = Time.realtimeSinceStartup; else _frames.Add(Time.unscaledDeltaTime); _nextShot -= real; if (_nextShot <= 0f) { _nextShot = 6f; Snap("time"); } }
         }
 
         void On(StreetEvent e)
@@ -235,24 +238,29 @@ namespace Hadaf.Street
         void Shoot(float dt)
         {
             // From the near side, a little above; it follows the ball and leans toward where the play is going.
-            var ball = View.Ball.position; bool goal = _m.Phase == StreetPhase.Goal && _m.Scorer >= 0; var look = goal ? StreetView.U(_m.Players[_m.Scorer].Pos) : ball + Vector3.ClampMagnitude(new Vector3(_m.Ball.Vel.X, 0f, 0f) * 0.16f, 2.2f); look.y = 0f;
-            _focus = Vector3.Lerp(_focus, look, 1f - Mathf.Exp(-dt * (goal ? 2.5f : 4.5f))); _zoom = Mathf.Lerp(_zoom, goal ? 1f : 0.35f * _lit, 1f - Mathf.Exp(-dt * 3f));
+            var ball = View.Ball.position; int star = _m.Phase == StreetPhase.Over ? _m.Hero : _m.Phase == StreetPhase.Goal ? _m.Scorer : -1; bool goal = star >= 0; var look = goal ? StreetView.U(_m.Players[star].Pos) : ball + Vector3.ClampMagnitude(new Vector3(_m.Ball.Vel.X, 0f, 0f) * 0.16f, 2.2f); look.y = 0f;
+            _focus = Vector3.Lerp(_focus, look, 1f - Mathf.Exp(-dt * (goal ? 5f : 5.5f))); _zoom = Mathf.Lerp(_zoom, goal ? 1f : 0.35f * _lit, 1f - Mathf.Exp(-dt * 3f));
             float hl = _m.HalfLength, x = Mathf.Clamp(_focus.x, -hl + 6.8f, hl - 6.8f), z = _focus.z; if (_screen == Screen.Title) { x = Mathf.Sin(Time.unscaledTime * 0.15f) * 6f; z = 0f; }
             var at = new Vector3(x, 0.4f, z * 0.45f - 0.6f); var from = at + Vector3.Lerp(new Vector3(0f, 7.9f, -11.8f), new Vector3(0f, 4.6f, -8.2f), _zoom); _shake = Mathf.Max(0f, _shake - dt * 0.8f);
-            from += (Vector3)(Random.insideUnitCircle * _shake * 0.5f); Cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from)); _punch = Mathf.Max(0f, _punch - dt * 2.5f); Cam.fieldOfView = 44f + 4f * _punch * _punch;
+            // The party is seen from close by, at the height of a man.
+            _party = Mathf.MoveTowards(_party, goal && _m.PhaseTicks > 14 ? 1f : 0f, goal ? dt * 1.5f : 1f); if (_party > 0f) { float k = Mathf.SmoothStep(0f, 1f, _party); var man = _focus + Vector3.up * 0.95f; at = Vector3.Lerp(at, man, k); from = Vector3.Lerp(from, man + new Vector3(Mathf.Sin(Time.unscaledTime * 0.5f) * 0.7f, 0.75f, -5.6f), k); }
+            View.Clear(from, _party > 0.5f ? star : -1); from += (Vector3)(Random.insideUnitCircle * _shake * 0.5f); Cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from)); _punch = Mathf.Max(0f, _punch - dt * 2.5f); Cam.fieldOfView = 42f + 4f * _punch * _punch;
         }
+
+        float _party, _opened;
 
         // ------------------------------------------------------------------ pictures and numbers for checking
         readonly Dictionary<string, int> _taken = new Dictionary<string, int>();
         void Snap(string what)
         {
-            if (_shots == null) return; _taken.TryGetValue(what, out int n); if (n >= (what == "time" ? 12 : 3)) return; _taken[what] = n + 1; StartCoroutine(Later(what, n));
+            if (_shots == null) return; _taken.TryGetValue(what, out int n); if (n >= (what == "time" ? 12 : what.StartsWith("party") ? 8 : 3)) return; _taken[what] = n + 1; StartCoroutine(Later(what, n));
         }
         System.Collections.IEnumerator Later(string what, int n) { yield return new WaitForSecondsRealtime(what == "goal" || what == "ignite" ? 0.5f : 0.05f); ScreenCapture.CaptureScreenshot(Path.Combine(_shots, $"{what}_{n}.png")); _shotNo++; }
         void Report()
         {
+            string slow = ""; for (int i = 0; i < _frames.Count; i++) if (_frames[i] > 0.05f) slow += $" {i}:{_frames[i] * 1000f:0}";
             _frames.Sort(); float sum = 0f; foreach (var f in _frames) sum += f; float p99 = _frames[(int)(_frames.Count * 0.99f)];
-            File.WriteAllText(Path.Combine(_shots, "report.txt"), $"score {_m.Score[0]}-{_m.Score[1]} frames {_frames.Count} mean_fps {_frames.Count / sum:0.0} p99_ms {p99 * 1000f:0.0} pictures {_shotNo}\n"); Application.Quit();
+            File.WriteAllText(Path.Combine(_shots, "report.txt"), $"score {_m.Score[0]}-{_m.Score[1]} frames {_frames.Count} mean_fps {_frames.Count / sum:0.0} p99_ms {p99 * 1000f:0.0} median_ms {_frames[_frames.Count / 2] * 1000f:0.0} worst_ms {_frames[_frames.Count - 1] * 1000f:0} opened_s {_opened:0.0} pictures {_shotNo} slow_frames{slow}\n"); Application.Quit();
         }
     }
 }

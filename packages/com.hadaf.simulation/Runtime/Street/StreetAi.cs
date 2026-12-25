@@ -149,11 +149,11 @@ namespace Hadaf.Sim.Street
             {
                 if (q.Side == side) continue;
                 float t = Clamp(Vec3.Dot(q.Pos - a, ab) / (len * len), 0.05f, 1f), time = delay + t * len / PassPace;
-                best = Math.Min(best, Vec3.Distance(q.Pos, a + ab * t) - 0.55f - 6f * Math.Max(0f, time - 0.22f));
+                best = Math.Min(best, Vec3.Distance(q.Pos, a + ab * t) - 0.55f - 6.8f * Math.Max(0f, time - 0.22f));
             }
             return best;
         }
-        const float PassPace = 14f;
+        const float PassPace = 16f;
 
         /// How good a shot from there would be, 0 to 1: near, in front of the goal, and nobody in the way.
         float Chance(Vec3 at, int side)
