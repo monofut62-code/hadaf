@@ -1,0 +1,9 @@
+Haiba - الهيبة
+Rooftop football, five a side.
+
+"Free Crowd Cheering Sounds" by Gregor Quendel (www.gregorquendel.com), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), modified (cut, looped, loudness-matched).
+Movement: Mixamo - Soccer Game Pack, Adobe (www.mixamo.com).
+Font: IBM Plex Sans Arabic, IBM Corp., SIL Open Font License 1.1 (https://openfontlicense.org).
+Made with Unity 6, Unity Technologies. Json.NET by James Newton-King, MIT.
+Players, neighbours, roof, pictures and the rest of the sounds were made for this game.
+No real club, player or place is meant.

@@ -568,7 +568,7 @@ namespace Hadaf.Sim.Street
                 }
                 if (d.Act == StreetAct.Tackle)
                 {
-                    if (r > (exposed ? T.ExposedReach : T.TackleReach)) continue;
+                    if (r > (exposed ? T.ExposedReach : T.TackleReach) - (d.Kind == 0 && !exposed && Covered(c, d) ? T.Cover : 0f)) continue;
                     if (immune)
                     {
                         if (!d.TackleFooled) { d.TackleFooled = true; Give(c.Side, T.HFooled); }
@@ -681,7 +681,8 @@ namespace Hadaf.Sim.Street
                 case StreetAct.Shoot: want = p.Move * (T.Run * 0.45f); break;
                 case StreetAct.Pass: want = _held ? Vec3.Zero : p.Move * (T.Run * 0.85f); break;
                 default:
-                    want = p.Move * ((p.Sprint ? T.SprintSpeed : T.Run) * (Owner == p.Id ? T.WithBall : 1f) * (p.Keeper ? 0.92f : Ai[p.Side].Pace));
+                    if (Tick < p.JoltUntil) grip = T.JoltGrip;
+                    want = p.Move * ((p.Sprint ? T.SprintSpeed : T.Run) * (Tick - p.LeanTick < 3 ? Owner == p.Id ? T.LeanCarrier : T.LeanOther : 1f) * (Owner == p.Id ? T.WithBall : 1f) * (p.Keeper ? 0.92f : Ai[p.Side].Pace));
                     // Off the ball he gathers and sheds speed like a man, not like a button.
                     if (p.Id != Controlled[p.Side] && !p.Keeper && Owner != p.Id && p.Id != PassTo && Vec3.Distance(p.Pos, Ball.Pos.Flat) > 2.5f) grip = T.OffBallGrip;
                     break;
@@ -834,10 +835,10 @@ namespace Hadaf.Sim.Street
             float v = p.Vel.Length, stride = (Tick - _gainTick) % 26 / 26f;
             float ahead = p.Act == StreetAct.Skill ? 0.75f : 0.42f + v * (0.035f + 0.05f * MathF.Sin(stride * MathF.PI));
             var dir = p.Act == StreetAct.Skill ? p.ActDir : p.Forward;
-            if (v < 1.5f && p.Act == StreetAct.None && NearestRival(p.Pos, p.Side, out int by) < 1.9f)
+            if (v < 2.2f && p.Act == StreetAct.None && NearestRival(p.Pos, p.Side, out int by) < 1.9f)
             {
                 // Standing with a man on him he keeps the ball on the foot further from him.
-                var to = (Players[by].Pos - p.Pos).Flat; float side = dir.X * to.Z - dir.Z * to.X > 0f ? -1f : 1f, turn = 0.9f * Clamp(0.4f + Vec3.Dot(dir, to.Normalized), 0f, 1f);
+                var to = (Players[by].Pos - p.Pos).Flat; float side = dir.X * to.Z - dir.Z * to.X > 0f ? -1f : 1f, turn = 1.25f * Clamp(0.4f + Vec3.Dot(dir, to.Normalized), 0f, 1f) * Clamp((2.2f - v) / 0.7f, 0f, 1f);
                 float cs = MathF.Cos(turn), sn = MathF.Sin(turn) * side; dir = new Vec3(dir.X * cs - dir.Z * sn, 0f, dir.X * sn + dir.Z * cs);
             }
             at = Inside(p.Pos + dir * ahead, Ball.Radius + 0.02f); at.Y = Ball.Radius;

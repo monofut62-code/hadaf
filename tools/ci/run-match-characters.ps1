@@ -24,12 +24,14 @@ if (-not $SkipBuild) {
 }
 
 Remove-Item -ErrorAction SilentlyContinue "$out\autoplay_ref.txt", "$out\charcheck.txt", "$out\charshot.png", "$out\match_ref.png"
-$p = Start-Process -FilePath $exe -Wait -PassThru -ArgumentList @("-characters", "ref", "-autoplay", "`"$out\autoplay_ref.txt`"",
+$line = @("-characters", "ref", "-autoplay", "`"$out\autoplay_ref.txt`"",
   "-seed", "$Seed", "-halfseconds", "$HalfSeconds", "-record", "`"$out\autoplay_ref.hadafreplay`"", "-shot", "`"$out\match_ref.png`"",
   "-charcheck", "`"$out\charcheck.txt`"", "-charshot", "`"$out\charshot.png`"", "-screen-width", "1280", "-screen-height", "720",
-  "-logFile", "`"$out\autoplay_ref.log`"")
+  "-logFile", "`"$out\autoplay_ref.log`"") -join " "
+& "$PSScriptRoot\hidden.ps1" -Exe $exe -Line $line -Seconds 420   # out of sight: no window on the user's screen
+$code = $LASTEXITCODE
 Get-Content "$out\autoplay_ref.txt", "$out\charcheck.txt" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $_" }
-if ($p.ExitCode -ne 0 -or -not (Select-String -Quiet -Path "$out\autoplay_ref.log" -Pattern "HADAF_CHARACTERS mode=ref model=")) {
+if ($code -ne 0 -or -not (Select-String -Quiet -Path "$out\autoplay_ref.log" -Pattern "HADAF_CHARACTERS mode=ref model=")) {
   Write-Host "autoplay with characters FAILED (or the CharacterSet is missing)"; $fail++
 }
 foreach ($mode in @("capsules", "ref")) {

@@ -29,9 +29,10 @@ namespace Hadaf.Sim.Street
     public enum StreetEventType : byte
     {
         Kick, Shot, Receive, WallBounce, Post, TackleWon, TackleMissed, SkillStart, Beaten, Nutmeg, WallPass, OneTouch,
-        Save, Catch, Goal, HaibaReady, Ignite, IgniteEnd, LastMinute, GoldenGoal, KickOff, FullTime, Block, Sweet, Volley, Lob,
+        Save, Catch, Goal, HaibaReady, Ignite, IgniteEnd, LastMinute, GoldenGoal, KickOff, FullTime, Block, Sweet, Volley, Lob, Bump,
     }
 
+    /// Bump: two opponents run into each other; Player gives way more, Value is the speed they met at.
     /// Value: ball speed for kicks and bounces, goal worth for Goal, haiba gained for the bold moves.
     public struct StreetEvent
     {
@@ -58,6 +59,8 @@ namespace Hadaf.Sim.Street
         internal Vec3 Move, Sway; internal bool Sprint;          // this tick's intent
         internal Vec3 Spot; internal int SpotTick;         // where the AI is heading off the ball
         internal bool TackleFooled;
+        /// Until when a knock keeps him from his full stride, and an opponent is leaning on him; the last tick he was run into.
+        public int JoltUntil { get; internal set; } = -1000; public int LeanTick { get; internal set; } = -1000; internal int BumpTick = -1000;
         internal int StealTicks;
         internal int RunUntil;                             // he has played it and goes on into space for the return
         internal float Guess;                              // keeper: this shot's misjudgement, m
@@ -89,7 +92,9 @@ namespace Hadaf.Sim.Street
         public float TackleSpeed = 7f, SlideSpeed = 9.4f, SlideFrom = 1.55f, TackleReach = 0.95f, ExposedReach = 1.35f, LooseTackle = 0.18f, LooseSlide = 0.5f;
         // bodies: how much of a push the man on the ball takes, how near a defender stands off, how lively the ball comes off a leg and a chest
         /// BodyGap: between two who are not after the ball; DuelGap: with the man who has it; SkillGap: past him in a dodge. Room: how near they come by choice. Settle: how much of a new direction is taken up each tick.
-        public float BodyGap = 0.82f, DuelGap = 0.64f, SkillGap = 0.42f, Room = 2.4f, Settle = 0.30f, CarrierShare = 0.12f, StandOff = 1.40f, LegBounce = 0.45f, ChestBounce = 0.28f, BodyGrip = 0.82f;
+        public float BodyGap = 0.82f, DuelGap = 0.64f, SkillGap = 0.48f, Room = 2.4f, Settle = 0.30f, CarrierShare = 0.12f, StandOff = 1.40f, LegBounce = 0.45f, ChestBounce = 0.28f, BodyGrip = 0.82f;
+        /// A knock: from what closing speed it is felt, ticks of it for each m/s, at most, and what is left of his grip meanwhile. LeanPace: running with a man against him. Cover: how much shorter a foot reaches round a body for the ball.
+        public float BumpFrom = 2.6f, JoltPerSpeed = 2.4f, JoltGrip = 0.45f, LeanCarrier = 0.95f, LeanOther = 0.97f, Cover = 0.20f; public int JoltMost = 13;
         // haiba
         public float HBeaten = 0.22f, HNutmeg = 0.38f, HFooled = 0.16f, HWallPass = 0.24f, HOneTouch = 0.12f, HTackle = 0.10f, HVolley = 0.25f,
                      HSave = 0.09f, HGoal = 0.20f, HOneTouchGoal = 0.30f, HWastePerSecond = 0.07f, HRetreatPerSecond = 0.05f;

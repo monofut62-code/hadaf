@@ -246,6 +246,17 @@ namespace Hadaf.Simulation.Tests
             TestContext.WriteLine($"dives {dives}, quick {inTime}, saves {saves}, held {held} of 40"); Assert.AreEqual(dives, inTime); Assert.Greater(saves, 15); Assert.Greater(held, 0);
         }
 
+        /// Shoulder to shoulder: both feel it, the one who stood more than the one who ran, neither goes through the other, and it is over in a quarter of a second.
+        [Test]
+        public void Two_who_run_into_each_other_feel_it_and_do_not_pass_through()
+        {
+            var m = Started(7, true); var c = m.Players[4]; var d = m.Players[9]; foreach (var p in m.Players) if (p != c && p != d && !p.Keeper) p.Pos = new Vec3(-12f, 0f, p.Id - 5f);
+            c.Pos = new Vec3(0f, 0f, 0f); c.Vel = Vec3.Zero; d.Pos = new Vec3(0.72f, 0f, 0f); d.Vel = new Vec3(-7f, 0f, 0f); float side = 1f, near = 9f;
+            for (int i = 0; i < 12 && !m.Events.Any(e => e.Type == StreetEventType.Bump); i++) { m.Step(None, None); near = Math.Min(near, Vec3.Distance(c.Pos, d.Pos)); side = d.Pos.X - c.Pos.X; }
+            var b = m.Events.First(e => e.Type == StreetEventType.Bump); TestContext.WriteLine($"met at {b.Value:0.0} m/s, {near:0.00} m apart, jolts {c.JoltUntil - m.Tick} and {d.JoltUntil - m.Tick}");
+            Assert.Greater(b.Value, m.T.BumpFrom); Assert.Greater(near, 0.5f); Assert.Greater(side, 0f); Assert.AreEqual(c.Id, b.Player); Assert.LessOrEqual(c.JoltUntil - m.Tick, 15);
+        }
+
         /// Bodies apart, above all in front of goal, and off the ball they run like people: no twitching from one direction to another.
         [Test]
         public void Players_do_not_stand_in_each_other_and_run_smoothly()

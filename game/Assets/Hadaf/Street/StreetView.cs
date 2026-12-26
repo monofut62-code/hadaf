@@ -19,7 +19,7 @@ namespace Hadaf.Street
         public Rooftop Roof { get; private set; }
         /// The rivals' shirts in another colour than the red they are painted in; null: that red.
         public void Kit(Color? c) { for (int i = 5; i < Looks.Length; i++) Looks[i].SetColor("_Kit", c is Color k ? new Color(k.r, k.g, k.b, 1f) : Color.clear); }
-        public Transform Ball { get; private set; }
+        public Transform Ball { get; private set; } public StreetLimbs Limbs { get; private set; }
         StreetMatch _m; CharacterSet _set; readonly Transform[] _p = new Transform[StreetMatch.Count]; readonly CharacterAnimator[] _a = new CharacterAnimator[StreetMatch.Count];
         readonly Vector3[] _prev = new Vector3[StreetMatch.Count + 1], _cur = new Vector3[StreetMatch.Count + 1], _vp = new Vector3[StreetMatch.Count], _vc = new Vector3[StreetMatch.Count], _lean = new Vector3[StreetMatch.Count];
         readonly float[] _hp = new float[StreetMatch.Count], _hc = new float[StreetMatch.Count]; readonly StreetAct[] _was = new StreetAct[StreetMatch.Count];
@@ -46,9 +46,9 @@ namespace Hadaf.Street
                 _poses = new StreetPoses(_set); 
                 for (int i = 0; i < StreetMatch.Count; i++)
                 {
-                    var c = Man(i); _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Fluid = true; _a[i].Init(Fitted(c)); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform; _skin[i] = c.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.sharedMaterial == Looks[i]).ToArray();
+                    var c = Man(i); _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Fluid = true; _a[i].Init(Fitted(c)); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform; _face[i] = new StreetFace(c.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Head_" + i), c.transform, i); _skin[i] = c.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.sharedMaterial == Looks[i]).ToArray();
                 }
-                BuildBall(); BuildMarks();
+                Limbs = new StreetLimbs(_a); BuildBall(); BuildMarks();
             }
             foreach (var a in _a) { a.CutAction(); a.Pose.Legs = a.Pose.Arms = 0f; }
             Capture(); Capture(); _trail.Clear();
@@ -153,13 +153,14 @@ namespace Hadaf.Street
                 var t = _p[i]; var v = Vector3.LerpUnclamped(_vp[i], _vc[i], alpha); t.localPosition = Vector3.LerpUnclamped(_prev[i], _cur[i], alpha);
                 // He leans into what he does: starts, stops and turns are read from the body before the feet.
                 var acc = (_vc[i] - _vp[i]) * StreetMatch.Hz; var s = _m.Players[i]; bool down = s.Act == StreetAct.Dive || s.Act == StreetAct.Catch || s.Act == StreetAct.Tackle;
-                var want = down ? Vector3.zero : Vector3.ClampMagnitude(acc * 0.0075f, 0.21f); if (s.Act == StreetAct.Skill) want = U(s.ActDir) * 0.30f;
+                var want = down ? Vector3.zero : Vector3.ClampMagnitude(acc * 0.0075f, 0.21f); if (s.Act == StreetAct.Skill) want = U(s.ActDir) * 0.30f; else if (!down && _m.Tick - s.LeanTick < 5) want += Against(i, s);
                 _lean[i] = Vector3.Lerp(_lean[i], want, 1f - Mathf.Exp(-dt * 14f));
                 float h = Mathf.LerpAngle(_hp[i] * Mathf.Rad2Deg, _hc[i] * Mathf.Rad2Deg, alpha); if (dt <= 0f && _reach[i] == 0f) _turn[i] = h; h = _turn[i] = Mathf.LerpAngle(_turn[i], h, 1f - Mathf.Exp(-dt * 22f));
                 t.localPosition += Vector3.up * Leap(s, (float)now);
                 t.localRotation = Quaternion.FromToRotation(Vector3.up, (Vector3.up + _lean[i]).normalized) * Quaternion.Euler(0f, 90f - h, 0f);
                 _poses.Pose(_m, i, s, (float)now, dt, _a[i]); Arms(i, s, (float)now, i == _m.Owner && _m.Held ? Ball.position : ball, dt); Mood(i, s, dt); _a[i].SetLook(Eyes(i, s, ball), down || s.Act == StreetAct.Stumble ? 0f : 0.85f); _a[i].Low = s.Act == StreetAct.Tackle && s.Kind == 1 || s.Act == StreetAct.Stumble; _a[i].SetVelocity(v); _a[i].Advance(dt);
             }
+            Limbs.Part(_p, dt);
             Ball.localPosition = ball;
             if (dt > 0f && !_m.Held)
             {
@@ -194,6 +195,13 @@ namespace Hadaf.Street
             bool to = side >= 0 && _m.PassTo >= 0 && _m.Players[_m.PassTo].Side == side; _target.gameObject.SetActive(to && !on); if (to) _target.localPosition = _p[_m.PassTo].localPosition + Vector3.up * 0.02f;
         }
 
+        /// Shoulder to shoulder he puts his weight against the other man.
+        Vector3 Against(int i, StreetPlayer p)
+        {
+            foreach (var q in _m.Players) if (q.Side != p.Side && !q.Keeper) { var d = U(q.Pos - p.Pos); float l = d.magnitude; if (l < 0.95f && l > 0.05f) return d / l * (0.13f + 0.03f * Mathf.Min(3f, U(p.Vel).magnitude / 2.5f)); }
+            return Vector3.zero;
+        }
+
         /// A dive for a high ball leaves the ground higher than the clip does: up to it when the ball is there, and down again as things fall.
         static float Leap(StreetPlayer p, float now)
         {
@@ -202,6 +210,10 @@ namespace Hadaf.Street
         }
 
         /// The ball he had struck was stopped or went by: for a moment his hands go to his head.
+        readonly StreetFace[] _face = new StreetFace[StreetMatch.Count];
+        public StreetFace Face(int who) => who >= 0 ? _face[who] : null;
+        public Vector3 Front(int who) => _p[who].forward;
+        public Transform Head(int who) => _a[who].GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Head);
         public void Rue(int who) { if (who >= 0) _rue[who] = 1.1f; }
         readonly float[] _rue = new float[StreetMatch.Count], _call = new float[StreetMatch.Count], _single = new float[StreetMatch.Count];
 
@@ -228,6 +240,7 @@ namespace Hadaf.Street
         {
             var a = _a[i]; int kind = StreetParty.Of(_m, p, out float t); bool legs = kind >= 0 && StreetParty.Show(a.Pose, kind, t, i);
             _rue[i] -= dt; bool rue = kind < 0 && _rue[i] > 0f && p.Act == StreetAct.None && _m.Phase == StreetPhase.Play && _m.Owner != i && _m.PassTo != i; if (rue) { StreetParty.Show(a.Pose, StreetParty.Sad, 1.1f - _rue[i], i); kind = StreetParty.Sad; }
+            _face[i].Frame(_m, p, kind, t, dt);
             a.Pose.Legs = Mathf.MoveTowards(a.Pose.Legs, legs ? 1f : 0f, dt * 6.5f); a.Pose.Arms = Mathf.MoveTowards(a.Pose.Arms, kind >= 0 ? 1f : 0f, dt * 6.5f);
             float l = 0f, r = 0f; var right = _p[i].right;
             if (p.Act == StreetAct.Skill) l = r = 0.75f;

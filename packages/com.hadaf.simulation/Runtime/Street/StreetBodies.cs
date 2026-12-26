@@ -35,7 +35,26 @@ namespace Hadaf.Sim.Street
             if (!first) return;
             // And they do not run on through each other: the speed at which they close is lost.
             float vn = Vec3.Dot(b.Vel - a.Vel, n);
+            if (a.Side != b.Side && Phase == StreetPhase.Play && OnFeet(a) && OnFeet(b)) { a.LeanTick = b.LeanTick = Tick; if (vn < -T.BumpFrom) Knock(a, b, n, -vn); }
             if (vn < 0f) { a.Vel += n * (vn * share); b.Vel -= n * (vn * (1f - share)); }
+        }
+
+        static bool OnFeet(StreetPlayer p) => !p.Keeper && (p.Act == StreetAct.None || p.Act == StreetAct.Pass || p.Act == StreetAct.Shoot);
+
+        /// Shoulder into shoulder. Whoever ran into it with less of his own speed behind him feels it more; the man on the ball is braced for it.
+        void Knock(StreetPlayer a, StreetPlayer b, Vec3 n, float speed)
+        {
+            if (Tick - a.BumpTick < 24 || Tick - b.BumpTick < 24) return; a.BumpTick = b.BumpTick = Tick;
+            float into = Math.Max(0f, Vec3.Dot(a.Vel, n)) + 1f + (Owner == a.Id ? 1.2f : 0f), back = Math.Max(0f, -Vec3.Dot(b.Vel, n)) + 1f + (Owner == b.Id ? 1.2f : 0f), forA = back / (into + back);
+            a.JoltUntil = Tick + Jolt(speed * forA * 2f); b.JoltUntil = Tick + Jolt(speed * (1f - forA) * 2f);
+            var hurt = forA > 0.5f ? a : b; Say(StreetEventType.Bump, hurt.Side, hurt.Id, speed);
+        }
+        int Jolt(float speed) => Math.Min(T.JoltMost, (int)(speed * T.JoltPerSpeed));
+
+        /// His body is between the ball and the man who wants it.
+        bool Covered(StreetPlayer c, StreetPlayer d)
+        {
+            var way = (Ball.Pos - d.Pos).Flat; float len = way.Length; if (len < 0.3f) return false; way = way / len; var to = (c.Pos - d.Pos).Flat; float along = Vec3.Dot(to, way); return along > 0f && along < len && (to - way * along).Length < 0.24f;
         }
 
         /// Nobody runs into a man he can see: off the ball he steers round whoever is close in front of him, and keeps an arm's length from the rest.
