@@ -35,6 +35,7 @@ namespace Hadaf.Street
             var a = CommandLine.Current; _demo = a.Has("demo"); _level = Mathf.Clamp((int)a.Get("level", PlayerPrefs.GetInt("street.level", 1)), 0, 2); _shots = a.Get("shots", null); _drill = a.Has("keeper"); if (string.IsNullOrEmpty(_shots)) _shots = null; else Directory.CreateDirectory(_shots);
             if (QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) { urp.shadowDistance = 48f; urp.shadowCascadeCount = 2; urp.msaaSampleCount = 2; }
             _minutes = PlayerPrefs.GetInt("street.minutes", 1); _full = a.Get("graphics", PlayerPrefs.GetInt("street.graphics", 1)) > 0; _light = Mathf.Clamp((int)a.Get("light", PlayerPrefs.GetInt("street.light", 0)), 0, 2); _ui = a.Get("ui", null); if (string.IsNullOrEmpty(_ui)) _ui = null; else Directory.CreateDirectory(_ui); Hud.Press = _hands.Name; _maps = a.Has("maps"); _look = new StreetLook(View.Bake, Cam); _chapter = Mathf.Clamp((int)a.Get("chapter", 0) - 1, -1, StreetRivals.Count - 1); NewMatch(); Light(); Graphics(); _story.Paint(Hud.GetComponent<UnityEngine.UIElements.UIDocument>(), Hud.Bold, View.Glass, _m.T);
+            View.Roof.Crowd.Eye = Cam; View.Roof.Crowd.Under = _look.Under;
             _pace.Eye = Cam; _pace.Occlusion = View.Occlusion; _pace.Full((int)a.Get("size", 0)); _pace.On = !a.Has("free") && !a.Has("bench") && !a.Has("film") && !a.Has("nopace");
             _screen = _shots != null || a.Has("bench") ? Screen.Play : Screen.Title;
             if (_shots != null && a.Has("film")) { Time.captureDeltaTime = 1f / StreetMatch.Hz; QualitySettings.vSyncCount = 0; _film = gameObject.AddComponent<StreetFilm>(); _film.Dir = _shots; }
@@ -53,7 +54,7 @@ namespace Hadaf.Street
             Keep();
             var a = CommandLine.Current; var t = new StreetTuning(); t.MatchSeconds = (int)a.Get("seconds", _minutes == 0 ? 120 : 180); t.StartHaiba = a.Get("haiba", _chapter >= 0 ? StreetRivals.Start(_chapter) : 0f); int level = _chapter >= 0 ? StreetRivals.Story + _chapter : _level;
             ulong seed = a.Get("seed", (ulong)System.DateTime.Now.Ticks & 0xFFFFFF); _m = new StreetMatch(seed, t, !_demo); _seed = seed; _level0 = level; _seen = 0; _acc = 0; _slow = 0f; _resultWait = 0f;
-            _m.Ai[1] = StreetRivals.Of(level); _past = new StreetMatch(seed, t, !_demo); _past.Ai[1] = _m.Ai[1]; _tape.Clear(); _seenPast = 0; View.Hot = false; View.Bind(_m); View.Roof.Crowd.Gather(StreetFans.Now / 100f); _focus = Vector3.zero;
+            _m.Ai[1] = StreetRivals.Of(level); _past = new StreetMatch(seed, t, !_demo); _past.Ai[1] = _m.Ai[1]; _tape.Clear(); _seenPast = 0; View.Hot = false; View.Bind(_m); View.Roof.Quarter(_chapter); View.Roof.Crowd.Gather(StreetFans.Now / 100f); _focus = Vector3.zero;
             Hud.Rival(StreetStory.Name(_chapter), StreetStory.SignOf(_chapter)); View.Kit(StreetStory.ShirtOf(_chapter)); HaibaCrowd.Dress(StreetStory.ShirtOf(_chapter) is Color worn ? worn.gamma : StreetView.Them);   // ShirtOf is linear
         }
 
@@ -266,7 +267,7 @@ namespace Hadaf.Street
                 if (_m.Phase == StreetPhase.Goal && _m.PhaseTicks == From && _tape.Count >= Lag && !_film) { Replay(); return; }
             }
             if (_m.Phase == StreetPhase.Over && (_resultWait += real) > (_m.Winner > 1 ? 1.6f : 3.2f)) { if (_chapter >= 0 && _m.Winner == 0 && !_demo && _story.Win(_chapter)) _written = null; if (!_drill) StreetFans.Judge(_m); _figures = null; Open(Screen.Result); if (_shots != null) Report(); }
-            if (_shots != null) { if (_opened <= 0f) _opened = Time.realtimeSinceStartup; else _frames.Add(Time.unscaledDeltaTime); _nextShot -= real; if (_nextShot <= 0f) { _nextShot = 6f; Snap("time"); } }
+            if (_shots != null) { if (_opened <= 0f) { _opened = Time.realtimeSinceStartup; _swept = System.GC.CollectionCount(0); } else _frames.Add(Time.unscaledDeltaTime); _nextShot -= real; if (_nextShot <= 0f) { _nextShot = 6f; Snap("time"); } }
         }
 
         void On(StreetEvent e)
@@ -338,12 +339,14 @@ namespace Hadaf.Street
             // The wall itself, on its own pages.
             if (_crowd > 0f) { at = new Vector3(_crowd * 6f - 18f, 2.3f, _m.HalfWidth + 2f); from = at + new Vector3(0.6f, 0.4f, -5.2f); _focus = Vector3.zero; }
             bool wall = _screen == Screen.Story || _screen == Screen.Talk && _told; if (wall) { float w = Mathf.Sin(Time.unscaledTime * 0.12f) * 0.8f; at = new Vector3(w * 0.5f, -4.1f, _m.HalfWidth); from = new Vector3(w, 2.6f, _m.HalfWidth - 16.5f); _focus = Vector3.zero; }
+            // Before the match of a chapter: a look over the neighbourhood it is played in.
+            if (_screen == Screen.Talk && !_told || _out) { float w = Mathf.Sin(Time.unscaledTime * 0.10f); at = new Vector3(w * 9f, 1.2f, _m.HalfWidth + 24f); from = new Vector3(-w * 5f, 7.4f, -_m.HalfWidth + 1.5f); _focus = Vector3.zero; wall = true; }
             // The party is seen from close by, at the height of a man.
             _party = Mathf.MoveTowards(_party, goal && !wall && _m.PhaseTicks > 14 ? 1f : 0f, goal && !wall ? dt * 1.5f : 1f); if (_party > 0f) { float k = Mathf.SmoothStep(0f, 1f, _party); var man = _focus + Vector3.up * 0.95f; at = Vector3.Lerp(at, man, k); from = Vector3.Lerp(from, man + new Vector3(Mathf.Sin(Time.unscaledTime * 0.5f) * 0.7f, 0.70f, -4.7f), k); }
             View.Clear(from, _party > 0.5f ? star : -1); from += (Vector3)(Random.insideUnitCircle * _shake * 0.5f); Cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from)); _punch = Mathf.Max(0f, _punch - dt * 2.5f); Cam.fieldOfView = 42f + 4f * _punch * _punch; if (_faces && _shots != null) Faces();
         }
 
-        float _party, _opened; bool _drill; int _shooter = -1;
+        readonly bool _out = CommandLine.Current.Has("lookout"); float _party, _opened; int _swept; bool _drill; int _shooter = -1;
 
         // ------------------------------------------------------------------ pictures and numbers for checking
         readonly Dictionary<string, int> _taken = new Dictionary<string, int>();
@@ -356,7 +359,7 @@ namespace Hadaf.Street
         {
             string slow = ""; for (int i = 0; i < _frames.Count; i++) if (_frames[i] > 0.05f) slow += $" {i}:{_frames[i] * 1000f:0}";
             _frames.Sort(); float sum = 0f; foreach (var f in _frames) sum += f; float p99 = _frames[(int)(_frames.Count * 0.99f)];
-            File.WriteAllText(Path.Combine(_shots, "report.txt"), $"score {_m.Score[0]}-{_m.Score[1]} frames {_frames.Count} mean_fps {_frames.Count / sum:0.0} p99_ms {p99 * 1000f:0.0} median_ms {_frames[_frames.Count / 2] * 1000f:0.0} worst_ms {_frames[_frames.Count - 1] * 1000f:0} opened_s {_opened:0.0} pictures {_shotNo} slow_frames{slow}\n{View.Limbs.Report}\n{_pace.Report}\n"); Application.Quit();
+            File.WriteAllText(Path.Combine(_shots, "report.txt"), $"score {_m.Score[0]}-{_m.Score[1]} frames {_frames.Count} mean_fps {_frames.Count / sum:0.0} p99_ms {p99 * 1000f:0.0} median_ms {_frames[_frames.Count / 2] * 1000f:0.0} worst_ms {_frames[_frames.Count - 1] * 1000f:0} opened_s {_opened:0.0} pictures {_shotNo} slow_frames{slow}\n{View.Limbs.Report}\n{_pace.Report}\ncrowd: {View.Roof.Crowd.Shown}\n{StreetMasonry.Report}\ngarbage: {(System.GC.CollectionCount(0) - _swept) / Mathf.Max(1f, sum) * 60f:0.0} collections a minute\n"); Application.Quit();
         }
     }
 }

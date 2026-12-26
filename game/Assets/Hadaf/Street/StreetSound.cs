@@ -16,9 +16,8 @@ namespace Hadaf.Street
         {
             if (Off) { enabled = false; return; }
             if (Hadaf.Platform.CommandLine.Current.Get("audio", "") == "mute") AudioListener.volume = 0f;      // -audio mute: everything runs, nothing is heard
-            AudioClip C(string n) { var c = Resources.Load<AudioClip>("HadafAudio/" + n); if (!c) Debug.LogWarning("HADAF_STREET missing sound " + n); return c; }
             AudioSource S(AudioClip c, bool loop) { var s = gameObject.AddComponent<AudioSource>(); s.playOnAwake = false; s.clip = c; s.loop = loop; s.volume = loop ? 0f : 1f; if (loop && c) s.Play(); return s; }
-            _bed = S(C("crowd_mid"), true); _dense = S(C("crowd_dense"), true); _drums = S(C("drums"), true); _cheer = S(null, false); _react = S(null, false); _cheerUs = C("cheer_goal"); _cheerThem = C("cheer_goal2"); _ooh = C("reaction");
+            _bed = S(null, true); _dense = S(null, true); _drums = S(null, true); _cheer = S(null, false); _react = S(null, false);
             for (int i = 0; i < _pool.Length; i++) _pool[i] = S(null, false);
             _ours = S(null, true); _theirs = S(null, true); _clap = S(null, true); _boo = S(null, false); _ours.panStereo = -0.35f; _theirs.panStereo = 0.35f; _making = System.Threading.Tasks.Task.Run(StreetVoices.Make);
             _kick = new[] { SfxSynth.Kick("k0", 0.2f, false, 31), SfxSynth.Kick("k1", 0.5f, false, 32), SfxSynth.Kick("k2", 1f, false, 33) }; _post = SfxSynth.Post("post"); _net = SfxSynth.Net("net"); _bounce = SfxSynth.Bounce("bounce"); _whistle = SfxSynth.Whistle("whistle", 0.3f); _end = SfxSynth.Whistle("whistle_end", 0.4f, 3, 0.2f, 4);
@@ -29,11 +28,11 @@ namespace Hadaf.Street
         {
             if (_making == null || !_making.IsCompleted) return; var made = _making; _making = null; if (made.IsFaulted) { Debug.LogException(made.Exception); return; }
             AudioClip C(string n, float[] d) { var c = AudioClip.Create(n, d.Length, 1, StreetVoices.Rate, false); c.SetData(d, 0); return c; } var v = made.Result; _groan = C("groan", v.Groan); _whistles = C("whistles", v.Whistles); _wall = C("wall", v.Wall); _body = C("body", v.Body);
-            void Loop(AudioSource s, string n, float[] d) { s.clip = C(n, d); s.Play(); } Loop(_ours, "ours", v.Ours); Loop(_theirs, "theirs", v.Theirs); Loop(_clap, "clap", v.Clap); Debug.Log($"HADAF_VOICES ready after {Time.realtimeSinceStartup:0.0} s");
+            void Loop(AudioSource s, string n, float[] d) { s.clip = C(n, d); s.Play(); } Loop(_bed, "bed", v.Bed); Loop(_dense, "dense", v.Dense); Loop(_drums, "drums", v.Drums); _cheerUs = C("cheer us", v.CheerUs); _cheerThem = C("cheer them", v.CheerThem); _ooh = C("ooh", v.Ooh); Loop(_ours, "ours", v.Ours); Loop(_theirs, "theirs", v.Theirs); Loop(_clap, "clap", v.Clap); Debug.Log($"HADAF_VOICES ready after {Time.realtimeSinceStartup:0.0} s");
         }
 
         void Play(AudioClip c, float vol, float pitch = 1f, float x = 0f) { if (!c) return; var s = _pool[_next]; _next = (_next + 1) % _pool.Length; s.clip = c; s.volume = vol; s.panStereo = Mathf.Clamp(x / 17f, -1f, 1f) * 0.45f; s.pitch = pitch * Random.Range(0.95f, 1.05f); s.Play(); }
-        void Ooh(float v) { if (!_react.isPlaying) _react.PlayOneShot(_ooh, v); }
+        void Ooh(float v) { if (_ooh && !_react.isPlaying) _react.PlayOneShot(_ooh, v); }
 
         public void On(StreetEvent e)
         {

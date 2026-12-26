@@ -18,6 +18,8 @@ namespace Hadaf.Animation
         }
 
         public GameObject Model;
+        /// The model's humanScale, for a set that goes without the model (the rooftop's; 0: ask the model).
+        public float HumanScale;
         /// Forward locomotion from slowest to fastest; the first is the idle.
         public Clip[] Forward;
         public Clip Backward, StrafeLeft, StrafeRight;

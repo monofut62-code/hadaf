@@ -15,6 +15,8 @@ float4 _HaibaMeter; half4 _HaibaUs, _HaibaThem;
 half3 HaibaMeterAt(float x) { half beat = 1 + _HaibaMeter.y * (0.8 + 0.8 * sin(_Time.y * 9 - abs(x - _HaibaMeter.x) * 1.4)); return (x < _HaibaMeter.x ? _HaibaUs.rgb : _HaibaThem.rgb) * beat; }
 // Made at the start as well, a pair each: slope, roughness, occlusion; and colour with metal in a.
 TEXTURE2D(_HaibaBrick); TEXTURE2D(_HaibaBrickPaint); TEXTURE2D(_HaibaTiles); TEXTURE2D(_HaibaTilesPaint); TEXTURE2D(_HaibaMetal); TEXTURE2D(_HaibaMetalPaint);
+// Four strips, one above the other: 1 a painted cap, 2 the edge of a step, 3 a pole, 4 a parapet. Colour of what is under the paint, and in a how much paint is left.
+TEXTURE2D(_HaibaTrim); TEXTURE2D(_HaibaTrimPaint);
 
 half4 Baked(TEXTURE2D_PARAM(map, s), float2 uv) { half4 m = SAMPLE_TEXTURE2D(map, s, uv); m.xy = m.xy * 2 - 1; return m; }
 

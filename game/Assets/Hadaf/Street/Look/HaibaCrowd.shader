@@ -8,7 +8,7 @@ Shader "Haiba/Crowd"
         #include "HaibaCommon.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
         struct One { float4 at, face, shirt, skin, hair, legs; };
-        StructuredBuffer<One> _Ones; float3 _LightDirection;
+        StructuredBuffer<One> _Ones; StructuredBuffer<uint> _Ids; float3 _LightDirection;   // _Ids: who is drawn at this level of detail
         float4 _HaibaMood;   // x our people cheering, y theirs, z how near a goal the ball is, w their clock
         float4 _HaibaBall; half4 _HaibaRival;
         struct In { float4 p : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; float2 part : TEXCOORD1; uint id : SV_InstanceID; };
@@ -37,7 +37,7 @@ Shader "Haiba/Crowd"
 
         void Place(In i, out float3 ws, out float3 n, out float3 rest, out One o, out float cheer)
         {
-            o = _Ones[i.id]; int part = (int)(i.part.x + 0.5), head = (int)(o.skin.w + 0.5), item = (int)(o.hair.w + 0.5); float own = o.face.z, side = o.face.w, t = _HaibaMood.w + own * 40; rest = i.p.xyz; float3 p = i.p.xyz; n = i.n;
+            o = _Ones[_Ids[i.id]]; int part = (int)(i.part.x + 0.5), head = (int)(o.skin.w + 0.5), item = (int)(o.hair.w + 0.5); float own = o.face.z, side = o.face.w, t = _HaibaMood.w + own * 40; rest = i.p.xyz; float3 p = i.p.xyz; n = i.n;
             cheer = side < 0.5 ? _HaibaMood.x : side < 1.5 ? _HaibaMood.y : 0.7 * max(_HaibaMood.x, _HaibaMood.y); float sad = side < 0.5 ? _HaibaMood.y : side < 1.5 ? _HaibaMood.x : 0; cheer *= smoothstep(0, 0.5, cheer - 0.35 * own + 0.1);
             bool gone = (part == 2 && (head == 2 || head == 3)) || (part == 3 && head != 1) || (part == 4 && head != 2) || (part == 11 && item == 0);
             // What the hands do now, and did before: every few seconds something else.
@@ -71,48 +71,16 @@ Shader "Haiba/Crowd"
         {
             Name "ForwardLit" Tags { "LightMode" = "UniversalForward" }
             HLSLPROGRAM
-            #pragma vertex Vert
+            #pragma vertex CrowdVert
             #pragma fragment Frag
             #pragma target 4.5
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
-            struct Out { float4 positionCS : SV_POSITION; float3 ws : TEXCOORD0; float3 n : TEXCOORD1; float2 uv : TEXCOORD2; float3 rest : TEXCOORD3; half2 fog : TEXCOORD4; nointerpolation uint2 who : TEXCOORD5; };
-            Out Vert(In i) { Out o; One a; float cheer; Place(i, o.ws, o.n, o.rest, a, cheer); o.positionCS = TransformWorldToHClip(o.ws); o.uv = i.uv; o.fog = half2(ComputeFogFactor(o.positionCS.z), cheer); o.who = uint2(i.id, (uint)(i.part.x + 0.5)); return o; }
-
-            half4 Frag(Out i) : SV_Target
-            {
-                One o = _Ones[i.who.x]; uint part = i.who.y; uint side = (uint)(o.face.w + 0.5), pattern = (uint)(o.shirt.w + 0.5), head = (uint)(o.skin.w + 0.5); float3 N = normalize(i.n), r = i.rest; float own = o.face.z; half skin = 0; half3 glow = 0; half bright = 1; float2 grain = i.uv * float2(3, 3);
-                half3 kit = side == 1 ? _HaibaRival.rgb : o.shirt.rgb, trim = side == 0 ? half3(0.012, 0.012, 0.016) : side == 1 ? half3(0.80, 0.80, 0.78) : kit * 0.4; if (side == 1 && pattern == 3) { half3 k = kit; kit = trim; trim = k; } if (side == 0 && pattern == 3) { half3 k = kit; kit = trim; trim = k; }
-                half3 c = o.legs.rgb; half rough = 0.85;
-                if (part == 0)
-                {
-                    c = kit; half2 d = r.xy; half band = side == 2 ? (pattern == 1 ? step(0.5, frac(r.y * 9)) : pattern == 2 ? step(1.22, r.y) : 0) : pattern == 0 ? step(abs(d.x + (d.y - 1.18) * 0.7), 0.045) * step(0, r.z) : pattern == 1 ? step(0.55, frac(d.x * 9 + 0.27)) : 0;
-                    c = lerp(c, trim, band); if (r.y > 1.437 || r.y < 0.885 && side < 2) c = trim; if (r.y < 0.86) c = o.legs.rgb; grain = float2(i.uv.x * 6, r.y * 6);
-                }
-                else if (part == 1) { skin = 1; c = o.skin.rgb; }
-                else if (part == 2 || part == 3) { c = o.hair.rgb; if (side == 1 && head == 1) c = _HaibaRival.rgb; rough = head == 1 ? 0.8 : 0.55; grain = r.xz * 40; if (part == 2 && head != 1) c *= 0.8 + 0.4 * SAMPLE_TEXTURE2D(_HaibaClouds, sampler_trilinear_repeat_aniso4, float2(i.uv.x * 7, r.y * 1.5)).g; }
-                else if (part == 4) { clip(r.z < 0.035 || r.y < 1.525 || r.y > 1.688 ? 1 : (r.x * r.x) / 0.0044 + (r.y - 1.605) * (r.y - 1.605) / 0.0062 - 1); c = side == 1 ? _HaibaRival.rgb : o.hair.rgb; grain = float2(i.uv.x * 5, r.y * 5); }
-                else if (part <= 6) { bool sleeve = r.y < 0.67; bool long_ = side == 2 && pattern != 1 || head == 2; if (r.y > 1.93 || !sleeve && !long_) { skin = 1; c = o.skin.rgb; } else { c = kit; if (r.y > 0.60 && r.y < 0.67 && side < 2) c = trim; } grain = float2(i.uv.x * 2, r.y * 1.5); }
-                else if (part <= 8) { c = o.legs.rgb; grain = float2(i.uv.x * 2, r.y * 2); }
-                else if (part <= 10) { c = own < 0.5 ? half3(0.65, 0.65, 0.63) : half3(0.03, 0.03, 0.035); rough = 0.5; }
-                else if ((uint)(o.hair.w + 0.5) == 1) { c = 0.02; rough = 0.15; if (i.rest.z > 0) { float2 q = float2(r.x - 0.028, r.y - 0.125) * 100; glow = half3(1, 0.97, 0.9) * (_HaibaMeter.w * 5 * smoothstep(1.7, 0.6, length(q))); } }
-                else { half3 k = side == 1 ? _HaibaRival.rgb : _HaibaUs.rgb; half f = 0.75 + 0.25 * sin(_Time.y * 31 + own * 50) * sin(_Time.y * 17); glow = lerp(k, half3(1, 0.35, 0.12), 0.35) * (9 * i.fog.y * f * smoothstep(0.02, 0.09, r.y)); c = 0.1; }
-                if (part == 1)
-                {   // a face: brows, eyes, the shade of the nose, a mouth that opens when he shouts, an unshaven chin
-                    float2 f = float2(abs(r.x), r.y); half front = smoothstep(0.045, 0.065, r.z); half eye = smoothstep(1, 0.6, length((f - float2(0.031, 1.622)) / float2(0.0135, 0.0065))), iris = smoothstep(1, 0.6, length((f - float2(0.031, 1.622)) / float2(0.0060, 0.0062))), brow = smoothstep(1, 0.5, length((f - float2(0.032, 1.642 + 0.05 * (0.032 - f.x))) / float2(0.021, 0.0052)));
-                    half shout = saturate(i.fog.y); half mouth = smoothstep(1, 0.65, length((f - float2(0, 1.560 - 0.005 * shout)) / float2(0.021, 0.0042 + 0.013 * shout))), nose = smoothstep(1, 0.3, length((f - float2(0.010, 1.588)) / float2(0.010, 0.006))); half beard = own > 0.55 && head != 2 ? smoothstep(1.580, 1.555, r.y + 0.10 * (0.05 - f.x) * step(f.x, 0.03)) * smoothstep(1.50, 1.53, r.y) * 0.65 : 0;
-                    c = lerp(c, half3(0.05, 0.035, 0.03), beard); c = lerp(c, half3(0.55, 0.53, 0.50), eye * front); c = lerp(c, half3(0.02, 0.015, 0.012), max(iris, brow * 0.9) * front); c = lerp(c, lerp(c * half3(0.62, 0.36, 0.34), half3(0.05, 0.012, 0.012), shout), mouth * front); c *= 1 - 0.35 * nose * front; grain = r.xy * 14;
-                }
-                // Cloth by its weave and its folds; skin by its pores.
-                half4 w = Baked(TEXTURE2D_ARGS(_HaibaCloth, sampler_trilinear_repeat_aniso4), grain); float3 T = normalize(cross(float3(0, 1, 0.01), N)), B = cross(N, T); half cloth = 1 - skin; float3 n = normalize(N - (T * w.x + B * w.y) * 0.34 * cloth * (part < 9 || part > 10 ? 1 : 0.2));
-                SurfaceData s = (SurfaceData)0; s.albedo = c * lerp(1, 0.72 + 0.36 * w.w, cloth); s.smoothness = lerp(1 - rough * (0.75 + 0.35 * w.z), 0.42, skin); s.alpha = 1; s.normalTS = half3(0, 0, 1); s.occlusion = part >= 7 && part <= 10 ? 0.65 : part == 0 ? lerp(0.70, 1, saturate((r.y - 0.95) * 3)) : part == 1 ? lerp(0.6, 1, saturate((r.y - 1.47) * 14)) : 1;
-                HaibaV2F at = (HaibaV2F)0; at.positionCS = i.positionCS; at.ws = i.ws; at.fog = i.fog.x; InputData d = HaibaInput(at, n); half4 e = UniversalFragmentPBR(d, s); Light l = GetMainLight(d.shadowCoord); half3 v = d.viewDirectionWS;
-                // Blood under the skin, and the sky along the edge of the body.
-                e.rgb += skin * s.albedo * half3(0.55, 0.16, 0.08) * l.color * (l.shadowAttenuation * saturate(0.45 - abs(dot(N, l.direction) - 0.1)) * 0.8); half edge = pow(1 - saturate(dot(N, v)), 3.5), behind = saturate(0.35 - 0.65 * dot(v, l.direction)); e.rgb += edge * saturate(0.55 + 0.6 * N.y) * (SampleSH(float3(N.x, 0.8, N.z)) * 0.4 + l.color * (behind * lerp(0.15, 0.7, l.shadowAttenuation))) * lerp(half3(1, 1, 1), s.albedo * 1.6, 0.5) * 0.7;
-                return half4(MixFog(e.rgb + glow, d.fogCoord), 1);
-            }
+            #include "HaibaCrowdLight.hlsl"
+            #include "HaibaCrowdDress.hlsl"
+            half4 Frag(Out i) : SV_Target { SurfaceData s; float3 n, N; half skin; half3 glow; Dress(i, s, n, N, skin, glow); return CrowdLight(i.positionCS, i.ws, i.fog.x, s, n, N, skin, glow); }
             ENDHLSL
         }
         Pass
@@ -135,6 +103,37 @@ Shader "Haiba/Crowd"
             #pragma target 4.5
             float4 Vert(In i) : SV_POSITION { float3 ws, n, r; One o; float c; Place(i, ws, n, r, o, c); return TransformWorldToHClip(ws); }
             half4 Nothing() : SV_Target { return 0; }
+            ENDHLSL
+        }
+        Pass
+        {   // 3: his picture on the sheet of cards (HaibaCard.shader): colour, and the way each point faces. Light comes later, where the card stands.
+            Name "Card" Tags { "LightMode" = "HaibaCard" } Cull Off
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma target 4.5
+            #include "HaibaCrowdDress.hlsl"
+            #include "HaibaCardSheet.hlsl"
+            struct Pic { Out o; float2 local : TEXCOORD6; };
+            Pic Vert(In i)
+            {
+                Pic p; p.o = CrowdVert(i); uint id = _Ids[i.id]; float3 at = _Ones[id].at.xyz, r, u, f; CardAxes(at, r, u, f); float3 d = p.o.ws - at - float3(0, CardMiddle, 0); p.local = float2(dot(d, r) / CardHalf.x, dot(d, u) / CardHalf.y); float far = saturate(0.5 + dot(d, f) / 6);
+                p.o.positionCS = CardClip(id, p.local, far); return p;
+            }
+            struct Two { half4 a : SV_Target0; half4 b : SV_Target1; };
+            Two Frag(Pic p) { clip(1 - max(abs(p.local.x), abs(p.local.y))); SurfaceData s; float3 n, N; half skin; half3 glow; Dress(p.o, s, n, N, skin, glow); half g = max(glow.r, max(glow.g, glow.b)); Two t; t.a = half4(sqrt(saturate(g > 0.05 ? glow / g : s.albedo * lerp(0.6, 1, s.occlusion))), 1); t.b = half4(n * 0.5 + 0.5, g > 0.05 ? 0.5 + 0.5 * saturate(g / 10) : 0.4 * skin); return t; }
+            ENDHLSL
+        }
+        Pass
+        {   // 4: an empty place on the sheet
+            Name "Wipe" Tags { "LightMode" = "HaibaCard" } Cull Off ZTest Always
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma target 4.5
+            #include "HaibaCardSheet.hlsl"
+            float4 Vert(uint v : SV_VertexID, uint i : SV_InstanceID) : SV_POSITION { float2 c = float2(v == 1 || v == 2 || v == 4, v == 2 || v == 4 || v == 5); return CardClip(_Ids[i], c * 2 - 1, 1); }
+            struct Two { half4 a : SV_Target0; half4 b : SV_Target1; }; Two Frag() { Two t; t.a = 0; t.b = half4(0.5, 0.5, 0.5, 0); return t; }
             ENDHLSL
         }
     }

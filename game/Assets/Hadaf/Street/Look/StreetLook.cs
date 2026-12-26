@@ -15,13 +15,14 @@ namespace Hadaf.Street
         static readonly int Wet = Shader.PropertyToID("_HaibaWet"), Fog = Shader.PropertyToID("_HaibaFog"), At = Shader.PropertyToID("_HaibaBeamAt"), Way = Shader.PropertyToID("_HaibaBeamWay"), Colour = Shader.PropertyToID("_HaibaBeamColour");
 
         /// False: no second picture; the ground keeps its puddles, with only the soft sky in them.
+        public Camera Under => _under;
         public bool Reflecting { get => _reflecting; set { _reflecting = value; Shader.SetGlobalVector(Wet, new Vector4(_wet.x, value ? _wet.y : 0f, _wet.z)); } }
         bool _reflecting = true; Vector4 _wet;
         public void All(bool on, ScriptableRendererFeature occlusion) { Reflecting = on; HaibaFogFeature.On = on; if (occlusion) occlusion.SetActive(on); }
 
         public StreetLook(Material bake, Camera eye)
         {
-            _eye = eye; string[] names = { "_HaibaPlaster", "_HaibaConcrete", "_HaibaCloth", "_HaibaClouds", "_HaibaBrick", "_HaibaBrickPaint", "_HaibaTiles", "_HaibaTilesPaint", "_HaibaMetal", "_HaibaMetalPaint" };
+            _eye = eye; string[] names = { "_HaibaPlaster", "_HaibaConcrete", "_HaibaCloth", "_HaibaClouds", "_HaibaBrick", "_HaibaBrickPaint", "_HaibaTiles", "_HaibaTilesPaint", "_HaibaMetal", "_HaibaMetalPaint", "_HaibaTrim", "_HaibaTrimPaint" };
             for (int i = 0; i < names.Length; i++)
             {
                 const int n = 1024; var t = new RenderTexture(n, n, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear) { name = names[i], useMipMap = true, autoGenerateMips = false, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8 };

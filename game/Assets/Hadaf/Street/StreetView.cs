@@ -12,9 +12,10 @@ namespace Hadaf.Street
     /// with its trail, the ring under the controlled player. Reads the simulation, never writes to it.
     public sealed class StreetView : MonoBehaviour
     {
-        public Material Unlit, Cutout, Glass, Wall, Ground, Water, Bake, Many, People; public UnityEngine.Rendering.Universal.ScriptableRendererFeature Occlusion;
+        public Material Unlit, Cutout, Glass, Wall, Ground, Water, Bake, Many, People, Masonry, Card; public UnityEngine.Rendering.Universal.ScriptableRendererFeature Occlusion;
         /// The project's own player (tools/blender/street_player.py): one body with ten heads and heads of hair on one skeleton, and what each man wears.
-        public GameObject Body; public Material[] Looks;
+        public GameObject Body; public Material[] Looks; /// The clips alone, without the classic mode's model and kits (StreetBuild).
+        public CharacterSet Moves;
         static readonly float[] Tall = { 1.04f, 1.03f, 0.97f, 0.99f, 1.00f, 1.05f, 1.02f, 0.98f, 1.01f, 0.97f };
         public Rooftop Roof { get; private set; }
         /// The rivals' shirts in another colour than the red they are painted in; null: that red.
@@ -40,15 +41,16 @@ namespace Hadaf.Street
             bool fresh = Roof == null; _m = m; _last = -1;
             if (fresh)
             {
-                MatchView.SetKits(Kits());                            // before the roof: the neighbours wear the two sides' colours
-                Roof = new Rooftop(transform, m.T, Wall, Unlit, Cutout, Ground, Water, Many, People);
-                _set = CharacterSet.LoadRef(); if (!_set) Debug.LogError("HADAF_STREET no character set");
+                float t0 = Time.realtimeSinceStartup; MatchView.SetKits(Kits());                            // before the roof: the neighbours wear the two sides' colours
+                Roof = new Rooftop(transform, m.T, Wall, Unlit, Cutout, Ground, Water, Many, People, Masonry, Card); float t1 = Time.realtimeSinceStartup;
+                _set = Moves; if (!_set) Debug.LogError("HADAF_STREET no character set");
                 _poses = new StreetPoses(_set); 
                 for (int i = 0; i < StreetMatch.Count; i++)
                 {
                     var c = Man(i); _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Fluid = true; _a[i].Init(Fitted(c)); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform; _face[i] = new StreetFace(c.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Head_" + i), c.transform, i); _skin[i] = c.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.sharedMaterial == Looks[i]).ToArray();
                 }
-                Limbs = new StreetLimbs(_a); BuildBall(); BuildMarks();
+                Debug.Log("HADAF_LOD " + string.Join("; ", _p[0].GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.sharedMaterial == Looks[0]).Select(r => $"{r.name} {r.sharedMesh.vertexCount} corners, triangles " + string.Join("/", Enumerable.Range(0, r.sharedMesh.lodCount).Select(l => r.sharedMesh.GetLod(0, l).indexCount / 3)))));
+                Debug.Log($"HADAF_OPEN before {t0:0.00} roof {t1 - t0:0.00} men {Time.realtimeSinceStartup - t1:0.00}"); Limbs = new StreetLimbs(_a); BuildBall(); BuildMarks();
             }
             foreach (var a in _a) { a.CutAction(); a.Pose.Legs = a.Pose.Arms = 0f; }
             Capture(); Capture(); _trail.Clear();
@@ -60,7 +62,7 @@ namespace Hadaf.Street
             foreach (var r in c.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (r.name != "Body" && r.name != "Head_" + i && r.name != "Hair_" + i) { Destroy(r.gameObject); continue; }
-                r.sharedMaterial = Looks[i]; r.quality = SkinQuality.Bone4; r.updateWhenOffscreen = false; r.localBounds = new Bounds(r.localBounds.center, Vector3.one * 3f);
+                r.sharedMaterial = Looks[i]; r.quality = SkinQuality.Bone4; r.updateWhenOffscreen = false; r.meshLodSelectionBias = -1f; r.localBounds = new Bounds(r.localBounds.center, Vector3.one * 3f);
             }
             return c;
         }
@@ -68,7 +70,7 @@ namespace Hadaf.Street
         /// The clips' ground speeds were measured on the first model: a longer leg covers more ground at the same pace.
         CharacterSet Fitted(GameObject man)
         {
-            var old = Instantiate(_set.Model); float k = man.GetComponent<Animator>().humanScale * man.transform.localScale.y / old.GetComponent<Animator>().humanScale; Destroy(old);
+            float k = man.GetComponent<Animator>().humanScale * man.transform.localScale.y / _set.HumanScale;
             var s = Instantiate(_set); s.Forward = (CharacterSet.Clip[])_set.Forward.Clone(); for (int n = 0; n < s.Forward.Length; n++) s.Forward[n].GroundSpeed *= k;
             s.Backward.GroundSpeed *= k; s.StrafeLeft.GroundSpeed *= k; s.StrafeRight.GroundSpeed *= k; return s;
         }

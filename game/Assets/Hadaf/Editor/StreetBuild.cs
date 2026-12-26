@@ -2,7 +2,9 @@ using System;
 using System.IO;
 using Hadaf.Street;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using Hadaf.Animation;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -19,18 +21,36 @@ namespace Hadaf.EditorTools
 
         public static void Build()
         {
-            int code = 1; string name = PlayerSettings.productName;
+            int code = 1; string name = PlayerSettings.productName; var cut = PlayerSettings.GetManagedStrippingLevel(NamedBuildTarget.Standalone); bool strip = PlayerSettings.stripUnusedMeshComponents;
             try
             {
-                PlayerBuild.EnsurePipeline(); Pipeline(); Scene(); PlayerBuild.CopyData(); PlayerBuild.ApplyPlayerSettings(); PlayerSettings.productName = "Haiba";
+                PlayerBuild.EnsurePipeline(); Pipeline(); Scene(); PlayerBuild.CopyData(); PlayerBuild.ApplyPlayerSettings(); PlayerSettings.productName = "Haiba"; PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, ManagedStrippingLevel.Medium); PlayerSettings.stripUnusedMeshComponents = true; Park();
                 string exe = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds", "Haiba", "Haiba.exe"));
                 var s = BuildPipeline.BuildPlayer(new[] { ScenePath }, exe, BuildTarget.StandaloneWindows64, BuildOptions.None).summary;
                 Debug.Log($"HADAF_BUILD result={s.result} errors={s.totalErrors} size_mb={s.totalSize / 1048576.0:0.0} time_s={s.totalTime.TotalSeconds:0} path={exe}");
                 code = s.result == BuildResult.Succeeded ? 0 : 2;
             }
             catch (Exception e) { Debug.LogException(e); }
-            finally { PlayerSettings.productName = name; PlayerBuild.EnsurePipeline(); /* the classic mode's own again */ AssetDatabase.SaveAssets(); }
+            finally { PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, cut); PlayerSettings.stripUnusedMeshComponents = strip; PlayerSettings.productName = name; PlayerBuild.EnsurePipeline(); /* the classic mode's own again, and what was parked back in its place */ AssetDatabase.SaveAssets(); }
             if (Application.isBatchMode) EditorApplication.Exit(code);
+        }
+
+        // ------------------------------------------------------------------ only what the rooftop uses goes into its player
+        /// Everything under a Resources folder is put into a player whether it is used or not. The classic mode's character (its model, kits and masks) and its sounds step
+        /// out of theirs while the rooftop is built, and back in afterwards; the assets themselves are not changed.
+        static readonly (string Home, string Away)[] Parked = { ("Assets/HadafLocal/M4Player/Resources/HadafCharacterRef.asset", "Assets/HadafLocal/M4Player/HadafCharacterRef.asset"), ("Assets/HadafLocal/Audio/Resources/HadafAudio", "Assets/HadafLocal/Audio/HadafAudio") };
+        static bool There(string path) => AssetDatabase.IsValidFolder(path) || File.Exists(path);
+        static void Move(string from, string to) { if (!There(from) || There(to)) return; string e = AssetDatabase.MoveAsset(from, to); if (!string.IsNullOrEmpty(e)) throw new Exception(e); }
+        static void Park() { foreach (var p in Parked) Move(p.Home, p.Away); }
+        /// Also called before the classic mode is built, in case a build of the rooftop was cut short.
+        internal static void Unpark() { foreach (var p in Parked) Move(p.Away, p.Home); }
+
+        /// The clips with their speeds and contacts, and nothing of the model they were measured on but its scale. Local, like the set it is taken from.
+        static CharacterSet Moves()
+        {
+            Unpark(); var full = CharacterSet.LoadRef(); if (!full) throw new Exception("no character set"); const string path = "Assets/HadafLocal/M4Player/HaibaMoves.asset"; var set = AssetDatabase.LoadAssetAtPath<CharacterSet>(path); bool fresh = !set; if (fresh) set = ScriptableObject.CreateInstance<CharacterSet>();
+            EditorUtility.CopySerialized(full, set); set.name = "HaibaMoves"; var man = UnityEngine.Object.Instantiate(full.Model); set.HumanScale = man.GetComponentInChildren<Animator>().humanScale; UnityEngine.Object.DestroyImmediate(man);
+            set.Model = null; set.KitShirt = set.KitShorts = set.KitNumber = null; set.KitMaskShirt = set.KitMaskShorts = set.KitFabricNormal = null; set.KitNumberMesh = set.KitBodyMesh = null; if (fresh) AssetDatabase.CreateAsset(set, path); EditorUtility.SetDirty(set); AssetDatabase.SaveAssets(); return set;
         }
 
         static Material Of(string shader, string name)
@@ -70,7 +90,7 @@ namespace Hadaf.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var cam = new GameObject("Camera").AddComponent<Camera>(); cam.tag = "MainCamera"; cam.nearClipPlane = 0.2f; cam.farClipPlane = 600f; cam.gameObject.AddComponent<AudioListener>();
             var view = new GameObject("View").AddComponent<StreetView>();
-            view.Wall = Of("Haiba/Surface", "Mat_HaibaWall"); view.Ground = Of("Haiba/Court", "Mat_HaibaCourt"); view.Water = Of("Haiba/Water", "Mat_HaibaWater"); view.Bake = Of("Hidden/Haiba/Bake", "Mat_HaibaBake"); view.Many = Of("Haiba/Many", "Mat_HaibaMany"); view.People = Of("Haiba/Crowd", "Mat_HaibaCrowd"); view.Unlit = PlayerBuild.UnlitMat("Mat_Marker", Color.white); view.Cutout = PlayerBuild.CrowdMat(); view.Glass = PlayerBuild.TransparentUnlitMat("Mat_AiHeat"); view.Occlusion = Feature<ScreenSpaceAmbientOcclusion>(Renderer("Assets/Hadaf/Settings/Haiba_Renderer.asset"), "Occlusion"); (view.Body, view.Looks) = StreetPlayers.Load();
+            view.Wall = Of("Haiba/Surface", "Mat_HaibaWall"); view.Ground = Of("Haiba/Court", "Mat_HaibaCourt"); view.Water = Of("Haiba/Water", "Mat_HaibaWater"); view.Bake = Of("Hidden/Haiba/Bake", "Mat_HaibaBake"); view.Many = Of("Haiba/Many", "Mat_HaibaMany"); view.People = Of("Haiba/Crowd", "Mat_HaibaCrowd"); view.Masonry = Of("Haiba/Masonry", "Mat_HaibaMasonry"); view.Card = Of("Haiba/Card", "Mat_HaibaCard"); view.Unlit = PlayerBuild.UnlitMat("Mat_Marker", Color.white); view.Cutout = PlayerBuild.CrowdMat(); view.Glass = PlayerBuild.TransparentUnlitMat("Mat_AiHeat"); view.Occlusion = Feature<ScreenSpaceAmbientOcclusion>(Renderer("Assets/Hadaf/Settings/Haiba_Renderer.asset"), "Occlusion"); (view.Body, view.Looks) = StreetPlayers.Load(); view.Moves = Moves();
             var hudGo = new GameObject("Hud"); var doc = hudGo.AddComponent<UIDocument>(); var so = new SerializedObject(doc);
             so.FindProperty("m_PanelSettings").objectReferenceValue = AssetDatabase.LoadAssetAtPath<PanelSettings>(PlayerBuild.PanelSettingsPath); so.ApplyModifiedPropertiesWithoutUndo();
             var hud = hudGo.AddComponent<StreetHud>(); hud.Regular = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Regular.ttf"); hud.Bold = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Bold.ttf");

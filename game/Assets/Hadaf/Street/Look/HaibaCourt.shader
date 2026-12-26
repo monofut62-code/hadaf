@@ -1,14 +1,14 @@
 // The painted slab after it has been washed down: concrete under paint, damp round the puddles, and in them the match upside down.
 Shader "Haiba/Court"
 {
-    Properties { _BaseMap ("Paint", 2D) = "white" {} }
+    Properties { _BaseMap ("Paint", 2D) = "white" {} [NoScaleOffset] _Baked ("Light of the sky, baked", 2D) = "black" {} }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" }
         HLSLINCLUDE
         #include "HaibaCommon.hlsl"
         CBUFFER_START(UnityPerMaterial) float4 _BaseMap_ST; CBUFFER_END
-        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_BaseMap); TEXTURE2D(_Baked); SAMPLER(sampler_Baked); SAMPLER(sampler_BaseMap);
         ENDHLSL
         Pass
         {
@@ -32,7 +32,7 @@ Shader "Haiba/Court"
                 float t = _Time.y; half2 ripple = 0; [branch] if (pool > 0.01) ripple = WaveSlope(p * 1.7, t * 0.7) * 0.06; float3 n = normalize(float3(lerp(-slope * 0.55 * (1 - 0.5 * damp), -ripple, pool), 1).xzy);
                 half3 paint = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb; SurfaceData s = (SurfaceData)0;
                 s.albedo = paint * (1 - 0.32 * crack) * lerp(1.08, m.w, 0.35) * lerp(1, 0.62, max(damp * 0.8, pool)); s.smoothness = lerp(saturate(0.42 - 0.30 * m.z + 0.30 * damp), 0.93, pool); s.occlusion = lerp(m.w, 1, pool); s.alpha = 1; s.normalTS = half3(0, 0, 1);
-                InputData d = HaibaInput(i, n); half4 c = UniversalFragmentPBR(d, s); Light l = GetMainLight(d.shadowCoord);
+                InputData d = HaibaInput(i, n); half4 baked = SAMPLE_TEXTURE2D(_Baked, sampler_Baked, i.uv); d.bakedGI = d.bakedGI * baked.w + baked.rgb * (0.7 * d.bakedGI + _MainLightColor.rgb * (0.22 * saturate(_MainLightPosition.y))); half4 c = UniversalFragmentPBR(d, s); Light l = GetMainLight(d.shadowCoord);
                 [branch] if (pool > 0.01) c.rgb += s.albedo * l.color * l.shadowAttenuation * (pool * _HaibaWet.z * 0.65 * max(0, Caustic(p * 1.2 + 0.5 * slope + low * 5, t, 0.42) - 0.8));
                 // The mirror: clear in a puddle, a smear on damp paint. Stronger than water is, as an eye at the edge of the court would see it.
                 half fresnel = Schlick(0.04, dot(n, d.viewDirectionWS)); half much = _HaibaWet.y * (pool * saturate(0.34 + 2.6 * fresnel) + (1 - pool) * (0.05 + 0.16 * damp) * saturate(0.35 + 3 * fresnel));

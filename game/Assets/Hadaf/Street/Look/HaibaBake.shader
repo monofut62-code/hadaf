@@ -54,6 +54,17 @@ Shader "Hidden/Haiba/Bake"
         // Painted steel: flat paint, blisters, and rust where it has come off (w).
         float4 Metal(float2 uv) { float off = smoothstep(0.56, 0.62, Fbm(uv + 0.03 * Fbm(uv, 9, 95, 3), 6, 96, 5)); return float4(0, 0, 0.6 - 0.25 * off + off * 0.30 * Fbm(uv, 48, 97, 3) + 0.05 * Fbm(uv, 20, 98, 2), off); }
 
+        // The trim sheet: four strips a metre and more wide squeezed into a quarter each, four metres long. x: height, y: 1 where the paint is whole, z: which strip.
+        float3 Trim(float2 uv)
+        {
+            float k = floor(uv.y * 4), v = frac(uv.y * 4), e = min(v, 1 - v), chip = Fbm(uv, 32, 121 + k, 4), fine = Fbm(uv, 64, 131, 2); float h, whole;
+            if (k < 0.5) { float lip = smoothstep(0, 0.13, e); whole = smoothstep(0.02, 0.07, e - 0.22 * max(0, chip - 0.52)) * step(0.30, Fbm(uv, 16, 125, 4)); h = 0.45 * lip + 0.25 * whole + 0.08 * fine; float j = abs(frac(uv.x * 4) - 0.5); h -= 0.25 * (1 - smoothstep(0.0, 0.006, 0.5 - j)); }                 // cap: a joint a metre, the lip chipped
+            else if (k < 1.5) { float nose = smoothstep(0.90, 0.94, v) , wear = smoothstep(0.75, 1, v) * chip; whole = 1 - smoothstep(0.36, 0.46, wear); h = 0.5 + 0.16 * nose - 0.35 * smoothstep(0.38, 0.6, wear) + 0.10 * fine; h -= 0.35 * (1 - smoothstep(0.0, 0.02, abs(v - 0.88))); }                                             // step: a nose along the top, broken where feet go
+            else if (k < 2.5) { float ring = smoothstep(0.022, 0.012, abs(frac(uv.x * 2) - 0.5)); float off = smoothstep(0.53, 0.60, Fbm(uv, 16, 128, 5) + 0.10 * ring); whole = 1 - off; h = 0.5 + 0.28 * ring - 0.12 * off + 0.05 * fine; }                                                                          // pole: a ring every two metres, rust round it
+            else { float drip = Noise(float2(uv.x, 0.5), 64, 129) * smoothstep(0.0, 0.9, v); whole = smoothstep(0.015, 0.05, (1 - v) - 0.35 * max(0, chip - 0.55)) * smoothstep(0.0, 0.03, v); h = 0.35 + 0.35 * whole + 0.15 * chip - 0.05 * drip + 0.25 * smoothstep(0.86, 0.88, v); }                                       // parapet: a coping along the top, its edge gone here and there
+            return float3(h, whole, k);
+        }
+
         float4 Pack(float h, float hx, float hy, float strength, float rough, float occ) { float2 g = clamp(float2(hx - h, hy - h) * strength, -1, 1); return float4(g * 0.5 + 0.5, rough, occ); }
         #define E (1.0 / 1024)
         ENDHLSL
@@ -106,6 +117,17 @@ Shader "Hidden/Haiba/Bake"
             #pragma vertex Vert
             #pragma fragment Frag
             float4 Frag(V i) : SV_Target { float4 c = Metal(i.uv); return float4(lerp(float3(1, 1, 1), lerp(float3(0.20, 0.07, 0.025), float3(0.45, 0.17, 0.05), Fbm(i.uv, 30, 101, 3)), c.w), 0.75 * (1 - c.w)); }
+            ENDHLSL }
+        Pass { HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            float2 Up(float2 uv) { return float2(uv.x, (floor(uv.y * 4) + min(frac(uv.y * 4) + 4 * E, 0.999)) / 4); }
+            float4 Frag(V i) : SV_Target { float3 c = Trim(i.uv); return Pack(c.x, Trim(i.uv + float2(E, 0)).x, Trim(Up(i.uv)).x, 4, lerp(0.92, 0.45 + 0.2 * Fbm(i.uv, 32, 133, 2), c.y), saturate(0.45 + 0.75 * c.x)); }
+            ENDHLSL }
+        Pass { HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            float4 Frag(V i) : SV_Target { float3 c = Trim(i.uv); float n = Fbm(i.uv, 48, 134, 3); float3 under = c.z < 0.5 ? float3(0.62, 0.58, 0.52) : c.z < 1.5 ? float3(0.60, 0.53, 0.46) : c.z < 2.5 ? lerp(float3(0.20, 0.07, 0.025), float3(0.45, 0.17, 0.05), n) : float3(0.46, 0.40, 0.33); return float4(under * (0.75 + 0.5 * n), c.y); }
             ENDHLSL }
     }
 }

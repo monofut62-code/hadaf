@@ -157,6 +157,7 @@ namespace Hadaf.EditorTools
         /// first benchmark capture, 2026-12-11). Creates and assigns the asset if it is missing.
         public static void EnsurePipeline()
         {
+            StreetBuild.Unpark();
             string urpPath = SettingsDir + "/Hadaf_URP.asset", rdPath = SettingsDir + "/Hadaf_Renderer.asset";
             var urp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(urpPath);
             if (!urp)

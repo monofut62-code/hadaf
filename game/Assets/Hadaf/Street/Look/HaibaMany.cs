@@ -11,18 +11,28 @@ namespace Hadaf.Street
         public enum Kind { Leaf, Grass, Petal, Window, Led }
         /// Place and scale; turn (a quaternion); colour, and how much of it is light; stretch, and a number of its own from 0 to 1.
         public struct Item { public Vector4 At, Turn, Colour, Size; public Item(Vector3 at, float scale, Quaternion q, Color c, float light, Vector3 size, float own) { At = new Vector4(at.x, at.y, at.z, scale); Turn = new Vector4(q.x, q.y, q.z, q.w); c = c.linear; Colour = new Vector4(c.r, c.g, c.b, light); Size = new Vector4(size.x, size.y, size.z, own); } }
-        sealed class Batch { public Mesh Mesh; public GraphicsBuffer Items; public Material Look; public RenderParams How; }
-        readonly List<Batch> _all = new List<Batch>(); public Material Look; public static bool On = true; public int Count { get; private set; }
+        sealed class Batch { public Mesh Mesh; public Kind Of; public GraphicsBuffer Items; public Material Look; public RenderParams How; }
+        readonly List<Batch> _all = new List<Batch>(); readonly Dictionary<Kind, Mesh> _shapes = new Dictionary<Kind, Mesh>(); public Material Look; public static bool On = true; public int Count { get; private set; }
 
-        public void Add(Kind kind, List<Item> items, bool shadow)
+        /// `cell`: how wide, in metres, a part is that is drawn or left out together, by whether the camera sees any of it.
+        public void Add(Kind kind, List<Item> items, bool shadow, float cell)
         {
-            if (items.Count == 0) return; var b = new Batch { Mesh = Shape(kind), Items = new GraphicsBuffer(GraphicsBuffer.Target.Structured, items.Count, 64), Look = new Material(Look) }; b.Items.SetData(items); b.Look.SetBuffer("_Items", b.Items); b.Look.SetFloat("_Kind", (int)kind);
+            var parts = new Dictionary<(int, int), List<Item>>(); foreach (var i in items) { var k = (Mathf.FloorToInt(i.At.x / cell), Mathf.FloorToInt(i.At.z / cell)); if (!parts.TryGetValue(k, out var l)) parts[k] = l = new List<Item>(); l.Add(i); } foreach (var l in parts.Values) Add(kind, l, shadow);
+        }
+
+        /// All of one kind go.
+        public void Clear(Kind kind) { foreach (var b in _all) if (b.Of == kind) { Count -= b.Items.count; b.Items.Release(); Destroy(b.Look); } _all.RemoveAll(b => b.Of == kind); }
+
+        public int Parts => _all.Count;
+        void Add(Kind kind, List<Item> items, bool shadow)
+        {
+            if (items.Count == 0) return; if (!_shapes.TryGetValue(kind, out var shape)) _shapes[kind] = shape = Shape(kind); var b = new Batch { Of = kind, Mesh = shape, Items = new GraphicsBuffer(GraphicsBuffer.Target.Structured, items.Count, 64), Look = new Material(Look) }; b.Items.SetData(items); b.Look.SetBuffer("_Items", b.Items); b.Look.SetFloat("_Kind", (int)kind);
             var box = new Bounds(items[0].At, Vector3.one); foreach (var i in items) box.Encapsulate(new Bounds(i.At, Vector3.one * 3f)); b.How = new RenderParams(b.Look) { worldBounds = box, shadowCastingMode = shadow ? ShadowCastingMode.On : ShadowCastingMode.Off, receiveShadows = true, layer = kind == Kind.Petal || kind == Kind.Grass ? StreetLook.NotMirrored : 0 };
             _all.Add(b); Count += items.Count;
         }
 
         void LateUpdate() { if (On) foreach (var b in _all) Graphics.RenderMeshPrimitives(b.How, b.Mesh, 0, b.Items.count); }
-        void OnDestroy() { foreach (var b in _all) { b.Items.Release(); Destroy(b.Look); Destroy(b.Mesh); } _all.Clear(); }
+        void OnDestroy() { foreach (var b in _all) { b.Items.Release(); Destroy(b.Look); } _all.Clear(); foreach (var m in _shapes.Values) Destroy(m); _shapes.Clear(); }
 
         static Mesh Shape(Kind kind)
         {

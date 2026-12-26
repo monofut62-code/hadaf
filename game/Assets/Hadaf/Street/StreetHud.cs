@@ -72,13 +72,14 @@ namespace Hadaf.Street
         public void NotYet() { _early = 1.3f; Flash(0); } float _early;
         public void Flash(int side) { _flash = side; _flashT = 0.35f; }
 
+        int _secs = -1, _goalsUs = -1, _goalsThem = -1;
         public void Show(StreetMatch m, bool playing, float dt, bool replay = false)
         {
             // Between black bars: seen again.
             _bar = Mathf.MoveTowards(_bar, replay ? 1f : 0f, dt * 5f); foreach (var b in _bars) b.style.height = 104f * Mathf.SmoothStep(0f, 1f, _bar); _again.style.display = replay ? DisplayStyle.Flex : DisplayStyle.None; if (replay) _again.text = _loc.Get("street.replay");
             _top.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None; _panel.style.display = playing || replay ? DisplayStyle.None : DisplayStyle.Flex;
-            int s = (m.ClockTicks + StreetMatch.Hz - 1) / StreetMatch.Hz; _clock.text = $"{s / 60}:{s % 60:00}"; _clock.style.color = m.Golden || s <= m.T.LastSeconds ? new Color(1f, 0.55f, 0.35f) : Paper;
-            _sUs.text = m.Score[0].ToString(); _sThem.text = m.Score[1].ToString();
+            int s = (m.ClockTicks + StreetMatch.Hz - 1) / StreetMatch.Hz; if (s != _secs) { _secs = s; _clock.text = $"{s / 60}:{s % 60:00}"; } _clock.style.color = m.Golden || s <= m.T.LastSeconds ? new Color(1f, 0.55f, 0.35f) : Paper;
+            if (m.Score[0] != _goalsUs) { _goalsUs = m.Score[0]; _sUs.text = _goalsUs.ToString(); } if (m.Score[1] != _goalsThem) { _goalsThem = m.Score[1]; _sThem.text = _goalsThem.ToString(); }   // a new text only when it changes
             // While it is lit the bar shows the time that is left of it.
             _shown = Mathf.Lerp(_shown, m.Haiba, 1f - Mathf.Exp(-dt * 9f)); float half = 306f, us = half * (1f + _shown), them = half * (1f - _shown); bool lit = m.LitSide >= 0;
             if (lit) { float f = m.LitTicks / (float)m.T.IgniteTicks; us = m.LitSide == 0 ? 612f * f : 0f; them = m.LitSide == 1 ? 612f * f : 0f; }

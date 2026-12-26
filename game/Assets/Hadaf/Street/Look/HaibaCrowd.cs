@@ -10,8 +10,8 @@ namespace Hadaf.Street
     {
         /// Feet and size; way he faces, a number of his own, side (0 ours, 1 theirs, 2 neither); shirt and its pattern; skin and what is on the head; hair and what is in the hand; trousers and breadth.
         struct One { public Vector4 At, Face, Shirt, Skin, Hair, Legs; }
-        sealed class Stand { public Vector4[] Seats; public Vector3 Inward; public float Ours, Theirs; public int First; public GraphicsBuffer Ones; public Material Look; public RenderParams How, Shade; public int Count; }
-        readonly List<Stand> _stands = new List<Stand>(); Mesh _body, _far, _shape; System.Random _r = new System.Random(77); int _seats; float _us, _them, _usFor, _themFor, _tense, _clock; public int Count { get; private set; } public int Us { get; private set; } public int Them { get; private set; }
+        sealed class Stand { public Vector4[] Seats; public Vector3 Inward; public float Ours, Theirs; public int First; }
+        readonly List<Stand> _stands = new List<Stand>(); Mesh _body, _far, _shape, _quad; System.Random _r = new System.Random(77); int _seats; float _us, _them, _usFor, _themFor, _tense, _clock; public int Count { get; private set; } public int Us { get; private set; } public int Them { get; private set; }
         static readonly int Mood = Shader.PropertyToID("_HaibaMood"), Ball = Shader.PropertyToID("_HaibaBall"), Rival = Shader.PropertyToID("_HaibaRival");
 
         float F(float a, float b) => a + (b - a) * (float)_r.NextDouble();
@@ -20,10 +20,8 @@ namespace Hadaf.Street
         /// A stand and its seats; w of a seat: how late it is taken, 0 to 1. `ours`, `theirs`: each side's share of the people on it when we are followed as at first.
         public void Add(Material look, List<Vector4> seats, Vector3 inward, float ours, float theirs)
         {
-            if (!_body) { _body = Body(0); _far = Body(1); _shape = Body(2); }
-            var box = new Bounds((Vector3)seats[0] + Vector3.up, Vector3.one); foreach (var p in seats) box.Encapsulate(new Bounds((Vector3)p + Vector3.up * 1.2f, new Vector3(2f, 3f, 2f)));
-            var b = new Stand { Seats = seats.ToArray(), Inward = inward, Ours = ours, Theirs = theirs, First = _seats, Ones = new GraphicsBuffer(GraphicsBuffer.Target.Structured, seats.Count, 96), Look = new Material(look) }; _seats += seats.Count;
-            b.Look.SetBuffer("_Ones", b.Ones); b.How = new RenderParams(b.Look) { worldBounds = box, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true }; b.Shade = b.How; b.Shade.shadowCastingMode = ShadowCastingMode.ShadowsOnly; _stands.Add(b);
+            if (!_body) { _body = Body(0); _far = Body(1); _shape = Body(2); _look = look; }
+            _stands.Add(new Stand { Seats = seats.ToArray(), Inward = inward, Ours = ours, Theirs = theirs, First = _seats }); _seats += seats.Count;
         }
 
         /// Who sits on a stand when we are followed by so many (0 to 1, a half as at first): the share of ours, of theirs, and how full it is.
@@ -44,12 +42,12 @@ namespace Hadaf.Street
         }
 
         /// Before a match: the stands fill.
-        public void Gather(float followed) { Count = 0; foreach (var s in _stands) Sit(s, followed); (Us, Them) = Expect(followed); Debug.Log($"HADAF_CROWD followed={followed:0.00} people={Count} us={Us} them={Them}"); }
+        public void Gather(float followed) { _all.Clear(); foreach (var s in _stands) Sit(s, followed); Count = _all.Count; Ready(); (Us, Them) = Expect(followed); Debug.Log($"HADAF_CROWD followed={followed:0.00} people={Count} us={Us} them={Them}"); }
 
         void Sit(Stand b, float followed)
         {
             var (ours, theirs, full) = Share(b, followed); var inward = b.Inward;
-            var side = Vector3.Cross(Vector3.up, inward); var all = new List<One>(b.Seats.Length);
+            var side = Vector3.Cross(Vector3.up, inward); var all = _all;
             Color[] skins = { new Color(0.95f, 0.78f, 0.66f), new Color(0.91f, 0.72f, 0.58f), new Color(0.85f, 0.65f, 0.50f), new Color(0.74f, 0.54f, 0.40f), new Color(0.52f, 0.36f, 0.27f) }, hairs = { new Color(0.07f, 0.05f, 0.045f), new Color(0.13f, 0.08f, 0.05f), new Color(0.24f, 0.14f, 0.08f), new Color(0.55f, 0.52f, 0.50f), new Color(0.42f, 0.27f, 0.13f) };
             Color[] plain = { new Color(0.82f, 0.80f, 0.75f), new Color(0.20f, 0.24f, 0.33f), new Color(0.36f, 0.42f, 0.34f), new Color(0.55f, 0.35f, 0.26f), new Color(0.30f, 0.50f, 0.60f), new Color(0.42f, 0.42f, 0.45f), new Color(0.72f, 0.56f, 0.42f), new Color(0.13f, 0.13f, 0.15f) }, legs = { new Color(0.16f, 0.21f, 0.33f), new Color(0.10f, 0.10f, 0.12f), new Color(0.44f, 0.38f, 0.29f), new Color(0.30f, 0.33f, 0.38f) };
             for (int i = 0; i < b.Seats.Length; i++)
@@ -59,7 +57,6 @@ namespace Hadaf.Street
                 float hold = F(0f, 1f); int item = hold < 0.13f ? 1 : s < 2 && hold < 0.17f ? 2 : 0;       // 1 a telephone with its light on, 2 a flare
                 all.Add(new One { At = new Vector4(p.x, p.y, p.z, child ? F(0.72f, 0.82f) : F(0.93f, 1.05f)), Face = new Vector4(face.x, face.z, F(0f, 1f), s), Shirt = V(shirt, _r.Next(4)), Skin = V(Color.Lerp(skins[_r.Next(skins.Length)], skins[1], 0.3f), head), Hair = V(hair, item), Legs = V(legs[_r.Next(legs.Length)], F(0.90f, 1.18f)) });
             }
-            b.Ones.SetData(all); b.Count = all.Count; Count += all.Count;
         }
 
         /// side 0 ours, 1 theirs.
@@ -74,11 +71,48 @@ namespace Hadaf.Street
             Shader.SetGlobalVector(Mood, new Vector4(_us, _them, _tense, _clock)); Shader.SetGlobalVector(Ball, ball);
         }
 
+        // ------------------------------------------------------------------ who is drawn, and how finely
+        // One list for each way of drawing them, filled every frame: only those a camera sees; whole, plainer, or as a card, by how tall he stands on the screen.
+        sealed class Level { public uint[] Ids; public int Count; public GraphicsBuffer Buffer; public RenderParams How; public Material Look; }
+        readonly List<One> _all = new List<One>(); GraphicsBuffer _ones; Material _look; Level _whole, _plain, _card, _mirrored, _shade, _drawn; RenderTexture _colour, _way; UnityEngine.Rendering.CommandBuffer _cmd; readonly Plane[] _planes = new Plane[6]; bool[] _pictured; int _turn; Vector3[] _place; readonly RenderTargetIdentifier[] _two = new RenderTargetIdentifier[2];
+        public Material Card; public Camera Eye, Under; public Light Sun; public static bool Cards = true; const int Turns = 5;                  // a card's picture is made again every fifth frame, every tenth when only the wet ground shows it
+        /// Drawn in the last frame: whole, plainer, cards, cards in the mirror, shadows, pictures made for the sheet.
+        public string Shown => _whole == null ? "" : $"whole {_whole.Count} plain {_plain.Count} cards {_card.Count} mirrored {_mirrored.Count} shadows {_shade.Count} pictures {_drawn.Count} of {Count}";
+
+        void Ready()
+        {
+            if (_ones == null)
+            {
+                _ones = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _seats, 96); _place = new Vector3[_seats]; _pictured = new bool[_seats]; var box = new Bounds(new Vector3(0f, 3f, 0f), new Vector3(60f, 14f, 60f));
+                Level New(Material m, ShadowCastingMode shadow) { var l = new Level { Ids = new uint[_seats], Buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _seats, 4), Look = new Material(m) }; l.Look.SetBuffer("_Ones", _ones); l.Look.SetBuffer("_Ids", l.Buffer); l.How = new RenderParams(l.Look) { worldBounds = box, shadowCastingMode = shadow, receiveShadows = true }; return l; }
+                _whole = New(_look, ShadowCastingMode.Off); _plain = New(_look, ShadowCastingMode.Off); _card = New(Card, ShadowCastingMode.Off); _mirrored = New(Card, ShadowCastingMode.Off); _shade = New(_look, ShadowCastingMode.ShadowsOnly); _drawn = New(_look, ShadowCastingMode.Off);
+                RenderTexture Sheet(string n, int depth) { var t = new RenderTexture(2048, 1056, depth, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear) { name = n, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp }; t.Create(); Shader.SetGlobalTexture(n, t); return t; } _colour = Sheet("_HaibaCardColour", 24); _way = Sheet("_HaibaCardWay", 0); _cmd = new UnityEngine.Rendering.CommandBuffer { name = "Cards" }; _two[0] = _colour; _two[1] = _way;
+                _quad = new Mesh { name = "Card", vertices = new[] { new Vector3(-0.5f, -0.5f), new Vector3(0.5f, -0.5f), new Vector3(-0.5f, 0.5f), new Vector3(0.5f, 0.5f) }, triangles = new[] { 0, 2, 1, 2, 3, 1 } };
+                if (_seats > 42 * 11) Debug.LogError("HADAF_CROWD more people than places on the sheet of cards");
+            }
+            _ones.SetData(_all); for (int i = 0; i < _all.Count; i++) { _place[i] = (Vector3)_all[i].At + Vector3.up; _pictured[i] = false; }
+        }
+
+        bool Sees(Vector3 p, float round) { for (int k = 0; k < 6; k++) if (_planes[k].GetDistanceToPoint(p) < -round) return false; return true; }
+
         void LateUpdate()
         {
-            var eye = Camera.main; foreach (var s in _stands) { bool near = eye && s.How.worldBounds.SqrDistance(eye.transform.position) < 49f; Graphics.RenderMeshPrimitives(s.How, near ? _body : _far, 0, s.Count); Graphics.RenderMeshPrimitives(s.Shade, _shape, 0, s.Count); }
+            if (_ones == null || !Eye) return; _whole.Count = _plain.Count = _card.Count = _mirrored.Count = _shade.Count = _drawn.Count = 0; GeometryUtility.CalculateFrustumPlanes(Eye, _planes); var e = Eye.transform.position; bool under = Under && Under.enabled; _turn = (_turn + 1) % (Turns * 2);
+            float tall = 1.75f * Screen.height * (UnityEngine.Rendering.Universal.UniversalRenderPipeline.asset ? UnityEngine.Rendering.Universal.UniversalRenderPipeline.asset.renderScale : 1f) / (2f * Mathf.Tan(Eye.fieldOfView * 0.5f * Mathf.Deg2Rad)); void Put(Level l, int i) => l.Ids[l.Count++] = (uint)i; bool shadow = !Sun || Sun.shadows != LightShadows.None;
+            for (int i = 0; i < Count; i++)
+            {
+                var p = _place[i]; bool card = false, wet = false; if (shadow && Sees(p, 5f)) Put(_shade, i);
+                if (Sees(p, 1.4f)) { float px = tall / Mathf.Max(0.5f, Vector3.Distance(p, e)); if (px > 230f) Put(_whole, i); else if (px > 64f || !Cards) Put(_plain, i); else { Put(_card, i); card = true; } }
+                // The eye under the floor sees the same, upside down: what is seen of someone there is seen of his mirror picture from above.
+                if (under && Sees(new Vector3(p.x, -p.y, p.z), 1.4f)) { Put(_mirrored, i); wet = true; }
+                if (card && i % Turns == _turn % Turns || wet && i % (Turns * 2) == _turn || (card || wet) && !_pictured[i]) { Put(_drawn, i); _pictured[i] = true; }
+            }
+            void Send(Level l) { if (l.Count > 0) l.Buffer.SetData(l.Ids, 0, 0, l.Count); } void Draw(Level l, Mesh m, Camera to) { if (l.Count == 0) return; Send(l); l.How.camera = to; Graphics.RenderMeshPrimitives(l.How, m, 0, l.Count); }
+            Draw(_whole, _body, Eye); Draw(_plain, _far, Eye); Draw(_card, _quad, Eye); Draw(_mirrored, Cards ? _quad : _far, Under); Draw(_shade, _shape, Eye);
+            Shader.SetGlobalVector("_HaibaCardEye", e); if (_drawn.Count == 0) return; Send(_drawn);
+            _cmd.Clear(); _cmd.SetRenderTarget(_two, _colour); _cmd.DrawProcedural(Matrix4x4.identity, _drawn.Look, 4, MeshTopology.Triangles, 6, _drawn.Count); _cmd.DrawMeshInstancedProcedural(_far, 0, _drawn.Look, 3, _drawn.Count); Graphics.ExecuteCommandBuffer(_cmd);
         }
-        void OnDestroy() { foreach (var s in _stands) { s.Ones.Release(); Destroy(s.Look); } _stands.Clear(); if (_body) Destroy(_body); if (_far) Destroy(_far); if (_shape) Destroy(_shape); }
+        void OnDestroy() { if (_ones == null) return; _ones.Release(); foreach (var l in new[] { _whole, _plain, _card, _mirrored, _shade, _drawn }) { l.Buffer.Release(); Destroy(l.Look); } _colour.Release(); _way.Release(); _cmd.Release(); foreach (var m in new[] { _body, _far, _shape, _quad }) Destroy(m); }
 
         // ------------------------------------------------------------------ the body
         /// Rings of an ellipse up an axis. Trunk and head stand where they are; a limb's y runs 0 to 1 to the joint and 1 to 2 beyond it, and the shader bends it.

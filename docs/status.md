@@ -102,7 +102,17 @@ Last updated 2026-12-26
 - Frame time, 60 s demo match at 1600x900 in a window: 59.4 fps mean, 99% of frames within 16.7 ms, two frames over 50 ms (both in the first moments), opens in 5.1 s. Earlier the same day builds with a 4096 court picture gave 28 to 50 fps; it went back to 2048 and 58 to 59 fps followed, though other programs on the computer may have played a part.
 - Known gaps: arms and legs can still pass through another man in a close duel; faces do not move, also in celebrations; the rival rarely fills his meter against a person (0.1 ignitions a match on normal); the game reads the user's pad (VID_0810 PID_0001, 12 buttons) but nobody has played on it yet; sound has not been listened to; no link to the main game yet.
 - Removed as no longer needed: `spikes/` (kept in the history, tag `m0`), three old player builds, the frame pictures of the drills and the shootout (made again by `run-shell.ps1 -Part`).
-
+- **Part 17, drawing less and lighter, five neighbourhoods, every sound made** (2026-12-27). The user asked for twelve techniques. What each one is here and what it gave, against the part 16 build on this computer (1920x1080, night):
+  - Frame rate at full size: no gain. Three runs each, by turns, without waiting for the screen: graphics 14.3, 15.0, 15.0 ms before and 14.7, 14.6, 14.6 after. The cost is in the pixels: smoothing of edges about 4 ms, haze about 2, mirror about 1 to 2. Fewer triangles do not change that on this chip.
+  - Culling: people of the stands one by one against the view and the mirror's view; plants, windows and lamps in cells. Occlusion culling once, when a neighbourhood is built (`StreetMasonry`): it hides 10 to 50 of some 600 pieces and about half of the windows. `-seeall` leaves it out; in pictures with and without it nothing was missing.
+  - Batching: `StreetMasonry` joins some 600 still pieces into 15 meshes. Quantization: 32 bytes a corner instead of 48. Trim sheet: caps, steps, poles, parapets (`HaibaBake`). Light baking: light of the sky and one bounce in each corner, and a picture for the court, worked out at the start.
+  - Level of detail: players (Unity mesh LOD) and the crowd by height on screen. Impostors: far people and all in the mirror are cards whose pictures are made again while playing.
+  - Object pooling: particles and sounds already were. The game's own Update leaves 114 bytes a frame, a tick of the simulation 5 (test `StreetGarbage`); the rest, some 13 KB, comes from outside it. Collections 23 to 17 a minute, spread out by the engine.
+  - Tree shaking: the build parks the classic mode's Resources, takes only the clips in use and strips code: 325 to 160 MB, the installer 129 to 63. The files are put back at the end.
+  - Sound: crowd bed, dense crowd, cheers, "ooh" and drums are now synthesised (`StreetVoices`); no recording is in the build. Nobody has listened to them yet: only levels and spectra were checked.
+  - Procedural: `Rooftop.Quarter` grows the houses from the chapter's number, each neighbourhood with its own plaster, height, domes, tanks and washing. The page before a match looks out over it. 0.3 s to change.
+  - Opening: 4.5 and 4.4 s before, 4.7 and 4.9 s after: the light is worked out then, and it costs that much.
+  - `-lookout` holds the camera on the neighbourhood; `-sounds DIR` writes the sounds.
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.
 - Layered football AI (`FootballBrain`): team, role, action and steering layers; goalkeeper; five formations and team instructions; five difficulty levels.
