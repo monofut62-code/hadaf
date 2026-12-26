@@ -921,6 +921,7 @@
     "street.pop.sweet": "ROCKET!",
     "street.pop.volley": "Volley!",
     "street.replay": "Replay",
-    "street.stats": "Shots {shotsUs} - {shotsThem}   •   Men beaten {beatUs} - {beatThem}   •   Nutmegs {megsUs} - {megsThem}"
+    "street.stats": "Shots {shots_us} - {shots_them}   •   Men beaten {beat_us} - {beat_them}   •   Nutmegs {megs_us} - {megs_them}",
+    "street.fans": "Your crowd at the next match: {us} ({by_us})   •   Theirs: {them} ({by_them})"
   }
 }

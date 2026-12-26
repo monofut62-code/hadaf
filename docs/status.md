@@ -84,6 +84,11 @@ Last updated 2026-12-26
   - Three bodies: full (1,332 triangles) within 7 m, 764 beyond, 384 for shadows. To pay for them the haze takes 7 steps (was 10) and the mirror is 2/5 of the screen (was 1/2).
   - Cost, 1920x1080 at night with Roblox Studio open and taking about a quarter of the graphics chip: demo of the last chapter 52.6 and 51.8 fps mean, p99 33.3 ms (57.1 before the crowd); bench 17.4 ms with everything, over the 16.6 budget. The bench moves by about 1 ms between runs; "no crowd" saved 0.9 to 2.2. Not measured with Roblox Studio closed.
   - `-demo -crowd 1..5` puts the camera before them.
+- **Part 15, a crowd that judges** (2026-12-26). `StreetFans.cs` keeps one number, 0 to 100, 50 at first (PlayerPrefs `street.fans`), for quick matches and the story alike.
+  - A finished match moves it: won by one +10, by four or more +22, lost the same downwards, a draw 0; then up to 8 more or less for shots, men beaten and nutmegs against theirs. A match left before its end does not count.
+  - Next match, ours and theirs on the stands: 7 and 119 at 0, 92 and 93 at 50, 194 and 43 at 100; whole crowd 184, 240, 281. Each seat has its own person, so only the difference comes or goes. The cheer at a goal is louder or quieter with it.
+  - The result screen says how many come next and the change. `-fans N` starts from N; with it, and in demos, tests and pictures, nothing is kept.
+  - Fixed on the way: the figures on the result screen showed `{shotsUs}` and the like, because placeholders must be lower case.
 - The numbers from here down are part 7's.
 - Scripted ordinary person, 40 matches of 3 minutes a level: easy 8.0-3.4 (won 36), normal 5.2-5.8 (won 14), hard 4.2-7.8 (won 6). With other timings of the celebrations normal gave 26 wins, so one run of 40 is a rough measure. A script cannot say whether it is fun.
 - AI against AI, 240 matches: 110 to 128 wins, 753-772 goals (6.4 a match), 172 finished within two goals, 104 passes a match (85% good).

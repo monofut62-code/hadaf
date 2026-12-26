@@ -148,10 +148,15 @@ namespace Hadaf.Street
 
         public string Outcome(StreetMatch m) => _loc.Get(m.Winner == 0 ? "street.win" : m.Winner == 1 ? "street.lose" : "street.draw");
         public string Score(StreetMatch m) => Bidi.Isolate($"{m.Score[0]} - {m.Score[1]}");
+        /// How many come to the next match, and how many more or fewer that is.
+        public string Fans(int us, int moreUs, int them, int moreThem)
+        {
+            string By(int n) => Bidi.Isolate(n > 0 ? "+" + n : n.ToString()); return _loc.Format("street.fans", ("us", us), ("by_us", By(moreUs)), ("them", them), ("by_them", By(moreThem)));
+        }
         public string Stats(StreetMatch m)
         {
             int N(int side, StreetEventType a, StreetEventType b) { int n = 0; foreach (var e in m.Events) if (e.Side == side && (e.Type == a || e.Type == b)) n++; return n; }
-            const StreetEventType S = StreetEventType.Shot, B = StreetEventType.Beaten, G = StreetEventType.Nutmeg; return _loc.Format("street.stats", ("shotsUs", N(0, S, S)), ("shotsThem", N(1, S, S)), ("beatUs", N(0, B, G)), ("beatThem", N(1, B, G)), ("megsUs", N(0, G, G)), ("megsThem", N(1, G, G)));
+            const StreetEventType S = StreetEventType.Shot, B = StreetEventType.Beaten, G = StreetEventType.Nutmeg; return _loc.Format("street.stats", ("shots_us", N(0, S, S)), ("shots_them", N(1, S, S)), ("beat_us", N(0, B, G)), ("beat_them", N(1, B, G)), ("megs_us", N(0, G, G)), ("megs_them", N(1, G, G)));
         }
     }
 }

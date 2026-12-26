@@ -292,20 +292,19 @@ namespace Hadaf.Street
         /// The neighbours: three steps of them behind the far wall, two behind each goal. Ours mostly to the left, theirs to the right.
         void People()
         {
-            var step = Lit(new Color(0.70f, 0.58f, 0.47f)); step.SetFloat("_Set", 1f); step.SetFloat("_Worn", 0.3f); Crowd = _root.gameObject.AddComponent<HaibaCrowd>(); var left = new List<Vector3>(); var middle = new List<Vector3>(); var right = new List<Vector3>();
+            var step = Lit(new Color(0.70f, 0.58f, 0.47f)); step.SetFloat("_Set", 1f); step.SetFloat("_Worn", 0.3f); Crowd = _root.gameObject.AddComponent<HaibaCrowd>(); var left = new List<Vector4>(); var middle = new List<Vector4>(); var right = new List<Vector4>();
             for (int row = 0; row < 3; row++)
             {
                 float y = 0.75f + row * 0.62f, z = HW + 1.35f + row * 0.95f; Box(0f, y - 1.5f, z + 0.1f, _t.Length + 1f, 3f, 0.95f, step);
-                for (float x = -HL + 0.3f; x < HL; x += 0.62f) if (R(0f, 1f) < 0.86f) (x < -4f ? left : x > 4f ? right : middle).Add(new Vector3(x, y, z));
+                for (float x = -HL + 0.3f; x < HL; x += 0.62f) (x < -4f ? left : x > 4f ? right : middle).Add(new Vector4(x, y, z, R(0f, 1f)));
             }
             Crowd.Add(_people, left, Vector3.back, 0.76f, 0.04f); Crowd.Add(_people, middle, Vector3.back, 0.42f, 0.30f); Crowd.Add(_people, right, Vector3.back, 0.06f, 0.72f);
             foreach (float s in new[] { -1f, 1f })
             {
-                var end = new List<Vector3>();
-                for (int row = 0; row < 2; row++) { float y = 0.75f + row * 0.62f, x = s * (HL + 1.9f + row * 0.95f); Box(x + s * 0.1f, y - 1.5f, 0f, 0.95f, 3f, _t.Width, step); for (float z = -HW + 0.5f; z < HW; z += 0.62f) if (R(0f, 1f) < 0.8f) end.Add(new Vector3(x, y, z)); }
+                var end = new List<Vector4>();
+                for (int row = 0; row < 2; row++) { float y = 0.75f + row * 0.62f, x = s * (HL + 1.9f + row * 0.95f); Box(x + s * 0.1f, y - 1.5f, 0f, 0.95f, 3f, _t.Width, step); for (float z = -HW + 0.5f; z < HW; z += 0.62f) end.Add(new Vector4(x, y, z, R(0f, 1f))); }
                 Crowd.Add(_people, end, new Vector3(-s, 0f, 0f), s < 0f ? 0.78f : 0.05f, s < 0f ? 0.03f : 0.76f);
             }
-            Debug.Log($"HADAF_CROWD people={Crowd.Count}");
         }
     }
 }

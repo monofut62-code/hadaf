@@ -38,7 +38,7 @@ namespace Hadaf.Street
                 case StreetEventType.Save: Play(_kick[0], 0.8f, 0.8f); Ooh(0.6f); break;
                 case StreetEventType.Nutmeg: Ooh(1f); _excite = 1f; break;
                 case StreetEventType.Beaten: Ooh(0.45f); break;
-                case StreetEventType.Goal: Play(_net, 0.9f); _cheer.clip = e.Side == 0 ? _cheerUs : _cheerThem; _cheer.volume = 1f; _cheer.Play(); break;
+                case StreetEventType.Goal: Play(_net, 0.9f); _cheer.clip = e.Side == 0 ? _cheerUs : _cheerThem; _cheer.volume = Mathf.Min(1f, 0.8f * StreetFans.Loud(e.Side)); _cheer.Play(); break;
                 case StreetEventType.Ignite: _cheer.clip = _cheerUs; _cheer.volume = 0.8f; _cheer.Play(); Play(_kick[2], 1f, 0.4f); break;
                 case StreetEventType.KickOff: Play(_whistle, 0.35f); break;
                 case StreetEventType.FullTime: Play(_end, 0.45f); break;

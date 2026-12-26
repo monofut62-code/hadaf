@@ -921,6 +921,7 @@
     "street.pop.sweet": "صاروخ!",
     "street.pop.volley": "على الطائر!",
     "street.replay": "إعادة",
-    "street.stats": "تسديدات {shotsUs} - {shotsThem}   •   مراوغات {beatUs} - {beatThem}   •   كباري {megsUs} - {megsThem}"
+    "street.stats": "تسديدات {shots_us} - {shots_them}   •   مراوغات {beat_us} - {beat_them}   •   كباري {megs_us} - {megs_them}",
+    "street.fans": "جمهورك في المباراة القادمة: {us} ({by_us})   •   جمهور الخصم: {them} ({by_them})"
   }
 }

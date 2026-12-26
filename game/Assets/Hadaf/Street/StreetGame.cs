@@ -51,7 +51,7 @@ namespace Hadaf.Street
             Keep();
             var a = CommandLine.Current; var t = new StreetTuning(); t.MatchSeconds = (int)a.Get("seconds", _minutes == 0 ? 120 : 180); t.StartHaiba = a.Get("haiba", _chapter >= 0 ? StreetRivals.Start(_chapter) : 0f); int level = _chapter >= 0 ? StreetRivals.Story + _chapter : _level;
             ulong seed = a.Get("seed", (ulong)System.DateTime.Now.Ticks & 0xFFFFFF); _m = new StreetMatch(seed, t, !_demo); _seed = seed; _level0 = level; _seen = 0; _acc = 0; _slow = 0f; _resultWait = 0f;
-            _m.Ai[1] = StreetRivals.Of(level); _past = new StreetMatch(seed, t, !_demo); _past.Ai[1] = _m.Ai[1]; _tape.Clear(); _seenPast = 0; View.Hot = false; View.Bind(_m); _focus = Vector3.zero;
+            _m.Ai[1] = StreetRivals.Of(level); _past = new StreetMatch(seed, t, !_demo); _past.Ai[1] = _m.Ai[1]; _tape.Clear(); _seenPast = 0; View.Hot = false; View.Bind(_m); View.Roof.Crowd.Gather(StreetFans.Now / 100f); _focus = Vector3.zero;
             Hud.Rival(StreetStory.Name(_chapter), StreetStory.SignOf(_chapter)); View.Kit(StreetStory.ShirtOf(_chapter)); HaibaCrowd.Dress(StreetStory.ShirtOf(_chapter) is Color worn ? worn.gamma : StreetView.Them);   // ShirtOf is linear
         }
 
@@ -129,12 +129,17 @@ namespace Hadaf.Street
             if (_hands.Back || _hands.Resume) { Go(); return; } if (!ok) return; if (_row == 0) Go(); else if (_row == 1) { NewMatch(); Go(); } else if (_row == 2) { _behind = Screen.Pause; Open(Screen.Controls); } else Home();
         }
 
+        /// The figures of the match, and who comes to the next.
+        string Figures() { var c = View.Roof.Crowd; var (us, them) = c.Expect(StreetFans.Now / 100f); return Hud.Stats(_m) + "\n" + Hud.Fans(us, us - c.Us, them, them - c.Them); }
+
+        string _figures;
         void Result()
         {
+            _figures ??= Figures();
             // They go on celebrating behind it.
             _acc += Mathf.Min(Time.unscaledDeltaTime, 0.1f); const double tick = 1.0 / StreetMatch.Hz; while (_acc >= tick) { _acc -= tick; _m.Step(default, default); View.Capture(); }
-            if (_chapter >= 0 && _m.Winner == 0) { bool on = Pick(1, out _); Hud.Menu(Hud.Outcome(_m), Hud.Score(_m), Hud.Stats(_m), _row, (Hud.Text("street.story.on"), null)); if (on || _hands.Back) Tell(_chapter, true); return; }
-            bool ok = Pick(2, out _); Hud.Menu(Hud.Outcome(_m), Hud.Score(_m), Hud.Stats(_m), _row, (Hud.Text("street.menu.again"), null), (Hud.Text("street.menu.home"), null));
+            if (_chapter >= 0 && _m.Winner == 0) { bool on = Pick(1, out _); Hud.Menu(Hud.Outcome(_m), Hud.Score(_m), _figures, _row, (Hud.Text("street.story.on"), null)); if (on || _hands.Back) Tell(_chapter, true); return; }
+            bool ok = Pick(2, out _); Hud.Menu(Hud.Outcome(_m), Hud.Score(_m), _figures, _row, (Hud.Text("street.menu.again"), null), (Hud.Text("street.menu.home"), null));
             if (ok && _row == 0) { NewMatch(); Go(); } else if (ok || _hands.Back) { if (_chapter >= 0) Wall(); else Home(); }
         }
 
@@ -257,7 +262,7 @@ namespace Hadaf.Street
                 if (_m.Phase == StreetPhase.Goal && (_m.PhaseTicks == 30 || _m.PhaseTicks == 52 || _m.PhaseTicks == 75 || _m.PhaseTicks == 135)) Snap("party" + _m.Party); if (_m.Phase == StreetPhase.Over && (_m.PhaseTicks == 85 || _m.PhaseTicks == 170)) Snap("over");
                 if (_m.Phase == StreetPhase.Goal && _m.PhaseTicks == From && _tape.Count >= Lag && !_film) { Replay(); return; }
             }
-            if (_m.Phase == StreetPhase.Over && (_resultWait += real) > (_m.Winner > 1 ? 1.6f : 3.2f)) { if (_chapter >= 0 && _m.Winner == 0 && !_demo && _story.Win(_chapter)) _written = null; Open(Screen.Result); if (_shots != null) Report(); }
+            if (_m.Phase == StreetPhase.Over && (_resultWait += real) > (_m.Winner > 1 ? 1.6f : 3.2f)) { if (_chapter >= 0 && _m.Winner == 0 && !_demo && _story.Win(_chapter)) _written = null; if (!_drill) StreetFans.Judge(_m); _figures = null; Open(Screen.Result); if (_shots != null) Report(); }
             if (_shots != null) { if (_opened <= 0f) _opened = Time.realtimeSinceStartup; else _frames.Add(Time.unscaledDeltaTime); _nextShot -= real; if (_nextShot <= 0f) { _nextShot = 6f; Snap("time"); } }
         }
 
