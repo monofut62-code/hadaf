@@ -10,18 +10,18 @@ namespace Hadaf.Street
     /// goals, neighbours on the roofs around, laundry, water tanks and strings of bulbs under an evening sky.
     public sealed class Rooftop
     {
-        public Light Sun; public Material Bulbs; public CrowdView Crowd;
+        public Light Sun; public Material Bulbs; public HaibaCrowd Crowd;
         readonly Transform _root; readonly Shader _lit, _unlit; readonly StreetTuning _t; readonly System.Random _r = new System.Random(21);
-        HaibaMany _many; readonly List<HaibaMany.Item> _windows = new List<HaibaMany.Item>();
+        readonly Material _people; HaibaMany _many; readonly List<HaibaMany.Item> _windows = new List<HaibaMany.Item>();
         readonly Material _cut, _ground, _water; public readonly List<Light> Floods = new List<Light>();
 
         static readonly Color White = new Color(0.90f, 0.87f, 0.81f), Blue = new Color(0.10f, 0.33f, 0.62f), Roof = new Color(0.62f, 0.53f, 0.44f);
 
-        public Rooftop(Transform parent, StreetTuning t, Material lit, Material unlit, Material cutout, Material ground, Material water, Material many)
+        public Rooftop(Transform parent, StreetTuning t, Material lit, Material unlit, Material cutout, Material ground, Material water, Material many, Material people)
         {
             _t = t; _lit = lit.shader; _unlit = unlit.shader; _cut = cutout; _ground = ground; _water = water;
             _root = new GameObject("Rooftop").transform; _root.SetParent(parent, false);
-            _many = _root.gameObject.AddComponent<HaibaMany>(); _many.Look = many; Lights(); Court(); Walls(); Basin(); City(); Strings(); StaticBatchingUtility.Combine(_root.gameObject);
+            _people = people; _many = _root.gameObject.AddComponent<HaibaMany>(); _many.Look = many; Lights(); Court(); Walls(); Basin(); City(); Strings(); StaticBatchingUtility.Combine(_root.gameObject);
             Garden(); Leds(); _many.Add(HaibaMany.Kind.Window, _windows, false); Debug.Log($"HADAF_MANY {_many.Count}");
             Goals(); People();                  // after the batching: it keeps only triangles, and the nets are lines
         }
@@ -289,22 +289,23 @@ namespace Hadaf.Street
             var go = new GameObject("Bulbs", typeof(MeshFilter), typeof(MeshRenderer)); go.transform.SetParent(_root, false); go.GetComponent<MeshFilter>().sharedMesh = all; var r = go.GetComponent<MeshRenderer>(); r.sharedMaterial = Bulbs; r.shadowCastingMode = ShadowCastingMode.Off;
         }
 
-        /// The neighbours: three steps of them behind the far wall, two behind each goal.
+        /// The neighbours: three steps of them behind the far wall, two behind each goal. Ours mostly to the left, theirs to the right.
         void People()
         {
-            var seats = new List<Crowd.Seat>(); var step = Lit(new Color(0.70f, 0.58f, 0.47f)); int seg = 0;
+            var step = Lit(new Color(0.70f, 0.58f, 0.47f)); step.SetFloat("_Set", 1f); step.SetFloat("_Worn", 0.3f); Crowd = _root.gameObject.AddComponent<HaibaCrowd>(); var left = new List<Vector3>(); var middle = new List<Vector3>(); var right = new List<Vector3>();
             for (int row = 0; row < 3; row++)
             {
                 float y = 0.75f + row * 0.62f, z = HW + 1.35f + row * 0.95f; Box(0f, y - 1.5f, z + 0.1f, _t.Length + 1f, 3f, 0.95f, step);
-                for (float x = -HL + 0.3f; x < HL; x += 0.62f) seats.Add(new Crowd.Seat { Pos = new Vector3(x, y, z), Inward = Vector3.back, Segment = (seg++ % 57) / 6 * 10, Fill = 0.86f, Section = x < -4f ? 0 : x > 4f ? 1 : 2 });
+                for (float x = -HL + 0.3f; x < HL; x += 0.62f) if (R(0f, 1f) < 0.86f) (x < -4f ? left : x > 4f ? right : middle).Add(new Vector3(x, y, z));
             }
-            foreach (float s in new[] { -1f, 1f }) for (int row = 0; row < 2; row++)
-                {
-                    float y = 0.75f + row * 0.62f, x = s * (HL + 1.9f + row * 0.95f); Box(x + s * 0.1f, y - 1.5f, 0f, 0.95f, 3f, _t.Width, step);
-                    for (float z = -HW + 0.5f; z < HW; z += 0.62f) seats.Add(new Crowd.Seat { Pos = new Vector3(x, y, z), Inward = new Vector3(-s, 0f, 0f), Segment = 100 + (s > 0f ? 10 : 0), Fill = 0.8f, Section = s < 0f ? 0 : 1 });
-                }
-            var go = Presentation.Crowd.Build(_root, seats, _cut, _root.gameObject.AddComponent<StadiumResources>());
-            Crowd = go.GetComponent<CrowdView>();
+            Crowd.Add(_people, left, Vector3.back, 0.76f, 0.04f); Crowd.Add(_people, middle, Vector3.back, 0.42f, 0.30f); Crowd.Add(_people, right, Vector3.back, 0.06f, 0.72f);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                var end = new List<Vector3>();
+                for (int row = 0; row < 2; row++) { float y = 0.75f + row * 0.62f, x = s * (HL + 1.9f + row * 0.95f); Box(x + s * 0.1f, y - 1.5f, 0f, 0.95f, 3f, _t.Width, step); for (float z = -HW + 0.5f; z < HW; z += 0.62f) if (R(0f, 1f) < 0.8f) end.Add(new Vector3(x, y, z)); }
+                Crowd.Add(_people, end, new Vector3(-s, 0f, 0f), s < 0f ? 0.78f : 0.05f, s < 0f ? 0.03f : 0.76f);
+            }
+            Debug.Log($"HADAF_CROWD people={Crowd.Count}");
         }
     }
 }

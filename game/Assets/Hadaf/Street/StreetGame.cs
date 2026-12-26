@@ -14,6 +14,7 @@ namespace Hadaf.Street
     ///   -shots DIR       starts at once and saves pictures at every event worth seeing and every few seconds, then a report; quits at the end
     ///   -ui DIR          saves a picture of every panel, then quits          -light 0..2      sunset, night, midday
     ///   -chapter 1..5    a match of the story, with -shots or -demo
+    ///   -crowd 1..5      the camera stands before the neighbours, left to right
     ///   -won 0..5        so many names on the wall, for pictures
     ///   -padtest FILE    a made-up USB pad goes through menus, play and choosing buttons (StreetPadTest)
     ///   -again FILE      plays a kept match again as fast as it can, writes every tick beside it (FILE.csv), quits
@@ -36,7 +37,7 @@ namespace Hadaf.Street
             _screen = _shots != null || a.Has("bench") ? Screen.Play : Screen.Title;
             if (_shots != null && a.Has("film")) { Time.captureDeltaTime = 1f / StreetMatch.Hz; QualitySettings.vSyncCount = 0; _film = gameObject.AddComponent<StreetFilm>(); _film.Dir = _shots; }
             if (a.Has("padtest")) { var t = gameObject.AddComponent<StreetPadTest>(); t.Game = this; t.Report = a.Get("padtest", "padtest.txt"); }
-            if (a.Has("bench") && QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset pipe) { var b = gameObject.AddComponent<StreetBench>(); b.Look = _look; b.Sun = View.Roof.Sun; b.Pipe = pipe; b.Occlusion = View.Occlusion; }
+            if (a.Has("bench") && QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset pipe) { var b = gameObject.AddComponent<StreetBench>(); b.Look = _look; b.People = View.Roof.Crowd; b.Sun = View.Roof.Sun; b.Pipe = pipe; b.Occlusion = View.Occlusion; }
             Debug.Log("HADAF_STREET ready");
         }
 
@@ -51,11 +52,11 @@ namespace Hadaf.Street
             var a = CommandLine.Current; var t = new StreetTuning(); t.MatchSeconds = (int)a.Get("seconds", _minutes == 0 ? 120 : 180); t.StartHaiba = a.Get("haiba", _chapter >= 0 ? StreetRivals.Start(_chapter) : 0f); int level = _chapter >= 0 ? StreetRivals.Story + _chapter : _level;
             ulong seed = a.Get("seed", (ulong)System.DateTime.Now.Ticks & 0xFFFFFF); _m = new StreetMatch(seed, t, !_demo); _seed = seed; _level0 = level; _seen = 0; _acc = 0; _slow = 0f; _resultWait = 0f;
             _m.Ai[1] = StreetRivals.Of(level); _past = new StreetMatch(seed, t, !_demo); _past.Ai[1] = _m.Ai[1]; _tape.Clear(); _seenPast = 0; View.Hot = false; View.Bind(_m); _focus = Vector3.zero;
-            Hud.Rival(StreetStory.Name(_chapter), StreetStory.SignOf(_chapter)); View.Kit(StreetStory.ShirtOf(_chapter));
+            Hud.Rival(StreetStory.Name(_chapter), StreetStory.SignOf(_chapter)); View.Kit(StreetStory.ShirtOf(_chapter)); HaibaCrowd.Dress(StreetStory.ShirtOf(_chapter) is Color worn ? worn.gamma : StreetView.Them);   // ShirtOf is linear
         }
 
         // ------------------------------------------------------------------ the story
-        readonly StreetStory _story = new StreetStory(); int _chapter = -1; bool _told, _sure; string _written;
+        readonly float _crowd = CommandLine.Current.Get("crowd", 0f); readonly StreetStory _story = new StreetStory(); int _chapter = -1; bool _told, _sure; string _written;
 
         /// To the title, and out of the story if we were in it.
         void Home() { if (_chapter >= 0) { _chapter = -1; NewMatch(); Light(); } Open(Screen.Title); }
@@ -166,7 +167,7 @@ namespace Hadaf.Street
                 case Screen.Story: Chapters(); break;
                 case Screen.Talk: Talk(); break;
             }
-            bool replay = _screen == Screen.Replay; Moments(real); View.Roof.Sway(replay ? real * 0.5f : real); View.Render((float)(_acc * StreetMatch.Hz), _demo || replay ? -1 : 0, Cam, _lit); if (replay) Film(real); else Shoot(real); _look.Meter(_m.Haiba, _lit, _m.T.Length * 0.5f, StreetView.Us, StreetStory.SignOf(_chapter), real); _look.Frame(View.Spot); if (_maps && Time.frameCount == 400) { _look.Save(_shots); ScreenCapture.CaptureScreenshot(Path.Combine(_shots, "now.png")); } if (_film) _film.Frame(_m, View); Hud.Show(_m, _screen == Screen.Play, real, replay); Sound.Mix(_m, _screen == Screen.Play || replay, real);
+            bool replay = _screen == Screen.Replay; Moments(real); View.Roof.Sway(replay ? real * 0.5f : real); View.Render((float)(_acc * StreetMatch.Hz), _demo || replay ? -1 : 0, Cam, _lit); if (replay) Film(real); else Shoot(real); View.Roof.Crowd.Follow(View.Ball.position, _m.T.Length * 0.5f, real); _look.Meter(_m.Haiba, _lit, _m.T.Length * 0.5f, StreetView.Us, StreetStory.SignOf(_chapter), real); _look.Frame(View.Spot); if (_maps && Time.frameCount == 400) { _look.Save(_shots); ScreenCapture.CaptureScreenshot(Path.Combine(_shots, "now.png")); } if (_film) _film.Frame(_m, View); Hud.Show(_m, _screen == Screen.Play, real, replay); Sound.Mix(_m, _screen == Screen.Play || replay, real);
             if (!_story.Keep() || _written != Hud.Locale) { _written = Hud.Locale; _story.Write(Hud.Text, _written == "ar"); }
             if (_ui != null) Tour(real);
         }
@@ -265,7 +266,7 @@ namespace Hadaf.Street
             Sound.On(e); if (_film) _film.On(e); var at = StreetView.U(e.Pos); bool us = e.Side == 0 || _demo; Color c = e.Side == 1 ? Color.Lerp(StreetStory.SignOf(_chapter), Color.white, 0.35f) : StreetView.Us;
             switch (e.Type)
             {
-                case StreetEventType.Goal: Hud.Pop(e.Value > 1f ? "street.pop.double" : "street.pop.goal", c, 2.2f); _slow = 0.5f; _shake = 0.35f; _goalAt = at; View.Roof.Net(at); View.Sparks(at, 60); View.Paper(StreetView.U(_m.Players[e.Player >= 0 ? e.Player : 0].Pos) + Vector3.up * 4f, e.Side == 0 ? StreetView.Us : StreetStory.SignOf(_chapter), 160); View.Roof.Crowd?.Cheer(e.Side == 0 ? 2 : 3, 4f); Snap("goal"); break;
+                case StreetEventType.Goal: Hud.Pop(e.Value > 1f ? "street.pop.double" : "street.pop.goal", c, 2.2f); _slow = 0.5f; _shake = 0.35f; _goalAt = at; View.Roof.Net(at); View.Sparks(at, 60); View.Paper(StreetView.U(_m.Players[e.Player >= 0 ? e.Player : 0].Pos) + Vector3.up * 4f, e.Side == 0 ? StreetView.Us : StreetStory.SignOf(_chapter), 160); View.Roof.Crowd?.Cheer(e.Side, 4f); Snap("goal"); break;
                 case StreetEventType.Nutmeg: Hud.Flash(e.Side); Hud.Pop("street.pop.nutmeg", c, 1.2f); _slow = 0.18f; View.Sparks(at, 14); Snap("nutmeg"); break;
                 case StreetEventType.Beaten: Hud.Flash(e.Side); if (us) Hud.Pop("street.pop.beaten", c, 0.8f); Snap("beaten"); break;
                 case StreetEventType.WallPass: Hud.Flash(e.Side); if (us) Hud.Pop("street.pop.wall", c, 0.8f); Snap("wall"); break;
@@ -280,7 +281,7 @@ namespace Hadaf.Street
                 case StreetEventType.Catch: Snap("catch"); break;
                 case StreetEventType.Post: View.Rue(_shooter); _shooter = -1; _shake = 0.25f; View.Sparks(at, 12); break;
                 case StreetEventType.WallBounce: if (Mathf.Abs(e.Pos.X) > _m.HalfLength - 0.5f) View.Rue(_shooter); _shooter = -1; if (e.Value > 7f) { _shake = Mathf.Max(_shake, 0.05f); View.Dust(at, 5); } break;
-                case StreetEventType.Ignite: Hud.Pop("street.pop.ignite", c, 1.6f); _slow = 0.45f; _shake = 0.3f; View.Sparks(at, 80); View.Roof.Crowd?.Cheer(e.Side == 0 ? 2 : 3, 9f); Snap("ignite"); break;
+                case StreetEventType.Ignite: Hud.Pop("street.pop.ignite", c, 1.6f); _slow = 0.45f; _shake = 0.3f; View.Sparks(at, 80); View.Roof.Crowd?.Cheer(e.Side, 9f); Snap("ignite"); break;
                 case StreetEventType.LastMinute: Hud.Pop("street.pop.minute", Color.white, 1.4f); break;
                 case StreetEventType.GoldenGoal: Hud.Pop("street.pop.golden", Color.white, 2f); break;
             }
@@ -303,6 +304,7 @@ namespace Hadaf.Street
             float hl = _m.HalfLength, x = Mathf.Clamp(_focus.x, -hl + 6.8f, hl - 6.8f), z = _focus.z; if (_screen == Screen.Title) { x = Mathf.Sin(Time.unscaledTime * 0.15f) * 6f; z = 0f; }
             var at = new Vector3(x, 0.4f, _screen == Screen.Title ? -5.6f : z * 0.45f - 0.6f); var from = at + Vector3.Lerp(new Vector3(0f, 7.9f, -11.8f), new Vector3(0f, 4.6f, -8.2f), _zoom); _shake = Mathf.Max(0f, _shake - dt * 0.8f);
             // The wall itself, on its own pages.
+            if (_crowd > 0f) { at = new Vector3(_crowd * 6f - 18f, 2.3f, _m.HalfWidth + 2f); from = at + new Vector3(0.6f, 0.4f, -5.2f); _focus = Vector3.zero; }
             bool wall = _screen == Screen.Story || _screen == Screen.Talk && _told; if (wall) { float w = Mathf.Sin(Time.unscaledTime * 0.12f) * 0.8f; at = new Vector3(w * 0.5f, -4.1f, _m.HalfWidth); from = new Vector3(w, 2.6f, _m.HalfWidth - 16.5f); _focus = Vector3.zero; }
             // The party is seen from close by, at the height of a man.
             _party = Mathf.MoveTowards(_party, goal && !wall && _m.PhaseTicks > 14 ? 1f : 0f, goal && !wall ? dt * 1.5f : 1f); if (_party > 0f) { float k = Mathf.SmoothStep(0f, 1f, _party); var man = _focus + Vector3.up * 0.95f; at = Vector3.Lerp(at, man, k); from = Vector3.Lerp(from, man + new Vector3(Mathf.Sin(Time.unscaledTime * 0.5f) * 0.7f, 0.75f, -5.6f), k); }

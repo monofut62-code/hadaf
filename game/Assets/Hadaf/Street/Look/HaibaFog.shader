@@ -21,7 +21,7 @@ Shader "Hidden/Haiba/Fog"
             #pragma fragment Frag
             #pragma target 3.5
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #define STEPS 10
+            #define STEPS 7
             float4 Frag(V i) : SV_Target
             {
                 float raw = SampleSceneDepth(i.uv); float3 end = ComputeWorldSpacePosition(i.uv, raw, UNITY_MATRIX_I_VP), eye = GetCameraPositionWS(), way = end - eye; float far = length(way); way /= far; far = min(far, _HaibaFog.w);

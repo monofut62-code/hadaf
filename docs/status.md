@@ -77,6 +77,13 @@ Last updated 2026-12-26
   - Colour grading for each hour (`StreetLook.Grade`): exposure, contrast, white balance, shadows/midtones/highlights, vignette.
   - Planar reflections and volumetric light were there since part 11: the new things show in the puddles, and the lamp beams are stronger.
   - Cost at 1920x1080, night, vsync off, with Roblox Studio open: 15.6 ms with everything (small things 1.0, bloom 0.2, edge smoothing 3.7), 11.9 with the bench's older parts off. Budget 16.6, so little is left. Demo of the last chapter at 1080p with vsync: 57.1 fps mean, p99 33.3 ms (49.3 the day before, with other programs also running).
+- **Part 14, the crowd** (2026-12-26). The flat cards on the rooftop are gone (classic mode still uses them); 236 jointed people stand there instead (`Look/HaibaCrowd.cs`, `.shader`), made in code:
+  - One body drawn by number from a buffer; skin, build, shirt pattern, cap, head cloth, hair or bald, children, telephones and flares differ. Elbows and knees are bent in the shader.
+  - They follow the ball with their heads, clap, fold their arms, lean in when the ball nears a goal, jump when their side scores or lights the haiba, and hold their heads when the other does. Rivals' people wear the rival's colour of that chapter.
+  - Cloth weave, skin, rim light and shadows as on the players; they show in the puddles; phone lights and flares feed the bloom.
+  - Three bodies: full (1,332 triangles) within 7 m, 764 beyond, 384 for shadows. To pay for them the haze takes 7 steps (was 10) and the mirror is 2/5 of the screen (was 1/2).
+  - Cost, 1920x1080 at night with Roblox Studio open and taking about a quarter of the graphics chip: demo of the last chapter 52.6 and 51.8 fps mean, p99 33.3 ms (57.1 before the crowd); bench 17.4 ms with everything, over the 16.6 budget. The bench moves by about 1 ms between runs; "no crowd" saved 0.9 to 2.2. Not measured with Roblox Studio closed.
+  - `-demo -crowd 1..5` puts the camera before them.
 - The numbers from here down are part 7's.
 - Scripted ordinary person, 40 matches of 3 minutes a level: easy 8.0-3.4 (won 36), normal 5.2-5.8 (won 14), hard 4.2-7.8 (won 6). With other timings of the celebrations normal gave 26 wins, so one run of 40 is a rough measure. A script cannot say whether it is fun.
 - AI against AI, 240 matches: 110 to 128 wins, 753-772 goals (6.4 a match), 172 finished within two goals, 104 passes a match (85% good).

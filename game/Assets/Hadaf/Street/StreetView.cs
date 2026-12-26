@@ -12,7 +12,7 @@ namespace Hadaf.Street
     /// with its trail, the ring under the controlled player. Reads the simulation, never writes to it.
     public sealed class StreetView : MonoBehaviour
     {
-        public Material Unlit, Cutout, Glass, Wall, Ground, Water, Bake, Many; public UnityEngine.Rendering.Universal.ScriptableRendererFeature Occlusion;
+        public Material Unlit, Cutout, Glass, Wall, Ground, Water, Bake, Many, People; public UnityEngine.Rendering.Universal.ScriptableRendererFeature Occlusion;
         /// The project's own player (tools/blender/street_player.py): one body with ten heads and heads of hair on one skeleton, and what each man wears.
         public GameObject Body; public Material[] Looks;
         static readonly float[] Tall = { 1.04f, 1.03f, 0.97f, 0.99f, 1.00f, 1.05f, 1.02f, 0.98f, 1.01f, 0.97f };
@@ -41,7 +41,7 @@ namespace Hadaf.Street
             if (fresh)
             {
                 MatchView.SetKits(Kits());                            // before the roof: the neighbours wear the two sides' colours
-                Roof = new Rooftop(transform, m.T, Wall, Unlit, Cutout, Ground, Water, Many);
+                Roof = new Rooftop(transform, m.T, Wall, Unlit, Cutout, Ground, Water, Many, People);
                 _set = CharacterSet.LoadRef(); if (!_set) Debug.LogError("HADAF_STREET no character set");
                 _poses = new StreetPoses(_set); 
                 for (int i = 0; i < StreetMatch.Count; i++)
