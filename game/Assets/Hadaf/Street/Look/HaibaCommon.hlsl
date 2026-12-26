@@ -10,6 +10,12 @@ TEXTURE2D(_HaibaPlaster); TEXTURE2D(_HaibaConcrete); TEXTURE2D(_HaibaCloth); TEX
 TEXTURE2D(_HaibaMirror); SAMPLER(sampler_HaibaMirror);
 float4 _HaibaWet;      // x how wet the roof is, y strength of the mirror (0: none), z strength of the caustics
 
+// The haiba meter as light on the walls: x where the two colours meet along the court, y how lit a side is, z strength, w how strong the neighbours' windows are.
+float4 _HaibaMeter; half4 _HaibaUs, _HaibaThem;
+half3 HaibaMeterAt(float x) { half beat = 1 + _HaibaMeter.y * (0.8 + 0.8 * sin(_Time.y * 9 - abs(x - _HaibaMeter.x) * 1.4)); return (x < _HaibaMeter.x ? _HaibaUs.rgb : _HaibaThem.rgb) * beat; }
+// Made at the start as well, a pair each: slope, roughness, occlusion; and colour with metal in a.
+TEXTURE2D(_HaibaBrick); TEXTURE2D(_HaibaBrickPaint); TEXTURE2D(_HaibaTiles); TEXTURE2D(_HaibaTilesPaint); TEXTURE2D(_HaibaMetal); TEXTURE2D(_HaibaMetalPaint);
+
 half4 Baked(TEXTURE2D_PARAM(map, s), float2 uv) { half4 m = SAMPLE_TEXTURE2D(map, s, uv); m.xy = m.xy * 2 - 1; return m; }
 
 // ---- water: a sum of a few waves, with their slope, and how they bend light

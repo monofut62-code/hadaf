@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-25
+Last updated 2026-12-26
 
 **Current work:** the **Haiba prototype** (branch `haiba-prototype`), approved by the user on 2026-12-22: a short five-a-side rooftop match with one shared "haiba" meter. The 11-a-side game (M0 to M5, closed and tagged) stays as it is and becomes the "classic mode" later. M6 Career is on hold.
 
@@ -70,6 +70,13 @@ Last updated 2026-12-25
   - Scripted ordinary person, 40 matches each: won 37 / 28 / 19 / 21 / 10. The third and fourth are about equal; the last two start with the meter on the rival's side. A script cannot say whether it is fun or fair to a person.
   - Checks: `-padtest FILE -story -seconds 4` plays a lost and a won match of the first chapter by the pad, then wipes the story and puts the player's own progress back; `-chapter 1..5` and `-won 0..5` are for pictures. Only the first chapter was played through to its end this way; the others were seen in demo matches and on the talk pages.
   - Frame time: with the names, without them and with them redrawn every frame: 21.8 / 22.0 / 21.6 ms in one run, so no measurable cost. The absolute numbers are higher than part 11's 13.7 ms because Roblox Studio was open on the computer; measure again with it closed.
+- **Part 13, six picture techniques the user named** (2026-12-26). All made in code from noise, no imported pictures or models:
+  - Procedural instancing, new (`Look/HaibaMany.cs`, `.shader`): about 11,000 leaves, blades, petals, windows and meter lamps, one draw call a kind, each placed by the shader from a buffer. Bougainvillea on the far corners, weeds, petals, the neighbours' windows (they were GameObjects before).
+  - PBR textures: three more baked sets (`HaibaBake.shader`): bricks where plaster has fallen, glazed tiles along the foot of the walls, painted steel with rust; slope, roughness, occlusion, colour and metal each. Bricks keep clear of the names on the wall.
+  - Emissive bloom, own settings for each hour. The haiba meter is also a line of lamps along the walls, in the two sides' colours, and it moves with the meter and beats while a side is lit.
+  - Colour grading for each hour (`StreetLook.Grade`): exposure, contrast, white balance, shadows/midtones/highlights, vignette.
+  - Planar reflections and volumetric light were there since part 11: the new things show in the puddles, and the lamp beams are stronger.
+  - Cost at 1920x1080, night, vsync off, with Roblox Studio open: 15.6 ms with everything (small things 1.0, bloom 0.2, edge smoothing 3.7), 11.9 with the bench's older parts off. Budget 16.6, so little is left. Demo of the last chapter at 1080p with vsync: 57.1 fps mean, p99 33.3 ms (49.3 the day before, with other programs also running).
 - The numbers from here down are part 7's.
 - Scripted ordinary person, 40 matches of 3 minutes a level: easy 8.0-3.4 (won 36), normal 5.2-5.8 (won 14), hard 4.2-7.8 (won 6). With other timings of the celebrations normal gave 26 wins, so one run of 40 is a rough measure. A script cannot say whether it is fun.
 - AI against AI, 240 matches: 110 to 128 wins, 753-772 goals (6.4 a match), 172 finished within two goals, 104 passes a match (85% good).
@@ -93,7 +100,7 @@ Last updated 2026-12-25
 - B-011: reference A3 is temporarily missing.
 
 ## Latest metrics
-- Tests (2026-12-25): .NET 317 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
+- Tests (2026-12-26): .NET 317 passed; Unity EditMode 31 passed. At M5: UI pictures audit PASS at four sizes (`tools/ci/run-ui-shots.ps1`); player checks PASS (`tools/ci/run-match.ps1`, `tools/ci/run-shell.ps1` with its parts).
 - AI acceptance (50 × 90 min): goals 3, shots 21, possession 0.517, pass completion 0.793, fouls 21.5, idle 0.
 - Benchmark (on battery, not comparable with M2; two 300 s runs): 290 / 281 fps; sim incl. AI p99 616 / 1,005 µs (budget 1,500); frames over 50 ms 0 / 3 (B-017).
 

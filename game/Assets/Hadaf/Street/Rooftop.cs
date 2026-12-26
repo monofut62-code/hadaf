@@ -12,15 +12,17 @@ namespace Hadaf.Street
     {
         public Light Sun; public Material Bulbs; public CrowdView Crowd;
         readonly Transform _root; readonly Shader _lit, _unlit; readonly StreetTuning _t; readonly System.Random _r = new System.Random(21);
+        HaibaMany _many; readonly List<HaibaMany.Item> _windows = new List<HaibaMany.Item>();
         readonly Material _cut, _ground, _water; public readonly List<Light> Floods = new List<Light>();
 
         static readonly Color White = new Color(0.90f, 0.87f, 0.81f), Blue = new Color(0.10f, 0.33f, 0.62f), Roof = new Color(0.62f, 0.53f, 0.44f);
 
-        public Rooftop(Transform parent, StreetTuning t, Material lit, Material unlit, Material cutout, Material ground, Material water)
+        public Rooftop(Transform parent, StreetTuning t, Material lit, Material unlit, Material cutout, Material ground, Material water, Material many)
         {
             _t = t; _lit = lit.shader; _unlit = unlit.shader; _cut = cutout; _ground = ground; _water = water;
             _root = new GameObject("Rooftop").transform; _root.SetParent(parent, false);
-            Lights(); Court(); Walls(); Basin(); City(); Strings(); StaticBatchingUtility.Combine(_root.gameObject);
+            _many = _root.gameObject.AddComponent<HaibaMany>(); _many.Look = many; Lights(); Court(); Walls(); Basin(); City(); Strings(); StaticBatchingUtility.Combine(_root.gameObject);
+            Garden(); Leds(); _many.Add(HaibaMany.Kind.Window, _windows, false); Debug.Log($"HADAF_MANY {_many.Count}");
             Goals(); People();                  // after the batching: it keeps only triangles, and the nets are lines
         }
 
@@ -28,6 +30,9 @@ namespace Hadaf.Street
         float R(float a, float b) => a + (b - a) * (float)_r.NextDouble();
 
         Material Lit(Color c, float smooth = 0.1f) { var m = new Material(_lit); m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Detail", smooth < 0.35f ? 1f : 0.2f); return m; }
+        /// Plaster fallen off here and there, and the bricks behind it.
+        Material Bricked(Color c, float worn, float keep = 0f) { var m = Lit(c); m.SetFloat("_Set", 1f); m.SetFloat("_Worn", worn); m.SetFloat("_Keep", keep); return m; }
+        Material Steel(Color c) { var m = Lit(c, 0.4f); m.SetFloat("_Set", 3f); return m; }
         Material Flat(Color c) { var m = new Material(_unlit); m.SetColor("_BaseColor", c); return m; }
 
         GameObject Shape(PrimitiveType type, Vector3 at, Vector3 size, Material m, bool shadow = true, Quaternion? rot = null)
@@ -119,18 +124,18 @@ namespace Hadaf.Street
 
         void Walls()
         {
-            var white = Lit(White); var far = Lit(White); far.SetFloat("_Glint", 0.55f); var blue = Lit(Blue, 0.3f); var wire = Lit(new Color(0.30f, 0.32f, 0.35f), 0.4f);
+            var white = Bricked(White, 0.45f); white.SetFloat("_Wash", 0.5f); var far = Bricked(White, 0.55f, 10.3f); far.SetFloat("_Glint", 0.55f); far.SetFloat("_Wash", 0.5f); var blue = Lit(Blue, 0.3f); var tiles = Lit(White); tiles.SetFloat("_Set", 2f); var wire = Steel(new Color(0.30f, 0.32f, 0.35f));
             const float T = 0.35f, H = 1.25f, Near = 0.2f; float top = 4.6f, gw = _t.GoalWidth * 0.5f + 0.1f;
             // Far side and ends: low wall, blue cap, fence. Near side: a low kerb only, so it hides nothing.
             Box(0f, H / 2f, HW + T / 2f, _t.Length + 2f * T, H, T, far); Box(0f, H + 0.05f, HW + T / 2f, _t.Length + 2f * T + 0.1f, 0.1f, T + 0.1f, blue);
-            Box(0f, 0.16f, HW - 0.005f, _t.Length, 0.32f, 0.02f, blue, false);
+            Box(0f, 0.16f, HW - 0.005f, _t.Length, 0.32f, 0.02f, tiles, false);
             Box(0f, Near / 2f, -HW - T / 2f, _t.Length + 2f * T, Near, T, white); Box(0f, Near + 0.03f, -HW - T / 2f, _t.Length + 2f * T + 0.1f, 0.06f, T + 0.1f, blue);
             foreach (float s in new[] { -1f, 1f })
                 foreach (float e in new[] { -1f, 1f })
                 {
                     float w = HW - gw; float z = e * (gw + w / 2f);
                     Box(s * (HL + T / 2f), H / 2f, z, T, H, w, white); Box(s * (HL + T / 2f), H + 0.05f, z, T + 0.1f, 0.1f, w, blue);
-                    Box(s * (HL - 0.005f), 0.16f, z, 0.02f, 0.32f, w, blue, false);
+                    Box(s * (HL - 0.005f), 0.16f, z, 0.02f, 0.32f, w, tiles, false);
                 }
             var mesh = Fence();
             Panel(new Vector3(0f, (H + top) / 2f, HW + T / 2f), _t.Length, top - H, 0f, mesh);
@@ -190,8 +195,8 @@ namespace Hadaf.Street
         // ------------------------------------------------------------------ the neighbourhood
         void City()
         {
-            var walls = new[] { Lit(White), Lit(new Color(0.84f, 0.74f, 0.60f)), Lit(new Color(0.78f, 0.62f, 0.50f)), Lit(new Color(0.86f, 0.80f, 0.74f)) };
-            var roof = Lit(Roof); var blue = Lit(Blue, 0.3f); var dark = Lit(new Color(0.12f, 0.12f, 0.16f), 0.5f); var warm = Flat(new Color(1.6f, 1.05f, 0.5f)); var tank = Lit(new Color(0.86f, 0.87f, 0.88f), 0.4f);
+            var walls = new[] { Bricked(White, 0.12f), Bricked(new Color(0.84f, 0.74f, 0.60f), 0.25f), Bricked(new Color(0.78f, 0.62f, 0.50f), 0.4f), Bricked(new Color(0.86f, 0.80f, 0.74f), 0.2f) };
+            var roof = Lit(Roof); var blue = Lit(Blue, 0.3f); var tank = Steel(new Color(0.86f, 0.87f, 0.88f));
             // The building underfoot, then blocks in rings round it; lower ones near, so the court stands out.
             Box(0f, -8.06f, 0f, _t.Length + 6f, 16f, _t.Width + 6f, walls[1], false).layer = StreetLook.NotMirrored;
             var taken = new List<Rect>(); var own = new Rect(-HL - 4.5f, -HW - 14f, _t.Length + 9f, _t.Width + 18.5f);
@@ -206,7 +211,7 @@ namespace Hadaf.Street
                 if (near) { Box(x, top + 0.3f, z - l / 2f + 0.1f, w, 0.6f, 0.2f, m); Box(x, top + 0.3f, z + l / 2f - 0.1f, w, 0.6f, 0.2f, m); Box(x - w / 2f + 0.1f, top + 0.3f, z, 0.2f, 0.6f, l, m); Box(x + w / 2f - 0.1f, top + 0.3f, z, 0.2f, 0.6f, l, m); }
                 // Windows on the side seen from the court; some are lit.
                 for (float y = top - 1.9f; y > top - 9f; y -= 3f) for (float a = -w / 2f + 1.4f; a < w / 2f - 0.9f; a += 2.4f)
-                    { if (_r.NextDouble() < 0.25) continue; bool on = _r.NextDouble() < 0.4; Box(x + a, y, z - l / 2f - 0.02f, 0.95f, 1.25f, 0.06f, on ? warm : _r.NextDouble() < 0.5 ? blue : dark, false); }
+                    { if (_r.NextDouble() < 0.25) continue; bool on = _r.NextDouble() < 0.4; float odd = (float)_r.NextDouble(); _windows.Add(new HaibaMany.Item(new Vector3(x + a, y, z - l / 2f - 0.02f), 1f, Quaternion.identity, Color.Lerp(new Color(1f, 0.62f, 0.28f), new Color(1f, 0.86f, 0.62f), odd), on ? 1.3f : 0f, new Vector3(0.95f, 1.25f, 0.06f), odd)); }
                 double k = _r.NextDouble();
                 if (k < 0.35) { Shape(PrimitiveType.Cylinder, new Vector3(x + w * 0.2f, top + 1.1f, z), new Vector3(1.5f, 0.75f, 1.5f), tank); Box(x + w * 0.2f, top + 0.2f, z, 1.3f, 0.4f, 1.3f, walls[2]); }
                 else if (k < 0.55) { Box(x - w * 0.15f, top + 1.2f, z + l * 0.1f, 2.6f, 2.4f, 2.6f, m); Box(x - w * 0.15f, top + 0.95f, z + l * 0.1f - 1.32f, 0.9f, 1.9f, 0.05f, blue, false); }
@@ -214,6 +219,46 @@ namespace Hadaf.Street
                 else if (k < 0.85 && near) Laundry(x, top, z, w);
                 if (k > 0.8) Shape(PrimitiveType.Sphere, new Vector3(x + w * 0.3f, top + 1.3f, z - l * 0.3f), new Vector3(1.1f, 1.1f, 0.22f), tank, true, Quaternion.Euler(-35f, R(-40f, 40f), 0f));
             }
+        }
+
+        /// What grows on an old roof: bougainvillea over the far corners, weeds along the walls, and its petals blown about.
+        void Garden()
+        {
+            var leaves = new List<HaibaMany.Item>(); var grass = new List<HaibaMany.Item>(); var petals = new List<HaibaMany.Item>(); var r = new System.Random(77); float F(float a, float b) => a + (b - a) * (float)r.NextDouble(); float G() => (F(-1f, 1f) + F(-1f, 1f) + F(-1f, 1f)) / 2f;
+            // A vine: branches that climb the fence and hang over the wall, with leaves round them and the coloured ones outside.
+            void Vine(Vector3 root, Vector3 along, Vector3 face, float wide, float high, int branches)
+            {
+                for (int b = 0; b < branches; b++)
+                {
+                    float to = F(-0.25f, 1f) * wide, top = F(0.55f, 1f) * high * (1f - 0.45f * Mathf.Abs(to) / wide), hang = F(0.2f, 1.1f), bend = F(-0.4f, 0.4f);
+                    for (int k = 0; k < 90; k++)
+                    {
+                        float u = F(0.12f, 1f), climb = Mathf.Sin(Mathf.Min(u, 0.75f) / 0.75f * 1.571f) * top - Mathf.Max(0f, u - 0.75f) * 4f * hang, thick = 0.10f + 0.16f * Mathf.Sin(u * 3.1416f); float o = G(); var p = root + along * (to * u * u + bend * Mathf.Sin(u * 5f) * 0.3f + G() * thick) + Vector3.up * (climb + G() * thick) + face * (0.06f + 0.10f * Mathf.Sin(u * 3.1416f) + o * 0.09f);
+                        bool flower = F(0f, 1f) < 0.25f + 0.55f * u && o > -0.25f; var c = flower ? Color.Lerp(new Color(0.92f, 0.14f, 0.50f), new Color(1f, 0.48f, 0.76f), F(0f, 1f)) : Color.Lerp(new Color(0.24f, 0.46f, 0.16f), new Color(0.50f, 0.66f, 0.26f), F(0f, 1f));
+                        var look = Quaternion.LookRotation((face + new Vector3(F(-0.8f, 0.8f), F(-0.2f, 1f), F(-0.8f, 0.8f))).normalized, Vector3.down + new Vector3(F(-0.7f, 0.7f), 0f, F(-0.7f, 0.7f))); leaves.Add(new HaibaMany.Item(p, flower ? F(0.09f, 0.13f) : F(0.10f, 0.17f), look, c, Mathf.Clamp01(0.78f + o * 0.4f), Vector3.one, F(0f, 1f)));
+                    }
+                }
+            }
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Vine(new Vector3(s * (HL - 0.1f), 0.95f, HW + 0.02f), Vector3.left * s, Vector3.back, 5.2f, 3.3f, 26); Vine(new Vector3(s * (HL + 0.02f), 0.95f, HW - 0.1f), Vector3.back, Vector3.left * s, 4.6f, 3.0f, 20);
+                for (int k = 0; k < 230; k++) { float d = Mathf.Abs(G()) * 3.2f, e = Mathf.Abs(G()) * 1.6f; Petal(k % 2 == 0 ? new Vector3(s * (HL - 0.1f - d), 0f, HW - 0.06f - e) : new Vector3(s * (HL - 0.06f - e), 0f, HW - 0.1f - d)); }
+            }
+            void Petal(Vector3 p, float y = 0.014f) { p.y = y; petals.Add(new HaibaMany.Item(p, F(0.055f, 0.085f), Quaternion.Euler(-90f + F(-16f, 16f), F(0f, 360f), 0f), Color.Lerp(new Color(0.90f, 0.12f, 0.46f), new Color(1f, 0.46f, 0.72f), F(0f, 1f)), 0f, new Vector3(1f, 1f, 0.5f), F(0f, 1f))); }
+            for (int k = 0; k < 150; k++) Petal(new Vector3(F(-HL + 0.1f, HL - 0.1f), 0f, HW - 0.05f - Mathf.Abs(G()) * 0.5f)); for (int k = 0; k < 90; k++) Petal(new Vector3(F(-HL, HL), 0f, F(-HW, HW))); for (int k = 0; k < 70; k++) Petal(new Vector3(F(-13.5f, 13.5f), 0f, F(-HW - 2.7f, -HW - 0.7f)), 0.185f);
+            // Weeds stand in families where dust and water gather.
+            void Weeds(Vector3 a, Vector3 b, int families, float deep) { var side = Vector3.Cross(Vector3.up, (b - a).normalized); for (int f = 0; f < families; f++) { var at = Vector3.Lerp(a, b, F(0f, 1f)); int n = r.Next(3, 12); float big = F(0.6f, 1.2f); for (int k = 0; k < n; k++) { var p = at + (b - a).normalized * (G() * 0.35f) + side * (F(0f, 1f) * deep); grass.Add(new HaibaMany.Item(p, big * F(0.10f, 0.23f), Quaternion.Euler(0f, F(0f, 360f), 0f), Color.Lerp(new Color(0.38f, 0.62f, 0.18f), new Color(0.74f, 0.76f, 0.36f), F(0f, 1f)), 0f, new Vector3(1f, F(0.8f, 1.3f), 1f), F(0f, 1f))); } } }
+            Weeds(new Vector3(-HL, 0f, HW - 0.02f), new Vector3(HL, 0f, HW - 0.02f), 46, 0.10f); foreach (float s in new[] { -1f, 1f }) foreach (float e in new[] { -1f, 1f }) Weeds(new Vector3(s * (HL - 0.03f), 0f, e * 2.2f), new Vector3(s * (HL - 0.03f), 0f, e * HW), 9, -s * e * 0.10f); Weeds(new Vector3(-HL, 0f, -HW - 0.37f), new Vector3(HL, 0f, -HW - 0.37f), 50, 0.10f);
+            _many.Add(HaibaMany.Kind.Leaf, leaves, true); _many.Add(HaibaMany.Kind.Grass, grass, false); _many.Add(HaibaMany.Kind.Petal, petals, false);
+        }
+
+        /// The haiba meter as a line of lamps along the edge of the walls.
+        void Leds()
+        {
+            var all = new List<HaibaMany.Item>(); float gw = _t.GoalWidth * 0.5f + 0.1f; const float Step = 0.25f; var size = new Vector3(0.21f, 0.06f, 0.05f);
+            for (float x = -HL + Step; x < HL - 0.1f; x += Step) all.Add(new HaibaMany.Item(new Vector3(x, 1.335f, HW - 0.055f), 1f, Quaternion.identity, Color.white, 0f, size, 0f));
+            foreach (float s in new[] { -1f, 1f }) for (float z = gw + Step; z < HW - 0.1f; z += Step) foreach (float e in new[] { -1f, 1f }) all.Add(new HaibaMany.Item(new Vector3(s * (HL - 0.055f), 1.335f, e * z), 1f, Quaternion.Euler(0f, s * 90f, 0f), Color.white, 0f, size, 0f));
+            _many.Add(HaibaMany.Kind.Led, all, false);
         }
 
         void Laundry(float x, float top, float z, float w)

@@ -166,7 +166,7 @@ namespace Hadaf.Street
                 case Screen.Story: Chapters(); break;
                 case Screen.Talk: Talk(); break;
             }
-            bool replay = _screen == Screen.Replay; Moments(real); View.Roof.Sway(replay ? real * 0.5f : real); View.Render((float)(_acc * StreetMatch.Hz), _demo || replay ? -1 : 0, Cam, _lit); if (replay) Film(real); else Shoot(real); _look.Frame(View.Spot); if (_maps && Time.frameCount == 400) { _look.Save(_shots); ScreenCapture.CaptureScreenshot(Path.Combine(_shots, "now.png")); } if (_film) _film.Frame(_m, View); Hud.Show(_m, _screen == Screen.Play, real, replay); Sound.Mix(_m, _screen == Screen.Play || replay, real);
+            bool replay = _screen == Screen.Replay; Moments(real); View.Roof.Sway(replay ? real * 0.5f : real); View.Render((float)(_acc * StreetMatch.Hz), _demo || replay ? -1 : 0, Cam, _lit); if (replay) Film(real); else Shoot(real); _look.Meter(_m.Haiba, _lit, _m.T.Length * 0.5f, StreetView.Us, StreetStory.SignOf(_chapter), real); _look.Frame(View.Spot); if (_maps && Time.frameCount == 400) { _look.Save(_shots); ScreenCapture.CaptureScreenshot(Path.Combine(_shots, "now.png")); } if (_film) _film.Frame(_m, View); Hud.Show(_m, _screen == Screen.Play, real, replay); Sound.Mix(_m, _screen == Screen.Play || replay, real);
             if (!_story.Keep() || _written != Hud.Locale) { _written = Hud.Locale; _story.Write(Hud.Text, _written == "ar"); }
             if (_ui != null) Tour(real);
         }
@@ -291,7 +291,7 @@ namespace Hadaf.Street
         {
             _lit = Mathf.MoveTowards(_lit, _m.LitSide >= 0 ? 1f : 0f, dt * 2.5f); float k = _lit; View.Roof.Sun.intensity = Mathf.Lerp(_sun, 0.62f, k);
             RenderSettings.ambientSkyColor = Color.Lerp(_sky, _sky * new Color(0.55f, 0.56f, 0.8f), k); RenderSettings.ambientEquatorColor = Color.Lerp(_eq, _eq * new Color(0.52f, 0.5f, 0.85f), k); RenderSettings.ambientGroundColor = Color.Lerp(_gr, new Color(0.17f, 0.15f, 0.24f), k);
-            View.Roof.Bulbs.SetColor("_BaseColor", new Color(2.4f, 1.7f, 0.9f) * (1f + k * (1.2f + Mathf.Sin(Time.unscaledTime * 9f))));
+            View.Roof.Bulbs.SetColor("_BaseColor", new Color(2.4f, 1.7f, 0.9f) * _look.Bulbs * (1f + k * (1.2f + Mathf.Sin(Time.unscaledTime * 9f))));
         }
 
         // ------------------------------------------------------------------ eyes

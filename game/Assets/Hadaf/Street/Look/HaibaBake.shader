@@ -40,6 +40,20 @@ Shader "Hidden/Haiba/Bake"
         // Knitted cloth: rows of small loops.
         float Cloth(float2 uv) { float2 p = uv * 32; float2 f = frac(p) - 0.5; float loop = abs(frac(p.x + abs(f.y) * 0.8) - 0.5) * 2; return 0.75 * loop * (0.7 + 0.3 * cos(f.y * 6.2832)) + 0.25 * Noise(uv, 64, 41); }
 
+        // Old bricks, eight to a row and sixteen rows: rounded, chipped, each a little in or out. xy: which one, z: height, w: 1 on the brick, 0 in the joint.
+        float4 Brick(float2 uv)
+        {
+            float2 p = uv * float2(8, 16); float row = floor(p.y); p.x += 0.5 * fmod(row, 2); float2 id = float2(fmod(floor(p.x), 8), row), f = frac(p) - 0.5; float2 e = (0.5 - abs(f)) * float2(0.2, 0.1); e -= 0.0035 * (Fbm(uv, 24, 81, 3) - 0.3); float in_ = smoothstep(0.003, 0.010, min(e.x, e.y));
+            float h = lerp(0.12 + 0.16 * Fbm(uv, 64, 82, 2), 0.55 + 0.25 * Rand(id, 83) + 0.22 * Fbm(uv, 32, 84, 4), in_); return float4(id, h, in_);
+        }
+        // Glazed tiles made by hand, eight by eight: an eight-pointed star on each. z: height, w: 0 joint, 1 ground, 2 star, 3 heart of the star.
+        float4 Tile(float2 uv)
+        {
+            float2 p = uv * 8, id = floor(p), f = abs(frac(p) - 0.5); float a = max(f.x, f.y), star = min(a, (f.x + f.y) * 0.7071); float in_ = 1 - smoothstep(0.465, 0.482, a); float2 lean = float2(Rand(id, 91), Rand(id, 92)) - 0.5; float h = in_ * (0.6 + 0.35 * dot(lean, frac(p) - 0.5) + 0.05 * Fbm(uv, 16, 93, 3)); return float4(id, h, in_ < 0.5 ? 0 : star < 0.13 ? 3 : star < 0.27 ? 2 : 1);
+        }
+        // Painted steel: flat paint, blisters, and rust where it has come off (w).
+        float4 Metal(float2 uv) { float off = smoothstep(0.56, 0.62, Fbm(uv + 0.03 * Fbm(uv, 9, 95, 3), 6, 96, 5)); return float4(0, 0, 0.6 - 0.25 * off + off * 0.30 * Fbm(uv, 48, 97, 3) + 0.05 * Fbm(uv, 20, 98, 2), off); }
+
         float4 Pack(float h, float hx, float hy, float strength, float rough, float occ) { float2 g = clamp(float2(hx - h, hy - h) * strength, -1, 1); return float4(g * 0.5 + 0.5, rough, occ); }
         #define E (1.0 / 1024)
         ENDHLSL
@@ -62,6 +76,36 @@ Shader "Hidden/Haiba/Bake"
             #pragma vertex Vert
             #pragma fragment Frag
             float4 Frag(V i) : SV_Target { return float4(Fbm(i.uv, 4, 71, 5), Fbm(i.uv, 8, 72, 4), Fbm(i.uv, 5, 73, 3), Crack(i.uv)); }
+            ENDHLSL }
+        Pass { HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            float4 Frag(V i) : SV_Target { float4 c = Brick(i.uv); return Pack(c.z, Brick(i.uv + float2(E, 0)).z, Brick(i.uv + float2(0, E)).z, 3.2, lerp(0.95, 0.72 + 0.2 * Rand(c.xy, 85), c.w), saturate(0.35 + 0.8 * c.z)); }
+            ENDHLSL }
+        Pass { HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            float4 Frag(V i) : SV_Target { float4 c = Brick(i.uv); float r = Rand(c.xy, 86); float3 b = lerp(float3(0.36, 0.13, 0.075), float3(0.60, 0.27, 0.15), r) * (0.75 + 0.5 * Fbm(i.uv, 40, 87, 3)); if (r > 0.88) b *= 0.55; return float4(lerp(float3(0.42, 0.37, 0.31), b, c.w), 0); }
+            ENDHLSL }
+        Pass { HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            float4 Frag(V i) : SV_Target { float4 c = Tile(i.uv); return Pack(c.z, Tile(i.uv + float2(E, 0)).z, Tile(i.uv + float2(0, E)).z, 7, c.w < 0.5 ? 0.95 : 0.10 + 0.14 * Rand(c.xy, 94), c.w < 0.5 ? 0.6 : 1); }
+            ENDHLSL }
+        Pass { HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            float4 Frag(V i) : SV_Target { float4 c = Tile(i.uv); float v = 0.82 + 0.3 * Rand(c.xy, 99) + 0.1 * Fbm(i.uv, 30, 100, 2); return float4(c.w < 0.5 ? float3(0.45, 0.42, 0.38) : v * (c.w > 2.5 ? float3(0.80, 0.42, 0.06) : c.w > 1.5 ? float3(0.80, 0.80, 0.74) : float3(0.015, 0.10, 0.36)), 0); }
+            ENDHLSL }
+        Pass { HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            float4 Frag(V i) : SV_Target { float4 c = Metal(i.uv); return Pack(c.z, Metal(i.uv + float2(E, 0)).z, Metal(i.uv + float2(0, E)).z, 5, lerp(0.42, 0.88, c.w), lerp(1, 0.75, c.w)); }
+            ENDHLSL }
+        Pass { HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            float4 Frag(V i) : SV_Target { float4 c = Metal(i.uv); return float4(lerp(float3(1, 1, 1), lerp(float3(0.20, 0.07, 0.025), float3(0.45, 0.17, 0.05), Fbm(i.uv, 30, 101, 3)), c.w), 0.75 * (1 - c.w)); }
             ENDHLSL }
     }
 }
