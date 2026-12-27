@@ -183,7 +183,7 @@ namespace Hadaf.Street
 
         // ------------------------------------------------------------------ the goal again
         // The match is a pure function of its seed and what was pressed: a second one, some seconds behind, is the replay.
-        const int Lag = 240, From = 160; StreetMatch _past; readonly Queue<StreetInput> _tape = new Queue<StreetInput>(); int _seenPast, _left, _angle; float _t;
+        const int Lag = 240, From = 160; StreetMatch _past; readonly Queue<StreetInput> _tape = new Queue<StreetInput>(); int _seenPast, _left, _angle, _caught; float _t;
 
         void Remember(StreetInput i) { _all.Add(i); _tape.Enqueue(i); if (_tape.Count > Lag) _past.Step(_tape.Dequeue(), default); _seenPast = _past.Events.Count; }
 
@@ -204,17 +204,18 @@ namespace Hadaf.Street
         int _level0; bool _lightHeld;
         void OnApplicationQuit() => Keep();
 
-        void Replay() { _screen = Screen.Replay; _left = Lag - From + 34; _t = 0f; _acc = 0; _angle++; _mute = true; View.Bind(_past); View.Hot = false; }
+        void Replay() { _screen = Screen.Replay; _left = Lag - From + 56; _t = 0f; _acc = 0; _angle++; _mute = true; View.Bind(_past); View.Hot = false; }
 
         void Again(float real)
         {
             // At full pace up to the strike, then slowly, to see it go in.
-            bool flying = _past.Owner < 0 && _past.Ball.Vel.Length > 15f; _speed = Mathf.MoveTowards(_speed, flying ? 0.34f : 0.85f, real * 4f); _acc += real * _speed; _t += real; const double tick = 1.0 / StreetMatch.Hz;
+            bool flying = _past.Owner < 0 && _past.Ball.Vel.Length > 15f || View.Roof.Caught; _speed = Mathf.MoveTowards(_speed, flying ? 0.34f : 0.85f, real * 4f); _acc += real * _speed; _t += real; const double tick = 1.0 / StreetMatch.Hz;
             while (_acc >= tick && _left > 0)
             {
                 _acc -= tick; _left--; _past.Step(_tape.Dequeue(), default); View.Capture();
-                for (; _seenPast < _past.Events.Count; _seenPast++) { var e = _past.Events[_seenPast]; if (e.Type == StreetEventType.Shot || e.Type == StreetEventType.Goal) Sound.On(e); if (e.Type == StreetEventType.Sweet) View.Hot = true; if (e.Type == StreetEventType.Goal) { View.Roof.Net(StreetView.U(e.Pos)); View.Sparks(StreetView.U(e.Pos), 40); Snap("replaygoal"); } if (e.Type == StreetEventType.Shot) Snap("replayshot"); }
+                for (; _seenPast < _past.Events.Count; _seenPast++) { var e = _past.Events[_seenPast]; if (e.Type == StreetEventType.Shot || e.Type == StreetEventType.Goal) Sound.On(e); if (e.Type == StreetEventType.Sweet) View.Hot = true; if (e.Type == StreetEventType.Goal) { View.Roof.Net(StreetView.U(e.Pos), StreetView.U(_past.Ball.Vel)); View.Sparks(StreetView.U(e.Pos), 40); Snap("replaygoal"); } if (e.Type == StreetEventType.Shot) Snap("replayshot"); }
             }
+            if (_shots != null && View.Roof.Caught && ++_caught % 14 == 0 && _caught < 60) Snap("replaynet"); else if (!View.Roof.Caught) _caught = 0;
             if (_left > 0 && (_shots != null || _t < 0.3f || !_hands.AnyAction)) return;
             View.Bind(_m); View.Hot = false; _acc = 0; _speed = 1f; _screen = Screen.Play; _mute = true; _latched = 0; _focus = Vector3.zero;
         }
@@ -275,7 +276,7 @@ namespace Hadaf.Street
             Sound.On(e); if (_film) _film.On(e); Feel(e); var at = StreetView.U(e.Pos); bool us = e.Side == 0 || _demo; Color c = e.Side == 1 ? Color.Lerp(StreetStory.SignOf(_chapter), Color.white, 0.35f) : StreetView.Us;
             switch (e.Type)
             {
-                case StreetEventType.Goal: Hud.Pop(e.Value > 1f ? "street.pop.double" : "street.pop.goal", c, 2.2f); _slow = 0.5f; _shake = 0.35f; _goalAt = at; View.Roof.Net(at); View.Sparks(at, 60); View.Paper(StreetView.U(_m.Players[e.Player >= 0 ? e.Player : 0].Pos) + Vector3.up * 4f, e.Side == 0 ? StreetView.Us : StreetStory.SignOf(_chapter), 160); View.Roof.Crowd?.Cheer(e.Side, 4f); Snap("goal"); break;
+                case StreetEventType.Goal: Hud.Pop(e.Value > 1f ? "street.pop.double" : "street.pop.goal", c, 2.2f); _slow = 0.5f; _shake = 0.35f; _goalAt = at; View.Roof.Net(at, StreetView.U(_m.Ball.Vel)); View.Sparks(at, 60); View.Paper(StreetView.U(_m.Players[e.Player >= 0 ? e.Player : 0].Pos) + Vector3.up * 4f, e.Side == 0 ? StreetView.Us : StreetStory.SignOf(_chapter), 160); View.Roof.Crowd?.Cheer(e.Side, 4f); Snap("goal"); break;
                 case StreetEventType.Nutmeg: Hud.Flash(e.Side); Hud.Pop("street.pop.nutmeg", c, 1.2f); _slow = 0.18f; View.Sparks(at, 14); Snap("nutmeg"); break;
                 case StreetEventType.Beaten: Hud.Flash(e.Side); if (us) Hud.Pop("street.pop.beaten", c, 0.8f); Snap("beaten"); break;
                 case StreetEventType.WallPass: Hud.Flash(e.Side); if (us) Hud.Pop("street.pop.wall", c, 0.8f); Snap("wall"); break;

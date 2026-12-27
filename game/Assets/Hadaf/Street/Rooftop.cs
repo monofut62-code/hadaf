@@ -17,11 +17,11 @@ namespace Hadaf.Street
 
         static readonly Color White = new Color(0.90f, 0.87f, 0.81f), Blue = new Color(0.10f, 0.33f, 0.62f), Roof = new Color(0.62f, 0.53f, 0.44f);
 
-        public Rooftop(Transform parent, StreetTuning t, Material lit, Material unlit, Material cutout, Material ground, Material water, Material many, Material people, Material masonry, Material card)
+        public Rooftop(Transform parent, StreetTuning t, Material lit, Material unlit, Material cutout, Material ground, Material water, Material many, Material people, Material masonry, Material card, Material net)
         {
             _t = t; _lit = lit.shader; _unlit = unlit.shader; _cut = cutout; _ground = ground; _water = water;
             _root = new GameObject("Rooftop").transform; _root.SetParent(parent, false); _put = _root;
-            float t0 = Time.realtimeSinceStartup, t1, t2, t3; _people = people; _card = card; _many = _root.gameObject.AddComponent<HaibaMany>(); _many.Look = many; Lights(); Court(); Walls(); Basin(); Strings(); Goals(); People();
+            float t0 = Time.realtimeSinceStartup, t1, t2, t3; _people = people; _card = card; _netLook = net; _many = _root.gameObject.AddComponent<HaibaMany>(); _many.Look = many; Lights(); Court(); Walls(); Basin(); Strings(); Goals(); People();
             // Everything that stands still: what can never be seen goes, the light of the sky is worked out, and few meshes are left (StreetMasonry).
             _paint = new Vector3(0.05f, 0.18f, 0.20f); float sx = _t.Length + 6f, sz = _t.Width + 6f; _slab = new StreetMasonry.Block { Lo = new Vector3(-sx / 2f, -0.06f, -sz / 2f), Hi = new Vector3(sx / 2f, 0f, sz / 2f), Colour = _paint }; _masonry = masonry;
             t1 = Time.realtimeSinceStartup; _near = StreetMasonry.Build(_root, _lit, _masonry, _root, new[] { _slab }, HL, HW, Culls); _nearReport = StreetMasonry.Report; t2 = Time.realtimeSinceStartup; _court.SetTexture("_Baked", StreetMasonry.Floor(sx, sz, _near));
@@ -53,7 +53,7 @@ namespace Hadaf.Street
         /// The houses round the court for a chapter of the story (-1: our own), grown from its number: always the same ones for the same chapter.
         public void Quarter(int chapter)
         {
-            if (chapter == _quarter) return; _quarter = chapter; float began = Time.realtimeSinceStartup;
+            if (chapter == _quarter) return; _quarter = chapter; float began = Time.realtimeSinceStartup; Nets(0.16f, new Color(0.96f, 0.96f, 0.94f), Color.white, 0);
             if (_city) { foreach (var f in _city.GetComponentsInChildren<MeshFilter>()) Object.Destroy(f.sharedMesh); Object.DestroyImmediate(_city.gameObject); _many.Clear(HaibaMany.Kind.Window); _windows.Clear(); }
             _city = new GameObject("City").transform; _city.SetParent(_root, false); var home = _put; _put = _city; _r = new System.Random(21 + 37 * (chapter + 1)); City(Manners[Mathf.Clamp(chapter + 1, 0, Manners.Length - 1)]); _put = home;
             var walls = StreetMasonry.Build(_city, _lit, _masonry, _city, _near, HL, HW, Culls); StreetMasonry.Report = _nearReport + "\n" + StreetMasonry.Report; int windows = _windows.Count;
@@ -114,16 +114,14 @@ namespace Hadaf.Street
             var l = new GameObject("Flood").AddComponent<Light>(); l.transform.SetParent(_lamps.transform, false); l.type = LightType.Spot; l.spotAngle = 95f; l.innerSpotAngle = 50f; l.range = 40f; l.intensity = 120f; l.color = new Color(1f, 0.95f, 0.86f); l.shadows = LightShadows.None; Floods.Add(l); l.transform.position = new Vector3(x, 9f, z - 0.4f); l.transform.rotation = Quaternion.LookRotation(new Vector3(-s * 4f, -9f, -HW - 3f));
         }
 
-        // The net gives where the ball goes in, and swings back.
-        readonly Mesh[] _net = new Mesh[2]; readonly Vector3[][] _still = new Vector3[2][]; int _hit = -1; float _since; Vector3 _at; Vector3[] _moved;
-        public void Net(Vector3 at) { _hit = at.x < 0f ? 0 : 1; _since = 0f; _at = at; }
-        public void Sway(float dt)
-        {
-            if (_hit < 0) return; _since += dt; float s = _hit == 0 ? -1f : 1f, a = _since > 1.6f ? 0f : 0.6f * Mathf.Exp(-_since * 2.6f) * Mathf.Cos(_since * 11f); var from = _still[_hit]; if (_moved == null || _moved.Length != from.Length) _moved = new Vector3[from.Length];
-            var c = new Vector3(s * (HL + _t.GoalDepth), Mathf.Max(0.5f, _at.y), _at.z);
-            for (int i = 0; i < from.Length; i++) { float free = Mathf.Clamp01((s * from[i].x - HL) / _t.GoalDepth); _moved[i] = from[i] + new Vector3(s * a * free * Mathf.Exp(-(from[i] - c).sqrMagnitude * 0.7f), 0f, 0f); }
-            _net[_hit].SetVertices(_moved); if (a == 0f) _hit = -1;
-        }
+        // The nets (StreetNet): a goal gives the ball to one of them until it is out again.
+        readonly StreetNet[] _nets = new StreetNet[2]; Material _netLook;
+        public void Net(Vector3 at, Vector3 speed) => _nets[at.x < 0f ? 0 : 1].Enter(at, speed);
+        public bool Caught => _nets[0].Has || _nets[1].Has;
+        public void Sway(float dt) { foreach (var n in _nets) n.Move(dt); }
+        /// The ball as the nets have it: `at` is where the simulation has it.
+        public Vector3 Netted(Vector3 at) { foreach (var n in _nets) if (n.Has) { if (Mathf.Abs(at.x) > HL - 0.6f) return n.Ball; n.Leave(); } return at; }
+        void Nets(float cell, Color one, Color two, int band) { for (int i = 0; i < 2; i++) { _nets[i]?.Gone(); _nets[i] = new StreetNet(_root, _netLook, i == 0 ? -1f : 1f, HL, _t.GoalWidth * 0.5f + 0.06f, _t.GoalHeight + 0.06f, _t.GoalDepth, cell, one, two, band); } }
 
         // ------------------------------------------------------------------ the painted court
         void Court()
@@ -211,21 +209,13 @@ namespace Hadaf.Street
 
         void Goals()
         {
-            var frame = Lit(new Color(0.95f, 0.95f, 0.93f), 0.5f); var net = Flat(new Color(0.80f, 0.80f, 0.80f));
-            float gw = _t.GoalWidth * 0.5f + 0.06f, gh = _t.GoalHeight + 0.06f, d = _t.GoalDepth;
+            var frame = Lit(new Color(0.95f, 0.95f, 0.93f), 0.5f);
+            float gw = _t.GoalWidth * 0.5f + 0.06f, gh = _t.GoalHeight + 0.06f;
             foreach (float s in new[] { -1f, 1f })
             {
                 float x = s * HL;
                 foreach (float z in new[] { -gw, gw }) Shape(PrimitiveType.Cylinder, new Vector3(x, gh / 2f, z), new Vector3(0.12f, gh / 2f, 0.12f), frame);
                 Shape(PrimitiveType.Cylinder, new Vector3(x, gh, 0f), new Vector3(0.12f, gw + 0.06f, 0.12f), frame, true, Quaternion.Euler(90f, 0f, 0f));
-                var v = new List<Vector3>(); const float step = 0.16f;
-                void L(float a, float b, float c, float e, float f, float g) { v.Add(new Vector3(x + s * a, b, c)); v.Add(new Vector3(x + s * e, f, g)); }
-                for (float z = -gw; z <= gw + 0.01f; z += step) { L(d, 0f, z, d, gh, z); L(0f, gh, z, d, gh, z); }
-                for (float y = 0f; y <= gh; y += step) { L(d, y, -gw, d, y, gw); L(0f, y, -gw, d, y, -gw); L(0f, y, gw, d, y, gw); }
-                for (float a = 0f; a <= d; a += step) { L(a, gh, -gw, a, gh, gw); L(a, 0f, -gw, a, gh, -gw); L(a, 0f, gw, a, gh, gw); }
-                var mesh = new Mesh { name = "Net" }; mesh.SetVertices(v); var idx = new int[v.Count]; for (int i = 0; i < idx.Length; i++) idx[i] = i; mesh.SetIndices(idx, MeshTopology.Lines, 0);
-                _net[s < 0f ? 0 : 1] = mesh; _still[s < 0f ? 0 : 1] = v.ToArray(); mesh.MarkDynamic(); mesh.bounds = new Bounds(new Vector3(x, 1f, 0f), Vector3.one * 8f); var go = new GameObject("Net", typeof(MeshFilter), typeof(MeshRenderer)); go.transform.SetParent(_root, false);
-                go.GetComponent<MeshFilter>().sharedMesh = mesh; var r = go.GetComponent<MeshRenderer>(); r.sharedMaterial = net; r.shadowCastingMode = ShadowCastingMode.Off;
             }
         }
 

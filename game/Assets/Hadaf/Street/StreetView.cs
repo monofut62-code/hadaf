@@ -12,7 +12,7 @@ namespace Hadaf.Street
     /// with its trail, the ring under the controlled player. Reads the simulation, never writes to it.
     public sealed class StreetView : MonoBehaviour
     {
-        public Material Unlit, Cutout, Glass, Wall, Ground, Water, Bake, Many, People, Masonry, Card; public UnityEngine.Rendering.Universal.ScriptableRendererFeature Occlusion;
+        public Material Unlit, Cutout, Glass, Wall, Ground, Water, Bake, Many, People, Masonry, Card, Net; public UnityEngine.Rendering.Universal.ScriptableRendererFeature Occlusion;
         /// The project's own player (tools/blender/street_player.py): one body with ten heads and heads of hair on one skeleton, and what each man wears.
         public GameObject Body; public Material[] Looks; /// The clips alone, without the classic mode's model and kits (StreetBuild).
         public CharacterSet Moves;
@@ -42,7 +42,7 @@ namespace Hadaf.Street
             if (fresh)
             {
                 float t0 = Time.realtimeSinceStartup; MatchView.SetKits(Kits());                            // before the roof: the neighbours wear the two sides' colours
-                Roof = new Rooftop(transform, m.T, Wall, Unlit, Cutout, Ground, Water, Many, People, Masonry, Card); float t1 = Time.realtimeSinceStartup;
+                Roof = new Rooftop(transform, m.T, Wall, Unlit, Cutout, Ground, Water, Many, People, Masonry, Card, Net); float t1 = Time.realtimeSinceStartup;
                 _set = Moves; if (!_set) Debug.LogError("HADAF_STREET no character set");
                 _poses = new StreetPoses(_set); 
                 for (int i = 0; i < StreetMatch.Count; i++)
@@ -162,7 +162,7 @@ namespace Hadaf.Street
                 t.localRotation = Quaternion.FromToRotation(Vector3.up, (Vector3.up + _lean[i]).normalized) * Quaternion.Euler(0f, 90f - h, 0f);
                 _poses.Pose(_m, i, s, (float)now, dt, _a[i]); Arms(i, s, (float)now, i == _m.Owner && _m.Held ? Ball.position : ball, dt); Mood(i, s, dt); _a[i].SetLook(Eyes(i, s, ball), down || s.Act == StreetAct.Stumble ? 0f : 0.85f); _a[i].Low = s.Act == StreetAct.Tackle && s.Kind == 1 || s.Act == StreetAct.Stumble; _a[i].SetVelocity(v); _a[i].Advance(dt);
             }
-            Limbs.Part(_p, dt);
+            Limbs.Part(_p, dt); ball = Roof.Netted(ball);
             Ball.localPosition = ball;
             if (dt > 0f && !_m.Held)
             {

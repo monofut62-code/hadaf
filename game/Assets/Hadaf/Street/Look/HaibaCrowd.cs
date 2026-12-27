@@ -102,7 +102,7 @@ namespace Hadaf.Street
             for (int i = 0; i < Count; i++)
             {
                 var p = _place[i]; bool card = false, wet = false; if (shadow && Sees(p, 5f)) Put(_shade, i);
-                if (Sees(p, 1.4f)) { float px = tall / Mathf.Max(0.5f, Vector3.Distance(p, e)); if (px > 230f) Put(_whole, i); else if (px > 64f || !Cards) Put(_plain, i); else { Put(_card, i); card = true; } }
+                float dx = p.x - e.x, dz = p.z - e.z; if (dx * dx + dz * dz > 4.4f && Sees(p, 1.4f)) { float px = tall / Mathf.Max(0.5f, Vector3.Distance(p, e)); if (px > 230f) Put(_whole, i); else if (px > 64f || !Cards) Put(_plain, i); else { Put(_card, i); card = true; } }
                 // The eye under the floor sees the same, upside down: what is seen of someone there is seen of his mirror picture from above.
                 if (under && Sees(new Vector3(p.x, -p.y, p.z), 1.4f)) { Put(_mirrored, i); wet = true; }
                 if (card && i % Turns == _turn % Turns || wet && i % (Turns * 2) == _turn || (card || wet) && !_pictured[i]) { Put(_drawn, i); _pictured[i] = true; }
