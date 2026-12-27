@@ -9,6 +9,7 @@
     { "id": "font", "log": "IBM Plex Sans Arabic", "title": "IBM Plex Sans Arabic", "author": "IBM Corp.", "licence": "SIL Open Font License 1.1", "url": "https://openfontlicense.org", "changed": false },
     { "id": "engine", "log": "Unity Editor", "title": "Unity 6", "author": "Unity Technologies", "licence": "Unity Terms of Service", "url": "https://unity.com/legal", "changed": false },
     { "id": "json", "log": "Json.NET", "title": "Json.NET", "author": "James Newton-King · Unity Technologies", "licence": "MIT · Unity Companion License", "url": "https://www.newtonsoft.com/json", "changed": false },
-    { "id": "bridge", "log": "MCP for Unity", "title": "MCP for Unity", "author": "CoplayDev", "licence": "MIT", "url": "https://github.com/CoplayDev/unity-mcp", "changed": false }
+    { "id": "bridge", "log": "MCP for Unity", "title": "MCP for Unity", "author": "CoplayDev", "licence": "MIT", "url": "https://github.com/CoplayDev/unity-mcp", "changed": false },
+    { "id": "mpfb", "log": "MPFB 2.0.18 body", "title": "MPFB / MakeHuman base body", "author": "MakeHuman Community", "licence": "CC0 1.0", "url": "https://extensions.blender.org/add-ons/mpfb/", "changed": true }
   ]
 }

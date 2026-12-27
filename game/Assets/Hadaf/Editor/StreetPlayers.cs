@@ -22,7 +22,8 @@ namespace Hadaf.EditorTools
             var looks = new Material[Count];
             for (int i = 0; i < Count; i++)
             {
-                Texture2D look = Tex("Look_" + i, false), normal = Tex("Normal_" + i, true); string path = Dir + "Look_" + i + ".mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                Texture2D look = Tex("Look_" + i, false), normal = Tex("Normal_" + i, true), kit = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Hadaf/Street/Men/Kit_{i}.png"); if (kit) { look = kit; normal = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Hadaf/Street/Men/Kit_{i}_normal.png"); }   // the same sheet with the new limbs on it; the hair lies where it lay
+                string path = Dir + "Look_" + i + ".mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 var shader = Shader.Find("Haiba/Player"); if (!m) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); } else if (m.shader != shader) m.shader = shader;
                 m.SetTexture("_BaseMap", look); m.SetColor("_BaseColor", Color.white); m.SetTexture("_BumpMap", normal); m.SetFloat("_BumpScale", 0.7f); EditorUtility.SetDirty(m); looks[i] = m;
             }

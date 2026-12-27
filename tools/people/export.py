@@ -15,5 +15,6 @@ def make(name, parts):
         for i in np.nonzero(W[:, g] > .004)[0]: vg.add([int(i)], float(W[i, g]), "REPLACE")
     print("MADE", name, len(P), len(F), "unweighted", int((W.sum(1) < .5).sum()))
 head = d["head_p"]; ang = np.arctan2(head[:, 0], -(head[:, 1] - .02)) / (2 * np.pi) + .5; huv = np.stack([ang, (head[:, 2] - 1.45) / .4], 1)[d["head_t"]]
-make("Body", [(d["kit_p"], d["kit_t"], d["kit_uv"], d["kit_w"]), (d["limb_p"], d["limb_t"], d["limb_uv"], d["limb_w"])]); make("Head", [(head, d["head_t"], huv, d["head_w"])])
+for name, limbs in (("Body_Keeper", "keeper_p"), ("Body_Field", "field_p")): make(name, [(d["kit_p"], d["kit_t"], d["kit_uv"], d["kit_w"]), (d[limbs], d["limb_t"], d["limb_uv"], d["limb_w"])])
+make("Head", [(head, d["head_t"], huv, d["head_w"])])
 bpy.ops.object.select_all(action="SELECT"); bpy.ops.export_scene.fbx(filepath=out, use_selection=True, object_types={"ARMATURE", "MESH"}, axis_forward="-Z", axis_up="Y", apply_scale_options="FBX_SCALE_ALL", add_leaf_bones=False, use_tspace=True, bake_anim=False, mesh_smooth_type="FACE")

@@ -27,11 +27,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: dd682aa59912cfd488512290da571931, type: 3}
+        m_Texture: {fileID: 2800000, guid: b505a7c9b63c3774e8fcbd4ec3278f51, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: 9b7236f267922ae4dbcd5277f9e86bc0, type: 3}
+        m_Texture: {fileID: 2800000, guid: 6b7c54db4c478044c9272a0c764c9fda, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DetailAlbedoMap:

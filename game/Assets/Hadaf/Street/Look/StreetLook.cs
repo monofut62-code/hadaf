@@ -63,17 +63,23 @@ namespace Hadaf.Street
         /// A small soft picture of the sky and the roofs, from the three ambient colours and the sun.
         void Sky(int kind)
         {
-            const int N = 32; if (!_sky) { _sky = new Cubemap(N, TextureFormat.RGBAHalf, true) { name = "Soft sky", filterMode = FilterMode.Trilinear }; _own.Add(_sky); } var px = new Color[N * N]; Color top = RenderSettings.ambientSkyColor, mid = RenderSettings.ambientEquatorColor, low = RenderSettings.ambientGroundColor, sun = RenderSettings.sun ? RenderSettings.sun.color * RenderSettings.sun.intensity : Color.black; var to = RenderSettings.sun ? -RenderSettings.sun.transform.forward : Vector3.up;
-            for (int f = 0; f < 6; f++)
+            // Each softer level is worked out from the same sky, not from the one before: those are made side by side and their edges showed as lines on smooth skin.
+            const int N = 128, M = 6; if (!_sky) { _sky = new Cubemap(N, TextureFormat.RGBAHalf, M) { name = "Soft sky", filterMode = FilterMode.Trilinear }; _own.Add(_sky); } Color top = RenderSettings.ambientSkyColor, mid = RenderSettings.ambientEquatorColor, low = RenderSettings.ambientGroundColor, sun = RenderSettings.sun ? RenderSettings.sun.color * RenderSettings.sun.intensity : Color.black; var to = RenderSettings.sun ? -RenderSettings.sun.transform.forward : Vector3.up; var moon = new Vector3(0f, 0.5f, 0.86f);
+            for (int m = 0; m < M; m++)
             {
-                for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
-                    {
-                        float u = (x + 0.5f) / N * 2f - 1f, v = 1f - (y + 0.5f) / N * 2f; var d = (f == 0 ? new Vector3(1f, v, -u) : f == 1 ? new Vector3(-1f, v, u) : f == 2 ? new Vector3(u, 1f, -v) : f == 3 ? new Vector3(u, -1f, v) : f == 4 ? new Vector3(u, v, 1f) : new Vector3(-u, v, -1f)).normalized;
-                        var c = d.y > 0f ? Color.Lerp(mid * 1.15f, top, Mathf.Sqrt(d.y)) : Color.Lerp(mid * 0.8f, low, Mathf.Sqrt(-d.y)); c += sun * (0.35f * Mathf.Pow(Mathf.Max(0f, Vector3.Dot(d, to)), 24f)); if (kind == 1) c += new Color(0.9f, 0.88f, 0.8f) * (1.2f * Mathf.Pow(Mathf.Max(0f, Vector3.Dot(d, new Vector3(0f, 0.5f, 0.86f))), 40f)); px[y * N + x] = c;
-                    }
-                _sky.SetPixels(px, (CubemapFace)f);
+                int n = N >> m; var px = new Color[n * n]; float w = 0.03f + 0.14f * m, blur = 0.006f * m * m, sharp = 1f / (1f / 24f + blur), moonSharp = 1f / (1f / 40f + blur); Color glow = sun * (0.35f * sharp / 24f), shine = new Color(0.9f, 0.88f, 0.8f) * (1.2f * moonSharp / 40f);
+                for (int f = 0; f < 6; f++)
+                {
+                    for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+                        {
+                            float u = (x + 0.5f) / n * 2f - 1f, v = 1f - (y + 0.5f) / n * 2f; var d = (f == 0 ? new Vector3(1f, v, -u) : f == 1 ? new Vector3(-1f, v, u) : f == 2 ? new Vector3(u, 1f, -v) : f == 3 ? new Vector3(u, -1f, v) : f == 4 ? new Vector3(u, v, 1f) : new Vector3(-u, v, -1f)).normalized;
+                            float h = Mathf.Sqrt(Mathf.Abs(d.y)), side = Mathf.SmoothStep(0f, 1f, 0.5f + 0.5f * d.y / w); var c = Color.Lerp(Color.Lerp(mid * 0.8f, low, h), Color.Lerp(mid * 1.15f, top, h), side);
+                            c += glow * Mathf.Pow(Mathf.Max(0f, Vector3.Dot(d, to)), sharp); if (kind == 1) c += shine * Mathf.Pow(Mathf.Max(0f, Vector3.Dot(d, moon)), moonSharp); px[y * n + x] = c;
+                        }
+                    _sky.SetPixels(px, (CubemapFace)f, m);
+                }
             }
-            _sky.Apply(true); RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom; RenderSettings.customReflectionTexture = _sky; RenderSettings.reflectionIntensity = 0.8f;
+            _sky.Apply(false); RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom; RenderSettings.customReflectionTexture = _sky; RenderSettings.reflectionIntensity = 0.8f;
         }
 
         /// The baked maps and the mirror's picture as files, to look at them.

@@ -19,13 +19,13 @@ namespace Hadaf.Street
         readonly SkinnedMeshRenderer _head; readonly MaterialPropertyBlock _block = new MaterialPropertyBlock(); readonly Color _tone; readonly int _who; Look _now; float _next, _blink = 1f, _cross, _shout, _call; public int Near { get; private set; }
         public Look Forced; public bool Force;
 
-        public StreetFace(SkinnedMeshRenderer head, Transform root, int who, StreetSquad.Man man)
+        public StreetFace(SkinnedMeshRenderer head, Transform root, int who, StreetSquad.Man man, bool capped = false)
         {
             _head = head; _who = who; _tone = man.Skin; _next = 0.7f + who * 0.37f; var mesh = Object.Instantiate(head.sharedMesh); mesh.name = "Face " + who; var v = mesh.vertices; int n = v.Length; var bones = head.bones; var bind = mesh.bindposes; var w = mesh.boneWeights; var normals = mesh.normals; var at = new List<Vector3>(n);
             Vector3[] jaw = new Vector3[n], smile = new Vector3[n], up = new Vector3[n], angry = new Vector3[n], sad = new Vector3[n];
             for (int i = 0; i < n; i++)
             {
-                var m = root.worldToLocalMatrix * bones[w[i].boneIndex0].localToWorldMatrix * bind[w[i].boneIndex0]; Vector3 p = m.MultiplyPoint3x4(v[i]); at.Add(p); var back = m.inverse; v[i] = back.MultiplyPoint3x4(man.Shaped(p)); normals[i] = back.MultiplyVector(StreetSquad.Turned(p, m.MultiplyVector(normals[i]).normalized, man)).normalized; float x = Mathf.Abs(p.x), s = Mathf.Sign(p.x), front = Mathf.InverseLerp(0.035f, 0.065f, p.z);
+                var m = root.worldToLocalMatrix * bones[w[i].boneIndex0].localToWorldMatrix * bind[w[i].boneIndex0]; Vector3 p = m.MultiplyPoint3x4(v[i]); at.Add(p); var back = m.inverse; v[i] = back.MultiplyPoint3x4(man.Shaped(capped ? Under(p) : p)); normals[i] = back.MultiplyVector(StreetSquad.Turned(p, m.MultiplyVector(normals[i]).normalized, man)).normalized; float x = Mathf.Abs(p.x), s = Mathf.Sign(p.x), front = Mathf.InverseLerp(0.035f, 0.065f, p.z);
                 Vector3 To(float dx, float dy, float dz) => back.MultiplyVector(new Vector3(dx * s, dy, dz));
                 float j = Jaw(p); jaw[i] = To(0f, -Drop * j, -0.005f * j);
                 float corner = Bump(x, p.y, 0.026f, MouthY, 0.015f) * front, cheek = Bump(x, p.y, 0.043f, 1.657f, 0.017f) * front; smile[i] = To(0.0055f * corner, 0.0060f * corner + 0.0035f * cheek, 0.0035f * cheek - 0.002f * corner);
@@ -35,6 +35,9 @@ namespace Hadaf.Street
             }
             mesh.vertices = v; mesh.normals = normals; mesh.SetUVs(1, at); int k = 0; foreach (var d in new[] { jaw, smile, up, angry, sad }) mesh.AddBlendShapeFrame("f" + k++, 100f, d, null, null); mesh.UploadMeshData(false); head.sharedMesh = mesh;
         }
+
+        /// The crown of the new head drawn in under a cap of hair made for the older ones, so that no skull shows through it.
+        static Vector3 Under(Vector3 p) { var c = new Vector3(0f, 1.700f, -0.020f); return c + (p - c) * (1f - 0.045f * Mathf.SmoothStep(0f, 1f, (p.y - 1.745f) / 0.025f) * Mathf.SmoothStep(0f, 1f, (0.075f - p.z) / 0.035f)); }
 
         /// The hair goes with the head under it.
         public static void Hair(SkinnedMeshRenderer hair, Transform root, StreetSquad.Man man)

@@ -1,10 +1,11 @@
-"""One man with a real anatomy: head, neck, arms, hands and legs of an MPFB (MakeHuman) body, put on the skeleton of the rooftop players and into their kit.
-  python tools/people/man.py mpfb.npz ours.npz Look_0.png NORMAL.png OUT.npz OUT_look.png OUT_normal.png     then tools/people/export.py in Blender writes the FBX.
+"""The men of the rooftop with a real anatomy: head, neck, arms, hands and legs of an MPFB (MakeHuman) body, put on the skeleton of the older players and into their kits.
+  python tools/people/man.py h1.npz ours.npz game/Assets/Hadaf/Street/Player OUT     (body.py and ours.py write the first two; then export.py in Blender writes the FBX)
+One keeper and one field player for all, and ten sheets as before: OUT/men.npz, OUT/Kit_n.png, OUT/Kit_n_normal.png, and OUT/Face_n.png, the ten painted heads wrapped round the new one.
 The head is bent so that its features lie where they lie on the older heads (tools/faces/bake.py MODEL): faces, expressions and hair made for those fit it as they are."""
 import sys, os, numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "faces")); import bake
-M, O = np.load(sys.argv[1]), np.load(sys.argv[2]); sheet = np.asarray(Image.open(sys.argv[3]).convert("RGBA")).astype(float) / 255
+M, O = np.load(sys.argv[1]), np.load(sys.argv[2]); PLAYER, OUT = sys.argv[3:5]; os.makedirs(OUT, exist_ok=True); load = lambda n: np.asarray(Image.open(f"{PLAYER}/{n}.png").convert("RGBA")).astype(float) / 255; sheet = load("Look_0")
 P, W, names, Q = M["p"], M["W"].astype(float), list(M["names"]), M["f"]; body = W[:, names.index("body")] > 0; eyes = (W[:, names.index("helper-l-eye")] > 0) | (W[:, names.index("helper-r-eye")] > 0)
 T = np.vstack([Q[:, :3], Q[Q[:, 3] >= 0][:, [0, 2, 3]]]); G = [str(g) for g in O["Body_g"]]; G += [g for g in ("Spine2", "Neck", "Head") if g not in G]; norm = lambda v: v / np.linalg.norm(v)
 bones = [i for i, x in enumerate(names) if x.startswith("mixamorig:")]; W[:, bones] /= np.maximum(W[:, bones].sum(1), 1e-6)[:, None]       # MPFB leaves some points (the palm) with a sum far below one
@@ -101,8 +102,9 @@ nrm /= np.linalg.norm(nrm, axis=1)[:, None] + 1e-12
 st = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 tuck = lm & ~am; half2[tuck] -= nrm[tuck] * (.022 * st(half2[tuck][:, 2], .600, .655))[:, None]       # no thigh through the shorts; it goes up to the hip, or a lifted knee opens a hole
 # Over the skin: the sleeve, the glove, the sock (its top is a step).
-x, z = half2[:, 0], half2[:, 2]; thick = np.where(am, .0060 * (1 - st(x, .665, .690)) + .0025 + .0020 * st(x, .705, .725), np.where(z < .455, .0035 + .0016 * (z > .430), 0)); flat = half2 + nrm * thick[:, None]
-flat[:, 0] *= np.where(left, 1, -1); lu = np.unique(lt); ln = np.full(len(P), -1); ln[lu] = np.arange(len(lu))
+x, z = half2[:, 0], half2[:, 2]; shin = np.where(z < .455, .0035 + .0016 * (z > .430), 0); sleeve = .0060 * (1 - st(x, .665, .690)) + .0025 + .0020 * st(x, .705, .725)
+def dressed(keeper): f = half2 + nrm * np.where(am, sleeve if keeper else 0, shin)[:, None]; f[:, 0] *= np.where(left, 1, -1); return f
+lu = np.unique(lt); ln = np.full(len(P), -1); ln[lu] = np.arange(len(lu))
 lw = np.zeros((len(P), len(G)))
 for k in B:
     for s, side in ((left, "Left"), (~left, "Right")): lw[s, G.index(side + k)] += w[k][s]
@@ -116,30 +118,53 @@ for s in (-1, 1): k = m & (bp[:, 0] * s > 0); c = np.array([.1135 * s, .017]); b
 bp[m, 2] = .146
 
 # ------------------------------------------------------------------ his own part of the sheet: the top third, where the older body has its head
-R = dict(arm=((.01, .685), (.24, .985)), hand=((.27, .685), (.48, .985)), leg=((.51, .685), (.98, .985)))
+R = dict(arm=((.010, .685), (.170, .985)), hand=((.180, .685), (.350, .985)), leg=((.362, .685), (.592, .985)))       # the hair stays where it is, right of this
 def place(r, u, v): (a, b), (c, d) = R[r]; return np.stack([a + (c - a) * u, b + (d - b) * v], -1)
 fv = half2[lt]; mid = fv.mean(1); hand = isarm & (mid[:, 0] > .700); luv = np.zeros((len(lt), 3, 2)); right = ~left[lt[:, 0]]
 def around(p, c0, c1): a = np.arctan2(p[..., c1[0]] - c1[1], p[..., c0[0]] - c0[1]) / (2 * np.pi); a = np.where(a - a[:, :1] > .5, a - 1, np.where(a - a[:, :1] < -.5, a + 1, a)); return a
 a = around(fv, (1, .012), (2, 1.432)); m = isarm & ~hand; luv[m] = place("arm", (np.clip(a, -.56, .56) / 1.12 + .5)[m], ((fv[..., 0] - .33) / .38)[m])
 top = np.cross(fv[:, 1] - fv[:, 0], fv[:, 2] - fv[:, 0])[:, 2] * np.where(right, -1, 1) > 0; u = np.clip((fv[..., 1] + .13) / .26, 0, 1); luv[hand] = place("hand", np.where(top[:, None], u * .49, .51 + u * .49)[hand], ((fv[..., 0] - .695) / .235)[hand])
 a = around(fv, (0, .110), (1, .004)); luv[~isarm] = place("leg", (np.clip(a, -.56, .56) / 1.12 + .5)[~isarm], (np.minimum(fv[..., 2] - .09, .60) / .61)[~isarm])
-img = sheet.copy(); img[:int(N * (1 - .667))] = [.5, .5, .5, .3]; green, dark, sock = np.median(sheet[int(N * .72):int(N * .95), int(N * .05):int(N * .22), :3].reshape(-1, 3), 0), np.array([.075, .072, .11]), None
-seen = np.zeros((N, N), bool)
-for k in range(len(lt)):
-    if right[k]: continue
+N = sheet.shape[0]; seen = np.zeros((N, N), bool); spots = []                # every point of the sheet that a limb covers: where, which triangle, where in it
+for k in np.nonzero(~right)[0]:
     X, Y = luv[k, :, 0] * N - .5, (1 - luv[k, :, 1]) * N - .5; x0, x1, y0, y1 = int(X.min()) - 2, int(X.max()) + 3, int(Y.min()) - 2, int(Y.max()) + 3; gx, gy = np.meshgrid(np.arange(max(0, x0), min(N - 1, x1)), np.arange(max(0, y0), min(N - 1, y1))); den = (Y[1] - Y[2]) * (X[0] - X[2]) + (X[2] - X[1]) * (Y[0] - Y[2])
     if abs(den) < 1e-9 or gx.size == 0: continue
     p = ((Y[1] - Y[2]) * (gx - X[2]) + (X[2] - X[1]) * (gy - Y[2])) / den; q = ((Y[2] - Y[0]) * (gx - X[2]) + (X[0] - X[2]) * (gy - Y[2])) / den; b = np.stack([p, q, 1 - p - q], -1); e = -1.5 / max(1, np.sqrt(abs(den))) - .02; core = b.min(-1) > -1e-6; m = (b.min(-1) > e) & (core | ~seen[gy, gx])
-    if not m.any(): continue
-    s = b[m] @ fv[k]; n = b[m] @ nrm[lt[k]]; n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9; X3, Y3, Z3 = s.T; col = np.zeros((len(s), 4)); wave = np.sin(X3 * 95 + 3 * np.sin(Z3 * 40) + Y3 * 60)
-    if isarm[k]:
-        col[:, :3] = green * (.95 + .05 * wave * (1 - st(X3, .52, .66)))[:, None]; col[:, 3] = .26; m2 = X3 > .665; col[m2] = [*dark, .30]
-        if hand[k] or X3.max() > .715: g = X3 > .712; back = n[:, 2] > -.05; col[g] = np.where(back[g][:, None], [1.0, .45, .06, .34], [.93, .92, .88, .30]); seam = g & back & (np.abs(np.sin((Y3 - .01) * 145)) < .10) & (X3 < .80); col[seam, :3] *= .72
-    else:
-        rib = .94 + .06 * np.sign(np.sin(np.arctan2(Y3 - .004, X3 - .110) * 46)); col[:, :3] = green * rib[:, None]; col[:, 3] = .24; band = ((Z3 > .395) & (Z3 < .408)) | ((Z3 > .372) & (Z3 < .385)); col[band] = [*dark, .24]
-        nude = Z3 > .455; f = np.clip(-n[:, 1], 0, 1); knee = np.exp(-((Z3 - .515) / .035) ** 2) * f; base = np.array([.78, .57, .43]); col[nude] = np.c_[(base * (1 - np.outer(.10 * knee, [.4, 1, 1.1])) * (1 - .10 * st(Z3, .60, .66))[:, None])[nude], np.full(nude.sum(), .39)]; col[Z3 > .640] = [*dark, .26]                      # above the hem: the lining of the shorts
-    img[gy[m], gx[m]] = col; seen[gy[core], gx[core]] = True
-Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype("uint8"), "RGBA").save(sys.argv[6])
-flat_ = np.asarray(Image.open(sys.argv[4]).convert("RGB")).copy(); flat_[:int(len(flat_) * (1 - .667))] = [128, 128, 255]; Image.fromarray(flat_).save(sys.argv[7])
-np.savez(sys.argv[5], head_p=down(hv), head_t=hf, head_w=hw, limb_p=flat[lu], limb_t=ln[lt], limb_uv=luv, limb_w=lw[lu], kit_p=bp, kit_t=kt, kit_uv=kuv, kit_w=np.pad(O["Body_W"], ((0, 0), (0, len(G) - O["Body_W"].shape[1]))), groups=np.array(G))
-print("limbs", len(lu), "points", len(lt), "triangles; kit", len(kt), "triangles")
+    if m.any(): spots.append(np.c_[gy[m], gx[m], np.full(m.sum(), k), b[m]]); seen[gy[core], gx[core]] = True
+spots = np.vstack(spots); gy, gx, tri = spots[:, :3].astype(int).T; at = (spots[:, 3:, None] * fv[tri]).sum(1); n = (spots[:, 3:, None] * nrm[lt[tri]]).sum(1); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9; X3, Y3, Z3 = at.T; onarm = isarm[tri]; skin4 = [(.78, .57, .43), (.55, .36, .25), (.78, .57, .43), (.38, .24, .17), (.69, .48, .35), (.69, .48, .35), (.78, .57, .43), (.55, .36, .25), (.86, .66, .53), (.69, .48, .35)]
+def paint(i):
+    img = load(f"Look_{i}"); c = O["Body_uv"].mean(1); q = O["Body_p"][O["Body_t"]].mean(1); tex = img[np.clip(((1 - c[:, 1]) * N).astype(int), 0, N - 1), np.clip((c[:, 0] * N).astype(int), 0, N - 1), :3]; mid = lambda m: np.median(tex[m], 0); ax = np.abs(q[:, 0])
+    sleeve, sock, lining = mid((ax > .5) & (ax < .6)), mid((q[:, 2] > .22) & (q[:, 2] < .34) & (ax < .3)), mid((q[:, 2] > .70) & (q[:, 2] < .80) & (ax < .3)) * .85; trim = np.array([.075, .072, .11]) if i < 5 else np.array([.92, .91, .88]); keeper = i % 5 == 0; bare = np.array(skin4[i]); col = np.zeros((len(at), 4)); a = onarm; wave = np.sin(X3 * 95 + 3 * np.sin(Z3 * 40) + Y3 * 60)
+    if keeper:
+        col[a, :3] = sleeve * (.95 + .05 * wave * (1 - st(X3, .52, .66)))[a, None]; col[a, 3] = .26; col[a & (X3 > .665)] = [*trim, .30]; g = a & (X3 > .712); back = n[:, 2] > -.05; col[g] = np.where(back[g][:, None], [1.0, .45, .06, .34], [.93, .92, .88, .30]); col[g & back & (np.abs(np.sin((Y3 - .01) * 145)) < .10) & (X3 < .80), :3] *= .72
+    else:                                                                    # bare arms: the elbow and the knuckles a little redder, the palm paler
+        bend_ = np.exp(-((X3 - .450) / .030) ** 2) * np.clip(-n[:, 2], 0, 1) + .8 * np.exp(-((X3 - .795) / .016) ** 2) * np.clip(n[:, 2], 0, 1); palm = st(X3, .715, .735) * np.clip(-n[:, 2] * 1.5, 0, 1); col[a, :3] = (bare * (1 - np.outer(.12 * bend_, [.4, 1, 1.1])) * (1 + np.outer(palm, [.10, .14, .16]) * (1.6 - bare[0])))[a]; col[a, 3] = .39
+    l = ~a; rib = .94 + .06 * np.sign(np.sin(np.arctan2(Y3 - .004, X3 - .110) * 46)); col[l, :3] = sock * rib[l, None]; col[l, 3] = .24; col[l & (((Z3 > .395) & (Z3 < .408)) | ((Z3 > .372) & (Z3 < .385)))] = [*trim, .24]
+    nude = l & (Z3 > .455); knee = np.exp(-((Z3 - .515) / .035) ** 2) * np.clip(-n[:, 1], 0, 1); col[nude, :3] = (bare * (1 - np.outer(.10 * knee, [.4, 1, 1.1])) * (1 - .10 * st(Z3, .60, .66))[:, None])[nude]; col[nude, 3] = .39; col[l & (Z3 > .640)] = [*lining, .26]                      # above the hem: the lining of the shorts
+    top = int(N * .333); img[:top, :int(N * .600)] = [*(sock if i else sleeve), .3]; img[gy, gx] = col; Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype("uint8"), "RGBA").save(f"{OUT}/Kit_{i}.png")
+    nm = np.asarray(Image.open(f"{PLAYER}/Normal_{i}.png").convert("RGB")).copy(); nm[:int(len(nm) * .333), :int(len(nm) * .600)] = [128, 128, 255]; Image.fromarray(nm).save(f"{OUT}/Kit_{i}_normal.png")
+
+# ------------------------------------------------------------------ the ten painted heads, wrapped round the new one as a face from pictures is
+def face(i):
+    W_, H_ = 1024, 512; hp, ht_ = O[f"Head_{i}_p"], O[f"Head_{i}_t"]; v = up(hp); az = np.arctan2(v[:, 0], v[:, 2] + .02); el = np.degrees(np.arctan2(v[:, 1] - 1.690, np.hypot(v[:, 0], v[:, 2] + .02))); far = np.linalg.norm(v - [0, 1.690, -.02], axis=1); look = load(f"Look_{i}"); out = np.zeros((H_, W_, 4)); D = np.full((H_, W_), -1.0)
+    U, V_ = (az / (2 * np.pi) + .5) * W_, (90 - el) / 165 * H_
+    for t, (tv, uv) in enumerate(zip(ht_, HUV[i])):
+        a, b = U[tv].copy(), V_[tv]
+        if a.max() - a.min() > W_ / 2: a[a < W_ / 2] += W_
+        x0, x1, y0, y1 = int(a.min()), int(a.max()) + 2, max(0, int(b.min())), min(H_, int(b.max()) + 2)
+        if y1 <= y0: continue
+        x, y = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1)); den = (b[1] - b[2]) * (a[0] - a[2]) + (a[2] - a[1]) * (b[0] - b[2])
+        if abs(den) < 1e-9: continue
+        p = ((b[1] - b[2]) * (x - a[2]) + (a[2] - a[1]) * (y - b[2])) / den; q = ((b[2] - b[0]) * (x - a[2]) + (a[0] - a[2]) * (y - b[2])) / den; w3 = np.stack([p, q, 1 - p - q], -1); d = w3 @ far[tv]; xx = x % W_; m = (w3.min(-1) > -.02) & (d > D[y, xx])
+        if m.any(): D[y[m], xx[m]] = d[m]; c = w3[m] @ uv; out[y[m], xx[m]] = look[np.clip(((1 - c[:, 1]) * N).astype(int), 0, N - 1), np.clip((c[:, 0] * N).astype(int), 0, N - 1)]
+    from scipy.ndimage import distance_transform_edt as edt
+    j = edt(D < 0, return_distances=False, return_indices=True); out = out[j[0], j[1]]
+    # The older heads had their hollows painted on: round the eyes and beside the nose the new one has them in its shape.
+    from scipy.ndimage import binary_dilation, gaussian_filter
+    y, x = np.mgrid[:H_, :W_]; lum = out[:, :, :3] @ [.3, .59, .11]; skin = np.median(lum[300:318, 440:470]); r = lum / skin; drawn = binary_dilation((r < .58) | (r > 1.25) | (out[:, :, 3] > .6), iterations=3); nose = (np.abs(x - 512) < 17) & (y > 312); zone = gaussian_filter(((y > 240) & (y < 330) & (np.abs(x - 512) < 95) & ~nose & ~drawn).astype(float), 1.0)[:, :, None]; soft = gaussian_filter(np.where(drawn, skin, lum), 1.5)[:, :, None]
+    out[:, :, :3] = out[:, :, :3] * (1 - zone) + out[:, :, :3] * np.clip(skin / soft, 1, 1.9) * zone; Image.fromarray((out * 255 + .5).astype("uint8"), "RGBA").save(f"{OUT}/Face_{i}.png")
+HUV = [O[f"Head_{i}_uv"] if f"Head_{i}_uv" in O else None for i in range(10)]
+if __name__ == "__main__":
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(3) as pool: list(pool.map(paint, range(10))); list(pool.map(lambda i: face(i) if HUV[i] is not None else None, range(10)))
+    np.savez(f"{OUT}/men.npz", head_p=down(hv), head_t=hf, head_w=hw, keeper_p=dressed(True)[lu], field_p=dressed(False)[lu], limb_t=ln[lt], limb_uv=luv, limb_w=lw[lu], kit_p=bp, kit_t=kt, kit_uv=kuv, kit_w=np.pad(O["Body_W"], ((0, 0), (0, len(G) - O["Body_W"].shape[1]))), groups=np.array(G)); print("limbs", len(lu), "points", len(lt), "triangles; kit", len(kt), "triangles")
