@@ -84,7 +84,7 @@ namespace Hadaf.Sim.Tests
             Parallel.For(0, StreetRivals.Count, c =>
             {
                 int us = 0, them = 0;
-                for (int g = 0; g < N; g++) { var m = new StreetMatch((ulong)(3000 + g), new StreetTuning { StartHaiba = StreetRivals.Start(c) }, true); m.Ai[1] = StreetRivals.Of(StreetRivals.Story + c); var h = new OrdinaryPerson(g); while (m.Phase != StreetPhase.Over) m.Step(h.Play(m), default); us += m.Score[0]; them += m.Score[1]; if (m.Winner == 0) won[c]++; }
+                for (int g = 0; g < N; g++) { var m = new StreetMatch((ulong)(3000 + g), new StreetTuning { StartHaiba = StreetRivals.Start(c) }, true); StreetRivals.Dress(m, StreetRivals.Story + c); var h = new OrdinaryPerson(g); while (m.Phase != StreetPhase.Over) m.Step(h.Play(m), default); us += m.Score[0]; them += m.Score[1]; if (m.Winner == 0) won[c]++; }
                 line[c] = $"level story {c + 1}: goals {us / (float)N:0.0}-{them / (float)N:0.0}, won {won[c]}/{N}";
             });
             foreach (var l in line) TestContext.WriteLine(l); for (int c = 2; c < won.Length; c++) Assert.Less(won[c], won[c - 2]); Assert.GreaterOrEqual(won[0], 28, "a kind start"); Assert.That(won[4], Is.InRange(5, 20), "the last is hard, not hopeless");

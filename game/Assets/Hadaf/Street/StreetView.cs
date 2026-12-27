@@ -14,12 +14,13 @@ namespace Hadaf.Street
     {
         public Material Unlit, Cutout, Glass, Wall, Ground, Water, Bake, Many, People, Masonry, Card, Net; public UnityEngine.Rendering.Universal.ScriptableRendererFeature Occlusion;
         /// The project's own player (tools/blender/street_player.py): one body with ten heads and heads of hair on one skeleton, and what each man wears.
-        public GameObject Body; public Material[] Looks; /// The clips alone, without the classic mode's model and kits (StreetBuild).
+        /// Faces from pictures, named TEAM.PLACE, and their shapes; none need be there.
+        public Texture2D[] Faces; public TextAsset[] Shapes; public GameObject Body; public Material[] Looks; /// The clips alone, without the classic mode's model and kits (StreetBuild).
         public CharacterSet Moves;
-        static readonly float[] Tall = { 1.04f, 1.03f, 0.97f, 0.99f, 1.00f, 1.05f, 1.02f, 0.98f, 1.01f, 0.97f };
+        readonly Material[] _kits = new Material[StreetMatch.Count]; Color? _kit; int _against = -2;
         public Rooftop Roof { get; private set; }
         /// The rivals' shirts in another colour than the red they are painted in; null: that red.
-        public void Kit(Color? c) { for (int i = 5; i < Looks.Length; i++) Looks[i].SetColor("_Kit", c is Color k ? new Color(k.r, k.g, k.b, 1f) : Color.clear); }
+        public void Kit(Color? c) { _kit = c; for (int i = 5; i < _kits.Length; i++) if (_kits[i]) _kits[i].SetColor("_Kit", c is Color k ? new Color(k.r, k.g, k.b, 1f) : Color.clear); }
         public Transform Ball { get; private set; } public StreetLimbs Limbs { get; private set; }
         StreetMatch _m; CharacterSet _set; readonly Transform[] _p = new Transform[StreetMatch.Count]; readonly CharacterAnimator[] _a = new CharacterAnimator[StreetMatch.Count];
         readonly Vector3[] _prev = new Vector3[StreetMatch.Count + 1], _cur = new Vector3[StreetMatch.Count + 1], _vp = new Vector3[StreetMatch.Count], _vc = new Vector3[StreetMatch.Count], _lean = new Vector3[StreetMatch.Count];
@@ -45,26 +46,44 @@ namespace Hadaf.Street
                 Roof = new Rooftop(transform, m.T, Wall, Unlit, Cutout, Ground, Water, Many, People, Masonry, Card, Net); float t1 = Time.realtimeSinceStartup;
                 _set = Moves; if (!_set) Debug.LogError("HADAF_STREET no character set");
                 _poses = new StreetPoses(_set); 
-                for (int i = 0; i < StreetMatch.Count; i++)
-                {
-                    var c = Man(i); _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Fluid = true; _a[i].Init(Fitted(c)); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform; _face[i] = new StreetFace(c.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Head_" + i), c.transform, i); _skin[i] = c.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.sharedMaterial == Looks[i]).ToArray();
-                }
-                Debug.Log("HADAF_LOD " + string.Join("; ", _p[0].GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.sharedMaterial == Looks[0]).Select(r => $"{r.name} {r.sharedMesh.vertexCount} corners, triangles " + string.Join("/", Enumerable.Range(0, r.sharedMesh.lodCount).Select(l => r.sharedMesh.GetLod(0, l).indexCount / 3)))));
-                Debug.Log($"HADAF_OPEN before {t0:0.00} roof {t1 - t0:0.00} men {Time.realtimeSinceStartup - t1:0.00}"); Limbs = new StreetLimbs(_a); BuildBall(); BuildMarks();
+                Men(0, -1);
+                Debug.Log("HADAF_LOD " + string.Join("; ", _p[0].GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => true).Select(r => $"{r.name} {r.sharedMesh.vertexCount} corners, triangles " + string.Join("/", Enumerable.Range(0, r.sharedMesh.lodCount).Select(l => r.sharedMesh.GetLod(0, l).indexCount / 3)))));
+                Debug.Log($"HADAF_OPEN before {t0:0.00} roof {t1 - t0:0.00} men {Time.realtimeSinceStartup - t1:0.00}"); BuildBall(); BuildMarks();
             }
             foreach (var a in _a) { a.CutAction(); a.Pose.Legs = a.Pose.Arms = 0f; }
             Capture(); Capture(); _trail.Clear();
         }
 
-        GameObject Man(int i)
+        /// Those we play against in a chapter (-1: outside the story). Before Bind.
+        public void Against(int chapter) { if (Roof != null && chapter != _against) Men(5, chapter); _start = chapter; }
+        int _start = -1;
+
+        void Men(int from, int chapter)
         {
-            var c = Instantiate(Body, transform, false); c.name = "Player" + i; c.transform.localScale = Vector3.one * Tall[i];
+            if (from == 0) chapter = _start; _against = chapter;
+            for (int i = from; i < StreetMatch.Count; i++)
+            {
+                if (_p[i]) { foreach (var r in _skin[i]) { if (r.name != "Body") Destroy(r.sharedMesh); Destroy(r.sharedMaterial); } _p[i].gameObject.SetActive(false); Destroy(_p[i].gameObject); }
+                var who = StreetSquad.Of(i, chapter); string key = StreetSquad.Name(i, chapter).Substring(11); var photo = Faces?.FirstOrDefault(x => x && x.name == key); var points = Shapes?.FirstOrDefault(x => x && x.name == key); if (photo && points) who = who.With(photo, points.text); var c = Man(i, who); _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Fluid = true; _a[i].Init(Fitted(c)); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform; _shown[i] = true;
+                var cap = _skin[i].FirstOrDefault(r => r.name.StartsWith("Hair_")); if (cap) StreetFace.Hair(cap, c.transform, who); _face[i] = new StreetFace(_skin[i].First(r => r.name.StartsWith("Head_")), c.transform, i, who);
+            }
+            Kit(_kit); Limbs = new StreetLimbs(_a);
+        }
+
+        GameObject Man(int i, StreetSquad.Man who)
+        {
+            var c = Instantiate(Body, transform, false); c.name = "Player" + i; c.transform.localScale = new Vector3(who.Wide, who.Tall, who.Wide); var worn = new System.Collections.Generic.List<SkinnedMeshRenderer>();
             foreach (var r in c.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                if (r.name != "Body" && r.name != "Head_" + i && r.name != "Hair_" + i) { Destroy(r.gameObject); continue; }
-                r.sharedMaterial = Looks[i]; r.quality = SkinQuality.Bone4; r.updateWhenOffscreen = false; r.meshLodSelectionBias = -1f; r.localBounds = new Bounds(r.localBounds.center, Vector3.one * 3f);
+                bool body = r.name == "Body", head = r.name == "Head_" + who.Head, hair = !(who.Photo && who.Shaven) && r.name == "Hair_" + who.Hair; if (!body && !head && !hair) { r.gameObject.SetActive(false); Destroy(r.gameObject); continue; }
+                // Each part keeps the picture it was painted in, and is told what its skin and hair were there and what they are on him.
+                int look = body ? i : head ? who.Head : who.Hair; var m = new Material(Looks[look]); Color was = StreetSquad.SkinWas(look), hw = StreetSquad.HairWas(look);
+                m.SetVector("_Was", new Vector4(was.r, was.g, was.b, body ? 1f : head ? 2f : 3f)); m.SetVector("_HairWas", hw); m.SetVector("_SkinIs", who.Skin); m.SetVector("_HairIs", head ? who.Roots : who.HairColour); if (body) _kits[i] = m;
+                if (!body && who.Photo) { m.SetTexture("_Photo", who.Photo); m.SetFloat("_Wrapped", 1f); m.SetFloat("_BumpScale", head ? 0.25f : 0.5f); }
+                if (head && !who.Photo) { m.SetVector("_Beard", who.Beard); m.SetVector("_Marks", who.Marks); m.SetVector("_Iris", new Vector4(who.Iris.r, who.Iris.g, who.Iris.b, 1f)); }
+                r.sharedMaterial = m; r.quality = SkinQuality.Bone4; r.updateWhenOffscreen = false; r.meshLodSelectionBias = -1f; r.localBounds = new Bounds(r.localBounds.center, Vector3.one * 3f); worn.Add(r);
             }
-            return c;
+            _skin[i] = worn.ToArray(); return c;
         }
 
         /// The clips' ground speeds were measured on the first model: a longer leg covers more ground at the same pace.
@@ -138,7 +157,7 @@ namespace Hadaf.Street
         {
             for (int i = 0; i < StreetMatch.Count; i++)
             {
-                var p = _m.Players[i]; _prev[i] = _cur[i]; _cur[i] = U(p.Pos); _vp[i] = _vc[i]; _vc[i] = U(p.Vel); _hp[i] = _hc[i]; _hc[i] = p.Heading;
+                var p = _m.Players[i]; _prev[i] = _cur[i]; _cur[i] = U(p.Pos); _vp[i] = _vc[i]; _vc[i] = U(p.Vel); _hp[i] = _hc[i]; _hc[i] = p.Heading; if (p.In == _m.Tick) { _prev[i] = _cur[i]; _vp[i] = _vc[i]; _hp[i] = _hc[i]; }
                 if ((_cur[i] - _prev[i]).sqrMagnitude > 1.5f) _prev[i] = _cur[i];                // put somewhere else: no gliding there
                 if (p.Act == StreetAct.Tackle && _was[i] != StreetAct.Tackle) Dust(_cur[i], 6);
                 _was[i] = p.Act;
@@ -158,7 +177,7 @@ namespace Hadaf.Street
                 var want = down ? Vector3.zero : Vector3.ClampMagnitude(acc * 0.0075f, 0.21f); if (s.Act == StreetAct.Skill) want = U(s.ActDir) * 0.30f; else if (!down && _m.Tick - s.LeanTick < 5) want += Against(i, s);
                 _lean[i] = Vector3.Lerp(_lean[i], want, 1f - Mathf.Exp(-dt * 14f));
                 float h = Mathf.LerpAngle(_hp[i] * Mathf.Rad2Deg, _hc[i] * Mathf.Rad2Deg, alpha); if (dt <= 0f && _reach[i] == 0f) _turn[i] = h; h = _turn[i] = Mathf.LerpAngle(_turn[i], h, 1f - Mathf.Exp(-dt * 22f));
-                t.localPosition += Vector3.up * Leap(s, (float)now);
+                t.localPosition += Vector3.up * Leap(s, (float)now); float fall = ((float)now - s.In) / 34f; if (fall < 1f) t.localPosition += new Vector3(0f, 1.45f * (1f - fall * fall), 1.5f * (1f - fall));     // down from the stands
                 t.localRotation = Quaternion.FromToRotation(Vector3.up, (Vector3.up + _lean[i]).normalized) * Quaternion.Euler(0f, 90f - h, 0f);
                 _poses.Pose(_m, i, s, (float)now, dt, _a[i]); Arms(i, s, (float)now, i == _m.Owner && _m.Held ? Ball.position : ball, dt); Mood(i, s, dt); _a[i].SetLook(Eyes(i, s, ball), down || s.Act == StreetAct.Stumble ? 0f : 0.85f); _a[i].Low = s.Act == StreetAct.Tackle && s.Kind == 1 || s.Act == StreetAct.Stumble; _a[i].SetVelocity(v); _a[i].Advance(dt);
             }
@@ -215,6 +234,7 @@ namespace Hadaf.Street
         readonly StreetFace[] _face = new StreetFace[StreetMatch.Count];
         public StreetFace Face(int who) => who >= 0 ? _face[who] : null;
         public Vector3 Front(int who) => _p[who].forward;
+        public void Turn(int who, Vector3 to) => _p[who].rotation = Quaternion.LookRotation(to);
         public Transform Head(int who) => _a[who].GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Head);
         public void Rue(int who) { if (who >= 0) _rue[who] = 1.1f; }
         readonly float[] _rue = new float[StreetMatch.Count], _call = new float[StreetMatch.Count], _single = new float[StreetMatch.Count];
@@ -265,11 +285,11 @@ namespace Hadaf.Street
         /// In a party nor is an opponent who stands before the man of the moment (`star`).
         public void Clear(Vector3 eye, int star = -1)
         {
-            for (int i = 0; i < StreetMatch.Count; i++) { var d = eye - _p[i].position; float up = Mathf.Max(0f, d.y - 1.8f); d.y = 0f; bool show = d.sqrMagnitude + up * up > 1.5f * 1.5f;
+            for (int i = 0; i < StreetMatch.Count; i++) { var d = eye - _p[i].position; float up = Mathf.Max(0f, d.y - 1.8f); d.y = 0f; bool show = !_m.Players[i].Off && d.sqrMagnitude + up * up > 1.5f * 1.5f;
                 if (star >= 0 && i != star) { Vector3 to = _p[star].position - eye, at = _p[i].position - eye; to.y = at.y = 0f; float k = Vector3.Dot(at, to) / Mathf.Max(0.1f, to.sqrMagnitude); if (k < 0.93f && (at - to * Mathf.Max(0f, k)).magnitude < (_m.Players[i].Side == _m.Players[star].Side ? 0.7f : 1.3f)) show = false; }
                 if (show == _shown[i]) continue; _shown[i] = show; foreach (var r in _skin[i]) r.enabled = show; }
         }
-        readonly bool[] _shown = Enumerable.Repeat(true, StreetMatch.Count).ToArray(); readonly Renderer[][] _skin = new Renderer[StreetMatch.Count][];
+        readonly bool[] _shown = Enumerable.Repeat(true, StreetMatch.Count).ToArray(); readonly SkinnedMeshRenderer[][] _skin = new SkinnedMeshRenderer[StreetMatch.Count][];
 
         /// Arms: a keeper's go to the ball as it arrives and stay on it while he has it.
         void Arms(int i, StreetPlayer p, float tick, Vector3 ball, float dt)

@@ -29,7 +29,7 @@ namespace Hadaf.Sim.Street
     public enum StreetEventType : byte
     {
         Kick, Shot, Receive, WallBounce, Post, TackleWon, TackleMissed, SkillStart, Beaten, Nutmeg, WallPass, OneTouch,
-        Save, Catch, Goal, HaibaReady, Ignite, IgniteEnd, LastMinute, GoldenGoal, KickOff, FullTime, Block, Sweet, Volley, Lob, Bump,
+        Save, Catch, Goal, HaibaReady, Ignite, IgniteEnd, LastMinute, GoldenGoal, KickOff, FullTime, Block, Sweet, Volley, Lob, Bump, Joins,
     }
 
     /// Bump: two opponents run into each other; Player gives way more, Value is the speed they met at.
@@ -42,6 +42,10 @@ namespace Hadaf.Sim.Street
     public sealed class StreetPlayer
     {
         public int Id, Side; public bool Keeper;
+        /// Not on the court yet (a growing match), and the tick he came on.
+        public bool Off { get; internal set; } public int In { get; internal set; } = -1000;
+        /// What he does better than his side.
+        public StreetGift Gift;
         public Vec3 Pos, Vel; public float Heading;
         public StreetAct Act; public int ActTick, ActUntil;
         /// The tick the foot meets the ball in a pass or a shot.
@@ -66,6 +70,9 @@ namespace Hadaf.Sim.Street
         internal float Guess;                              // keeper: this shot's misjudgement, m
     }
 
+    /// One man's own strengths, added to what his side can do; nothing by default. Pace: share of running speed; Shot: m/s; Sweet, Dodge: how often; Tackle: share more often; Reach: keeper's, m.
+    public struct StreetGift { public float Pace, Shot, Sweet, Dodge, Tackle, Reach; }
+
     /// Everything that shapes the feel of a street match, in one place. Metres, seconds, ticks at 60 Hz.
     public sealed class StreetTuning
     {
@@ -73,6 +80,8 @@ namespace Hadaf.Sim.Street
         public float Length = 34f, Width = 19f, GoalWidth = 3.6f, GoalHeight = 2.2f, GoalDepth = 1.0f, RoofNet = 5.5f;
         public float WallRestitution = 0.80f, WallGrip = 0.97f;
         // clock
+        /// The match that grows from one against one: every how many seconds of play a man comes on, how many seconds sooner for the side whose haiba is past GrowLead.
+        public bool Grow; public int GrowEvery = 30, GrowEarly = 5; public float GrowLead = 0.15f;
         public int MatchSeconds = 180, GoldenSeconds = 45, LastSeconds = 30, KickOffTicks = 26, GoalTicks = 175, OwnGoalTicks = 90;
         /// After a goal: ticks until the scorer stops running and does his party piece, and until a press may cut it short.
         public int PartyTicks = 46, SkipTicks = 45;

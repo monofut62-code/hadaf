@@ -12,8 +12,6 @@ namespace Hadaf.Street
         public const float Drop = 0.027f;
         const float MouthY = 1.6322f, EyeX = 0.0318f;
         static readonly int Face = Shader.PropertyToID("_Face"), Tone = Shader.PropertyToID("_Tone");
-        // The skins of street_paint.py, in the order of its men.
-        static readonly Color[] Skins = { new Color(0.86f, 0.66f, 0.53f), new Color(0.78f, 0.57f, 0.43f), new Color(0.69f, 0.48f, 0.35f), new Color(0.55f, 0.36f, 0.25f), new Color(0.38f, 0.24f, 0.17f) }; static readonly int[] Of = { 1, 3, 1, 4, 2, 2, 1, 3, 0, 2 };
 
         /// Jaw 0..1, smile 0..1, brows raised, brows drawn down (anger), brows and corners of grief, teeth 0..1, lids narrowed.
         public struct Look { public float Jaw, Smile, Up, Angry, Sad, Teeth, Narrow; }
@@ -21,13 +19,13 @@ namespace Hadaf.Street
         readonly SkinnedMeshRenderer _head; readonly MaterialPropertyBlock _block = new MaterialPropertyBlock(); readonly Color _tone; readonly int _who; Look _now; float _next, _blink = 1f, _cross, _shout, _call; public int Near { get; private set; }
         public Look Forced; public bool Force;
 
-        public StreetFace(SkinnedMeshRenderer head, Transform root, int who)
+        public StreetFace(SkinnedMeshRenderer head, Transform root, int who, StreetSquad.Man man)
         {
-            _head = head; _who = who; _tone = Skins[Of[who]]; _next = 0.7f + who * 0.37f; var mesh = Object.Instantiate(head.sharedMesh); mesh.name = "Face " + who; var v = mesh.vertices; int n = v.Length; var bones = head.bones; var bind = mesh.bindposes; var w = mesh.boneWeights; var at = new List<Vector3>(n);
+            _head = head; _who = who; _tone = man.Skin; _next = 0.7f + who * 0.37f; var mesh = Object.Instantiate(head.sharedMesh); mesh.name = "Face " + who; var v = mesh.vertices; int n = v.Length; var bones = head.bones; var bind = mesh.bindposes; var w = mesh.boneWeights; var normals = mesh.normals; var at = new List<Vector3>(n);
             Vector3[] jaw = new Vector3[n], smile = new Vector3[n], up = new Vector3[n], angry = new Vector3[n], sad = new Vector3[n];
             for (int i = 0; i < n; i++)
             {
-                var m = root.worldToLocalMatrix * bones[w[i].boneIndex0].localToWorldMatrix * bind[w[i].boneIndex0]; Vector3 p = m.MultiplyPoint3x4(v[i]); at.Add(p); var back = m.inverse; float x = Mathf.Abs(p.x), s = Mathf.Sign(p.x), front = Mathf.InverseLerp(0.035f, 0.065f, p.z);
+                var m = root.worldToLocalMatrix * bones[w[i].boneIndex0].localToWorldMatrix * bind[w[i].boneIndex0]; Vector3 p = m.MultiplyPoint3x4(v[i]); at.Add(p); var back = m.inverse; v[i] = back.MultiplyPoint3x4(man.Shaped(p)); normals[i] = back.MultiplyVector(StreetSquad.Turned(p, m.MultiplyVector(normals[i]).normalized, man)).normalized; float x = Mathf.Abs(p.x), s = Mathf.Sign(p.x), front = Mathf.InverseLerp(0.035f, 0.065f, p.z);
                 Vector3 To(float dx, float dy, float dz) => back.MultiplyVector(new Vector3(dx * s, dy, dz));
                 float j = Jaw(p); jaw[i] = To(0f, -Drop * j, -0.005f * j);
                 float corner = Bump(x, p.y, 0.026f, MouthY, 0.015f) * front, cheek = Bump(x, p.y, 0.043f, 1.657f, 0.017f) * front; smile[i] = To(0.0055f * corner, 0.0060f * corner + 0.0035f * cheek, 0.0035f * cheek - 0.002f * corner);
@@ -35,7 +33,15 @@ namespace Hadaf.Street
                 up[i] = To(0f, 0.0065f * whole, 0f); angry[i] = To(-0.0025f * inner, -0.0065f * inner + 0.0015f * outer, 0.0025f * inner); sad[i] = To(-0.001f * inner, 0.0060f * inner - 0.0030f * outer - 0.0050f * corner, 0f);
                 if (front > 0.5f && x < 0.03f && Mathf.Abs(p.y - MouthY) < 0.015f) Near++;
             }
-            mesh.SetUVs(1, at); int k = 0; foreach (var d in new[] { jaw, smile, up, angry, sad }) mesh.AddBlendShapeFrame("f" + k++, 100f, d, null, null); mesh.UploadMeshData(false); head.sharedMesh = mesh;
+            mesh.vertices = v; mesh.normals = normals; mesh.SetUVs(1, at); int k = 0; foreach (var d in new[] { jaw, smile, up, angry, sad }) mesh.AddBlendShapeFrame("f" + k++, 100f, d, null, null); mesh.UploadMeshData(false); head.sharedMesh = mesh;
+        }
+
+        /// The hair goes with the head under it.
+        public static void Hair(SkinnedMeshRenderer hair, Transform root, StreetSquad.Man man)
+        {
+            var mesh = Object.Instantiate(hair.sharedMesh); var v = mesh.vertices; var bones = hair.bones; var bind = mesh.bindposes; var w = mesh.boneWeights; var at = new List<Vector3>(v.Length);
+            for (int i = 0; i < v.Length; i++) { var m = root.worldToLocalMatrix * bones[w[i].boneIndex0].localToWorldMatrix * bind[w[i].boneIndex0]; var p = m.MultiplyPoint3x4(v[i]); at.Add(p); v[i] = m.inverse.MultiplyPoint3x4(man.Shaped(p)); }
+            mesh.vertices = v; mesh.SetUVs(1, at); mesh.UploadMeshData(false); hair.sharedMesh = mesh;
         }
 
         static float Sq(float a) => a * a;

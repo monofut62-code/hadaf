@@ -113,6 +113,12 @@ Last updated 2026-12-26
   - Procedural: `Rooftop.Quarter` grows the houses from the chapter's number, each neighbourhood with its own plaster, height, domes, tanks and washing. The page before a match looks out over it. 0.3 s to change.
   - Opening: 4.5 and 4.4 s before, 4.7 and 4.9 s after: the light is worked out then, and it costs that much.
   - `-lookout` holds the camera on the neighbourhood; `-sounds DIR` writes the sounds.
+- **Part 18, own teams, own courts, a match that grows** (2026-12-27, in progress). Standard Arabic throughout and goal nets of cords (18a). Then:
+  - Thirty men in six squads (`StreetSquad.cs`), each with a name, shape of head, skin, hair, eyes, brows, beard and marks; one star in each rival squad with a gift (`StreetRivals.Star`, `Gift`), in the story and the growing match only.
+  - A court for each neighbourhood (`Rooftop.Grounds`): waves and a compass, a carpet, a peak, flagstones, rays; its own wall, goal frame and net.
+  - "One on one, and growing" (`StreetTuning.Grow`): a keeper and one man a side, one more each 30 s, five seconds sooner for the side with more haiba. 10.4 goals a match between computer sides.
+  - Three keepers with faces from the user's pictures: `tools/faces/bake.py` turns a face sheet into the shape of the head and one wrapped picture. **The baked faces and `New-3d/` are not in the repository**: which tool made the pictures, and under what licence, is not known yet. Without them the game paints these three like the others.
+  - Checked: Street .NET tests 32 passed; pad script ALL PASS in the match and in the story; courts, faces, menus and newcomers looked at in the built game. Full check of part 18 not run yet.
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.
 - Layered football AI (`FootballBrain`): team, role, action and steering layers; goalkeeper; five formations and team instructions; five difficulty levels.

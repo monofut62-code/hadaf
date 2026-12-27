@@ -9,8 +9,8 @@ namespace Hadaf.Sim.Street
         {
             // Several passes: in a crowd, moving two apart pushes one of them into a third.
             for (int pass = 0; pass < 4; pass++)
-                for (int i = 0; i < Count; i++)
-                    for (int j = i + 1; j < Count; j++) Part2(Players[i], Players[j], pass == 0);
+                for (int i = 0; i < Men.Length; i++)
+                    for (int j = i + 1; j < Men.Length; j++) Part2(Men[i], Men[j], pass == 0);
         }
 
         /// Where the middle of him is for someone at `from`: a man on the floor is long, not round.
@@ -62,7 +62,7 @@ namespace Hadaf.Sim.Street
         {
             if (p.Act != StreetAct.None || p.Keeper || Owner == p.Id) return;
             bool duel = Owner >= 0 && p.Id == Presser(p.Side); float want = p.Move.Length; var push = Vec3.Zero; var way = want > 0.05f ? p.Move / want : Vec3.Zero;
-            foreach (var q in Players)
+            foreach (var q in Men)
             {
                 if (q.Id == p.Id || q.Id == Owner && duel) continue;
                 var d = (p.Pos - Middle(q, p.Pos)).Flat; float l = d.Length; if (l > T.Room || l < 1e-3f) continue;
@@ -113,7 +113,7 @@ namespace Hadaf.Sim.Street
         void Bodies(Vec3 from)
         {
             var to = Ball.Pos; var way = to - from; float len = way.Length; int steps = Math.Max(1, (int)MathF.Ceiling(len / 0.05f)); Span<Part> parts = stackalloc Part[3];
-            foreach (var p in Players)
+            foreach (var p in Men)
             {
                 if (p.Id == _lastKicker && Tick - _kickTick < 14 || Vec3.Distance(p.Pos, to.Flat) > 1.6f) continue;
                 int n = PartsOf(p, parts);

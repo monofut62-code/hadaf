@@ -15,6 +15,8 @@ namespace Hadaf.Sim.Street
 
         public readonly StreetTuning T;
         public readonly StreetPlayer[] Players = new StreetPlayer[Count];
+        /// Those on the court: all ten, but for a growing match before the last has come on.
+        public StreetPlayer[] Men { get; private set; }
         public readonly BallModel Ball;
         public readonly List<StreetEvent> Events = new List<StreetEvent>();
 
@@ -71,7 +73,8 @@ namespace Hadaf.Sim.Street
             T = tuning ?? new StreetTuning();
             _rng = new DetRng(seed);
             Ball = new BallModel(T.BallWorld());
-            for (int i = 0; i < Count; i++) Players[i] = new StreetPlayer { Id = i, Side = i / PerSide, Keeper = i % PerSide == 0 };
+            for (int i = 0; i < Count; i++) Players[i] = new StreetPlayer { Id = i, Side = i / PerSide, Keeper = i % PerSide == 0, Off = T.Grow && i % PerSide != 0 && i % PerSide != 4 };
+            Men = Array.FindAll(Players, p => !p.Off);
             ClockTicks = T.MatchSeconds * Hz;
             _human[0] = human0; _human[1] = human1;
             Haiba = Clamp(T.StartHaiba, -1f, 1f);
@@ -91,11 +94,29 @@ namespace Hadaf.Sim.Street
         // ------------------------------------------------------------------ kick-off and clock
         static readonly Vec3[] Shape = { new Vec3(-0.94f, 0, 0), new Vec3(-0.55f, 0, 0), new Vec3(-0.30f, 0, -0.55f), new Vec3(-0.30f, 0, 0.55f), new Vec3(-0.12f, 0, 0) };
 
+        // ------------------------------------------------------------------ the match that grows
+        static readonly int[] Order = { 1, 3, 2 }; int _played; readonly int[] _joined = new int[2];
+        /// How many of a side have come on after the first, 0 to 3, and in how many ticks the next one does (-1: all are there).
+        public int Joined(int side) => _joined[side];
+        public int NextIn(int side) => !T.Grow || _joined[side] >= Order.Length ? -1 : Math.Max(0, (_joined[side] + 1) * T.GrowEvery * Hz - _played - (Haiba * Dir(side) > T.GrowLead ? T.GrowEarly * Hz : 0));
+
+        /// One against one at first, with the keepers. Another man of each side jumps down from the stands every so often, sooner for the side whose haiba is the greater.
+        void Grow()
+        {
+            if (!T.Grow) return; _played++;
+            for (int s = 0; s < 2; s++)
+            {
+                if (NextIn(s) != 0) continue; var p = Players[s * PerSide + Order[_joined[s]++]]; p.Off = false; Men = Array.FindAll(Players, q => !q.Off);
+                p.Pos = new Vec3(-Dir(s) * (2f + _joined[s] * 1.5f), 0f, HalfWidth - 0.7f); p.Vel = new Vec3(0f, 0f, -2.5f); p.Heading = -MathF.PI / 2f; p.Act = StreetAct.None; p.SpotTick = -100; p.In = Tick; Say(StreetEventType.Joins, s, p.Id);
+            }
+        }
+
         void SetKickOff()
         {
             Phase = StreetPhase.KickOff; PhaseTicks = 0;
             foreach (var p in Players)
             {
+                if (p.Off) { p.Pos = new Vec3(0f, 0f, HalfWidth + 30f + p.Id * 2f); continue; }
                 var s = Shape[p.Id % PerSide];
                 p.Pos = new Vec3(Dir(p.Side) * s.X * HalfLength, 0f, s.Z * HalfWidth);
                 if (p.Id % PerSide == 4) p.Pos = new Vec3(p.Side == _kickOffSide ? -Dir(p.Side) * 0.45f : -Dir(p.Side) * 3.2f, 0f, 0f);
@@ -113,7 +134,7 @@ namespace Hadaf.Sim.Street
         {
             Tick++; PhaseTicks++;
             _in[0] = side0; _in[1] = side1;
-            foreach (var p in Players) { p.Move = Vec3.Zero; p.Sprint = false; if (p.Act != StreetAct.None && Tick >= p.ActUntil) EndAct(p); }
+            foreach (var p in Men) { p.Move = Vec3.Zero; p.Sprint = false; if (p.Act != StreetAct.None && Tick >= p.ActUntil) EndAct(p); }
             switch (Phase)
             {
                 case StreetPhase.KickOff:
@@ -121,22 +142,22 @@ namespace Hadaf.Sim.Street
                     break;
                 case StreetPhase.Play:
                     for (int s = 0; s < 2; s++) if (_human[s]) { int c = Controlled[s]; HumanSide(s); if (Controlled[s] != c) _takenOver[s] = Tick + 14; }
-                    foreach (var p in Players) if (p.Id != Controlled[p.Side]) { Think(p); if (p.Id != PassTo) Steer(p); else p.Sway = p.Move; } else { Assist(p); p.Sway = p.Move; }
-                    Meter(); Clock();
+                    foreach (var p in Men) if (p.Id != Controlled[p.Side]) { Think(p); if (p.Id != PassTo) Steer(p); else p.Sway = p.Move; } else { Assist(p); p.Sway = p.Move; }
+                    Meter(); Grow(); Clock();
                     break;
                 case StreetPhase.Goal:
-                    foreach (var p in Players) { Celebrate(p); Steer(p); }
+                    foreach (var p in Men) { Celebrate(p); Steer(p); }
                     // Whoever has seen enough presses, and they kick off.
                     for (int s = 0; s < 2; s++) if (_human[s] && PhaseTicks > T.SkipTicks && (_in[s].Held & ~_prev[s] & (StreetButtons.Pass | StreetButtons.Shoot | StreetButtons.Skill)) != 0) PhaseTicks = T.GoalTicks;
                     if (PhaseTicks >= (Scorer < 0 ? T.OwnGoalTicks : T.GoalTicks)) { if (Golden) Finish(Score[0] > Score[1] ? 0 : 1); else SetKickOff(); }
                     break;
                 case StreetPhase.Over:
-                    if (Winner < 2) foreach (var p in Players) if (p.Side == Winner && !p.Keeper && p.Act == StreetAct.None && PhaseTicks < 150) { if (p.Id == Hero) Show(p); else Gather(p, Players[Hero]); }
+                    if (Winner < 2) foreach (var p in Men) if (p.Side == Winner && !p.Keeper && p.Act == StreetAct.None && PhaseTicks < 150) { if (p.Id == Hero) Show(p); else Gather(p, Players[Hero]); }
                     break;
             }
             _prev[0] = side0.Held; _prev[1] = side1.Held;
             if (Phase == StreetPhase.KickOff) return;
-            foreach (var p in Players) MovePlayer(p);
+            foreach (var p in Men) MovePlayer(p);
             Separate();
             if (Phase == StreetPhase.Play) Duels();
             FirePending();
@@ -192,7 +213,7 @@ namespace Hadaf.Sim.Street
         /// The others come round him in a half circle, open to the camera.
         float Gather(StreetPlayer p, StreetPlayer hero)
         {
-            int n = 0; for (int i = p.Side * PerSide + 1; i < p.Id; i++) if (i != hero.Id) n++;
+            int n = 0; for (int i = p.Side * PerSide + 1; i < p.Id; i++) if (i != hero.Id && !Players[i].Off) n++;
             float a = MathF.PI * (0.12f + 0.38f * n); var d = (Inside(hero.Pos + new Vec3(MathF.Cos(a), 0f, MathF.Sin(a)) * 2.3f, 0.6f) - p.Pos).Flat; float l = d.Length;
             p.Move = l > 1f ? d / l : l > 0.2f ? d : Vec3.Zero; p.Sprint = l > 3f; return l;
         }
@@ -253,7 +274,7 @@ namespace Hadaf.Sim.Street
         void KeeperGives(StreetPlayer k, Vec3 stick, bool far)
         {
             var dir = stick.LengthSq > 0.04f ? stick.Normalized : new Vec3(Dir(k.Side), 0f, 0f); int to = -1; float bs = float.MaxValue;
-            foreach (var m in Players)
+            foreach (var m in Men)
             {
                 if (m.Side != k.Side || m.Keeper) continue; var d = (m.Pos - k.Pos).Flat; float s = Angle(dir, d) + (far ? -0.05f : 0.02f) * d.Length; if (s < bs) { bs = s; to = m.Id; }
             }
@@ -270,6 +291,7 @@ namespace Hadaf.Sim.Street
             int best = -1; float bd = float.MaxValue;
             for (int i = s * PerSide + 1; i < (s + 1) * PerSide; i++)
             {
+                if (Players[i].Off) continue;
                 // Asked again at once: neither this one nor the one before, but a third.
                 if (asked && (i == now || i == _left[s] && _switchLock[s] > 20)) continue;
                 var p = Players[i];
@@ -277,6 +299,7 @@ namespace Hadaf.Sim.Street
                 float d = Vec3.Distance(p.Pos, LooseSpot(p)) + ((p.Pos.X - Ball.Pos.X) * Dir(s) > 0.5f ? 1.5f : 0f);
                 if (d < bd) { bd = d; best = i; }
             }
+            if (best < 0) return;                                 // he is alone out there
             if (asked) { _left[s] = now; Controlled[s] = best; _switchLock[s] = 60; return; }
             if (Players[now].Keeper) { Controlled[s] = best; return; }
             if (_switchLock[s] > 0 || best == now) return;
@@ -317,7 +340,7 @@ namespace Hadaf.Sim.Street
         {
             var dir = stick.LengthSq > 0.04f ? stick.Normalized : p.Forward;
             int best = -1; float bestScore = 0.62f; bool wall = false; Vec3 bounce = Vec3.Zero;      // radians off the aim, plus a little per metre
-            foreach (var m in Players)
+            foreach (var m in Men)
             {
                 if (m.Side != p.Side || m.Id == p.Id) continue;
                 var to = Lead(p, m) - Ball.Pos.Flat; float d = to.Length;
@@ -335,7 +358,7 @@ namespace Hadaf.Sim.Street
             }
             // Nobody that way: the man least far off the aim, so a pass always looks for a yellow shirt; else a short push into space.
             if (best < 0)
-                foreach (var m in Players)
+                foreach (var m in Men)
                 {
                     if (m.Side != p.Side || m.Id == p.Id) continue;
                     float a = Angle(dir, Lead(p, m) - Ball.Pos.Flat) + (m.Keeper ? 0.6f : 0f);
@@ -415,7 +438,7 @@ namespace Hadaf.Sim.Street
         void Shoot(StreetPlayer p, float z, float power, float error)
         {
             // The bar let go at the right moment, or for the others now and then: struck sweetly.
-            bool sweet = _human[p.Side] && p.Id == Controlled[p.Side] ? power >= T.SweetFrom && power <= T.SweetTo : _rng.NextFloat() < Ai[p.Side].Sweet;
+            bool sweet = _human[p.Side] && p.Id == Controlled[p.Side] ? power >= T.SweetFrom && power <= T.SweetTo : _rng.NextFloat() < Ai[p.Side].Sweet + p.Gift.Sweet;
             // Met in the air as it comes down.
             bool volley = Tick - _gainTick <= T.OneTouchTicks && _gainHigh > 0.4f; if (sweet) error *= T.SweetAim;
             var ball = Ball.Pos; float gx = Dir(p.Side) * HalfLength, dist = Math.Abs(gx - ball.X);
@@ -423,7 +446,7 @@ namespace Hadaf.Sim.Street
             float miss = error * (0.5f + dist / 14f + pressure * 0.6f + (power > 0.97f ? 0.5f : 0f));
             z += _rng.Range(-miss, miss);
             float y = Clamp(0.35f + power * 1.35f + _rng.Range(-miss, miss) * 0.6f, 0.15f, 3f);
-            float speed = T.ShotBase + T.ShotMore * power + (sweet ? T.SweetSpeed : 0f) + (volley ? 2f : 0f);
+            float speed = p.Gift.Shot + T.ShotBase + T.ShotMore * power + (sweet ? T.SweetSpeed : 0f) + (volley ? 2f : 0f);
             bool one = Tick - _gainTick <= T.OneTouchTicks && _fromMate >= 0;
             if (one) speed += 1.5f;
             StartKick(p, AimAt(ball, new Vec3(gx, y, z), speed), -1, true); _pendSweet = sweet; _pendVolley = volley;
@@ -516,7 +539,7 @@ namespace Hadaf.Sim.Street
             Begin(p, StreetAct.Skill, T.SkillTicks, dir);
             p.SkillReady = Tick + T.SkillCooldown;
             _faced.Clear();
-            foreach (var q in Players)
+            foreach (var q in Men)
             {
                 if (q.Side == p.Side || q.Keeper) continue;
                 var to = (q.Pos - p.Pos).Flat;
@@ -555,7 +578,7 @@ namespace Hadaf.Sim.Street
             var c = Players[Owner];
             bool immune = c.Act == StreetAct.Skill && Tick - c.ActTick < T.SkillImmune;
             bool exposed = Tick < c.SkillReady && !immune && Tick - (c.SkillReady - T.SkillCooldown) < T.SkillTicks + T.SkillExposed;
-            foreach (var d in Players)
+            foreach (var d in Men)
             {
                 if (d.Side == c.Side || c.Keeper || Tick < _safeUntil) continue;
                 float r = Vec3.Distance(d.Pos, Ball.Pos.Flat);
@@ -651,7 +674,7 @@ namespace Hadaf.Sim.Street
         float NearestRival(Vec3 at, int side, out int who)
         {
             float best = float.MaxValue; who = -1;
-            foreach (var q in Players) if (q.Side != side) { float d = Vec3.Distance(q.Pos, at); if (d < best) { best = d; who = q.Id; } }
+            foreach (var q in Men) if (q.Side != side) { float d = Vec3.Distance(q.Pos, at); if (d < best) { best = d; who = q.Id; } }
             return best;
         }
 
@@ -682,7 +705,7 @@ namespace Hadaf.Sim.Street
                 case StreetAct.Pass: want = _held ? Vec3.Zero : p.Move * (T.Run * 0.85f); break;
                 default:
                     if (Tick < p.JoltUntil) grip = T.JoltGrip;
-                    want = p.Move * ((p.Sprint ? T.SprintSpeed : T.Run) * (Tick - p.LeanTick < 3 ? Owner == p.Id ? T.LeanCarrier : T.LeanOther : 1f) * (Owner == p.Id ? T.WithBall : 1f) * (p.Keeper ? 0.92f : Ai[p.Side].Pace));
+                    want = p.Move * ((p.Sprint ? T.SprintSpeed : T.Run) * (Tick - p.LeanTick < 3 ? Owner == p.Id ? T.LeanCarrier : T.LeanOther : 1f) * (Owner == p.Id ? T.WithBall : 1f) * (p.Keeper ? 0.92f : Ai[p.Side].Pace + p.Gift.Pace));
                     // Off the ball he gathers and sheds speed like a man, not like a button.
                     if (p.Id != Controlled[p.Side] && !p.Keeper && Owner != p.Id && p.Id != PassTo && Vec3.Distance(p.Pos, Ball.Pos.Flat) > 2.5f) grip = T.OffBallGrip;
                     break;
@@ -773,14 +796,14 @@ namespace Hadaf.Sim.Street
             // Not the same one twice running.
             Party = (Party + 1 + (Tick / 7 + Math.Max(0, Scorer)) % (Parties - 1)) % Parties;
             Say(StreetEventType.Goal, side, Scorer, worth);
-            foreach (var p in Players) if (p.Side == side && !p.Keeper) p.Act = StreetAct.None;
+            foreach (var p in Men) if (p.Side == side && !p.Keeper) p.Act = StreetAct.None;
         }
 
         /// Whoever the loose ball reaches first: a keeper's save, a block, or a clean first touch.
         bool Touches()
         {
             int best = -1; float bd = float.MaxValue; float speed = Ball.Vel.Length;
-            foreach (var p in Players)
+            foreach (var p in Men)
             {
                 if (p.Act == StreetAct.Stumble || p.Id == _lastKicker && Tick - _kickTick < 14) continue;
                 var d = (Ball.Pos - p.Pos).Flat; float l = d.Length;
@@ -815,11 +838,11 @@ namespace Hadaf.Sim.Street
             bool dive = k.Act == StreetAct.Dive; float along = dive ? d.Z * Math.Sign(k.ActDir.Z) : Math.Abs(d.Z);
             // Taken by surprise he only has his body, and that is solid (Bodies); a moment later a hand comes up by itself.
             if (!dive && k.Act != StreetAct.Save && speed > 15f && Tick - _readTick < 6) return false;
-            if (!(dive ? along > -0.4f && along < T.KeeperReach : along < 0.6f)) return false;
+            if (!(dive ? along > -0.4f && along < T.KeeperReach + k.Gift.Reach : along < 0.6f)) return false;
             if (!dive && k.Act != StreetAct.Save) { Begin(k, StreetAct.Save, 18, new Vec3(0f, 0f, d.Z < 0f ? -1f : 1f)); k.ActHit = Tick; k.ActAt = Ball.Pos; }
             Say(StreetEventType.Save, k.Side, k.Id, speed); Bold(k, StreetEventType.Save, T.HSave);
             // Held when it is not too hard and well inside his reach; else it depends on where on the hands it comes.
-            if (speed < (dive ? 20f : 25f) && along < (dive ? T.KeeperReach - 0.15f : 0.45f)) { k.ActAt = Ball.Pos; Take(k.Id, true); return true; }
+            if (speed < (dive ? 20f : 25f) && along < (dive ? T.KeeperReach + k.Gift.Reach - 0.15f : 0.45f)) { k.ActAt = Ball.Pos; Take(k.Id, true); return true; }
             float s = dive ? Math.Sign(k.ActDir.Z) : Math.Abs(d.Z) > 0.05f ? Math.Sign(d.Z) : 1f, tip = Clamp((along - 0.55f) / 0.4f, 0f, 1f); var v = Ball.Vel;
             // Palms send it back out; fingertips only turn it, wide of the post.
             Ball.Vel = new Vec3(v.X * (0.6f * tip - 0.28f * (1f - tip)), 1.5f + 1.5f * tip + Math.Max(0f, v.Y) * 0.4f, s * (3f + speed * (0.16f + 0.22f * tip)) + k.Vel.Z * 0.3f);

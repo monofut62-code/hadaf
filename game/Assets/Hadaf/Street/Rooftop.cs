@@ -50,10 +50,29 @@ namespace Hadaf.Street
             new Manner { A = new Color(0.86f, 0.87f, 0.88f), B = new Color(0.76f, 0.79f, 0.82f), C = new Color(0.88f, 0.84f, 0.78f), D = new Color(0.66f, 0.70f, 0.75f), Door = new Color(0.20f, 0.22f, 0.30f), Roof = new Color(0.55f, 0.55f, 0.56f), Worn = 0.3f, Climb = 2.8f, Tank = 0.42f, Hut = 0.30f, Dome = 0f, Wash = 0.10f, Houses = 120 },
         };
 
+        /// How a neighbourhood paints its court: the field and what is laid into it, the two areas, the lines, the figure (Paint), the caps of the walls and their plaster, the goals and their nets.
+        struct Ground { public Color Field, Inlay, Area, Line, Mark, Cap, Plaster, Frame, Net, Net2; public int Figure, Band; public float Cell; }
+        static Color C(float r, float g, float b) => new Color(r, g, b, 1f);
+        static readonly Ground[] Grounds =
+        {
+            new Ground { Field = C(0.09f, 0.36f, 0.40f), Inlay = C(0.09f, 0.36f, 0.40f), Area = C(0.80f, 0.42f, 0.22f), Line = C(0.94f, 0.90f, 0.80f), Mark = C(0.80f, 0.42f, 0.22f), Cap = Blue, Plaster = C(1f, 1f, 1f), Frame = C(0.95f, 0.95f, 0.93f), Net = C(0.96f, 0.96f, 0.94f), Net2 = Color.white, Cell = 0.16f },
+            // the Sea: waves, sand, a compass, fishing nets
+            new Ground { Field = C(0.07f, 0.27f, 0.52f), Inlay = C(0.13f, 0.40f, 0.66f), Area = C(0.80f, 0.68f, 0.46f), Line = C(0.95f, 0.95f, 0.92f), Mark = C(0.95f, 0.95f, 0.92f), Cap = C(0.86f, 0.90f, 0.92f), Plaster = C(0.92f, 1.00f, 1.08f), Frame = C(0.90f, 0.45f, 0.12f), Net = C(0.16f, 0.62f, 0.60f), Net2 = C(0.93f, 0.55f, 0.16f), Band = 7, Cell = 0.15f, Figure = 1 },
+            // the Market: a carpet
+            new Ground { Field = C(0.08f, 0.34f, 0.26f), Inlay = C(0.12f, 0.43f, 0.33f), Area = C(0.60f, 0.16f, 0.24f), Line = C(0.95f, 0.84f, 0.60f), Mark = C(0.86f, 0.55f, 0.16f), Cap = C(0.72f, 0.14f, 0.36f), Plaster = C(1.06f, 0.90f, 0.82f), Frame = C(0.93f, 0.72f, 0.20f), Net = C(0.96f, 0.94f, 0.90f), Net2 = C(0.88f, 0.22f, 0.50f), Band = 2, Cell = 0.16f, Figure = 2 },
+            // the Mountain: beaten earth, chevrons, rope
+            new Ground { Field = C(0.52f, 0.29f, 0.17f), Inlay = C(0.60f, 0.36f, 0.22f), Area = C(0.20f, 0.34f, 0.20f), Line = C(0.93f, 0.88f, 0.76f), Mark = C(0.20f, 0.34f, 0.20f), Cap = C(0.20f, 0.42f, 0.24f), Plaster = C(0.92f, 0.78f, 0.60f), Frame = C(0.44f, 0.27f, 0.15f), Net = C(0.74f, 0.60f, 0.40f), Net2 = Color.white, Cell = 0.21f, Figure = 3 },
+            // the Citadel: flagstones, battlements, iron
+            new Ground { Field = C(0.36f, 0.36f, 0.38f), Inlay = C(0.42f, 0.42f, 0.43f), Area = C(0.44f, 0.12f, 0.11f), Line = C(0.88f, 0.87f, 0.84f), Mark = C(0.44f, 0.12f, 0.11f), Cap = C(0.42f, 0.12f, 0.10f), Plaster = C(0.72f, 0.70f, 0.68f), Frame = C(0.25f, 0.26f, 0.29f), Net = C(0.58f, 0.61f, 0.66f), Net2 = Color.white, Cell = 0.18f, Figure = 4 },
+            // the Light: night blue and gold rays
+            new Ground { Field = C(0.09f, 0.10f, 0.24f), Inlay = C(0.15f, 0.15f, 0.33f), Area = C(0.30f, 0.16f, 0.46f), Line = C(0.96f, 0.80f, 0.42f), Mark = C(0.96f, 0.72f, 0.26f), Cap = C(0.94f, 0.72f, 0.24f), Plaster = C(0.86f, 0.88f, 1.02f), Frame = C(0.96f, 0.76f, 0.28f), Net = C(0.98f, 0.86f, 0.50f), Net2 = C(0.62f, 0.55f, 0.95f), Band = 4, Cell = 0.16f, Figure = 5 },
+        };
+
         /// The houses round the court for a chapter of the story (-1: our own), grown from its number: always the same ones for the same chapter.
         public void Quarter(int chapter)
         {
-            if (chapter == _quarter) return; _quarter = chapter; float began = Time.realtimeSinceStartup; Nets(0.16f, new Color(0.96f, 0.96f, 0.94f), Color.white, 0);
+            if (chapter == _quarter) return; _quarter = chapter; float began = Time.realtimeSinceStartup; var own = Grounds[Mathf.Clamp(chapter + 1, 0, Grounds.Length - 1)]; Paint(own); Nets(own.Cell, own.Net, own.Net2, own.Band);
+            Shader.SetGlobalVector("_HaibaCap", own.Cap); Shader.SetGlobalVector("_HaibaOwnWall", own.Plaster); Shader.SetGlobalVector("_HaibaFrame", own.Frame);
             if (_city) { foreach (var f in _city.GetComponentsInChildren<MeshFilter>()) Object.Destroy(f.sharedMesh); Object.DestroyImmediate(_city.gameObject); _many.Clear(HaibaMany.Kind.Window); _windows.Clear(); }
             _city = new GameObject("City").transform; _city.SetParent(_root, false); var home = _put; _put = _city; _r = new System.Random(21 + 37 * (chapter + 1)); City(Manners[Mathf.Clamp(chapter + 1, 0, Manners.Length - 1)]); _put = home;
             var walls = StreetMasonry.Build(_city, _lit, _masonry, _city, _near, HL, HW, Culls); StreetMasonry.Report = _nearReport + "\n" + StreetMasonry.Report; int windows = _windows.Count;
@@ -124,37 +143,48 @@ namespace Hadaf.Street
         void Nets(float cell, Color one, Color two, int band) { for (int i = 0; i < 2; i++) { _nets[i]?.Gone(); _nets[i] = new StreetNet(_root, _netLook, i == 0 ? -1f : 1f, HL, _t.GoalWidth * 0.5f + 0.06f, _t.GoalHeight + 0.06f, _t.GoalDepth, cell, one, two, band); } }
 
         // ------------------------------------------------------------------ the painted court
+        const int CourtW = 2048; int CourtH => Mathf.RoundToInt(CourtW * (_t.Width + 6f) / (_t.Length + 6f)); byte[] _worn, _shade;
         void Court()
         {
-            const int W = 2048; float sx = _t.Length + 6f, sz = _t.Width + 6f; int H = Mathf.RoundToInt(W * sz / sx); float m = sx / W;
-            var px = new Color32[W * H];
-            Color court = new Color(0.09f, 0.36f, 0.40f), box = new Color(0.80f, 0.42f, 0.22f), line = new Color(0.94f, 0.90f, 0.80f), bare = new Color(0.50f, 0.44f, 0.38f);
-            float gw = _t.GoalWidth * 0.5f;
-            for (int y = 0; y < H; y++)
+            // What time has done to it is the same whoever paints it: where the paint has gone, and how the slab is stained.
+            int W = CourtW, H = CourtH; float sx = _t.Length + 6f, sz = _t.Width + 6f, m = sx / W; _worn = new byte[W * H]; _shade = new byte[W * H];
+            System.Threading.Tasks.Parallel.For(0, H, y =>
+            {
                 for (int x = 0; x < W; x++)
                 {
-                    float X = (x + 0.5f) * m - sx * 0.5f, Z = (y + 0.5f) * m - sz * 0.5f, ax = Mathf.Abs(X), az = Mathf.Abs(Z);
-                    float r = Mathf.Sqrt(X * X + Z * Z), gx = HL - ax, area = Mathf.Sqrt(gx * gx + Mathf.Pow(Mathf.Max(0f, az - gw), 2f));
-                    bool inside = ax < HL && az < HW;
-                    Color c = !inside ? bare : area < 5f ? box : court;
-                    // An eight-pointed star in the middle: two squares, one turned by 45 degrees.
-                    float s1 = Mathf.Max(ax, az), s2 = (ax + az) * 0.7071f, star = Mathf.Min(s1, s2);
-                    if (inside && star < 1.75f) c = star < 1.2f ? box : line;
-                    if (inside && star < 0.55f) c = line;
-                    float l = 9f;
-                    if (inside) { l = Mathf.Min(l, Mathf.Abs(ax)); if (star < 1.75f) l = 9f; l = Mathf.Min(l, Mathf.Abs(r - 3f)); l = Mathf.Min(l, Mathf.Abs(area - 5f)); l = Mathf.Min(l, Mathf.Min(HL - ax, HW - az) - 0.12f); }
-                    // Wear: the paint has gone where people play and where the slab has cracked.
-                    float n = Mathf.PerlinNoise(X * 0.35f + 40f, Z * 0.35f + 9f), f = Mathf.PerlinNoise(X * 2.7f + 3f, Z * 2.7f + 71f), g = Mathf.PerlinNoise(X * 13f, Z * 13f);
-                    float worn = Mathf.Clamp01((n * 0.6f + f * 0.4f - 0.64f) * 3f) * (inside ? 0.28f : 0f);
-                    // The slab under the paint was poured in 4 m squares; the joints show faintly.
-                    float joint = Mathf.Min(Mathf.Abs(Mathf.Repeat(X + 2f, 4f) - 2f), Mathf.Abs(Mathf.Repeat(Z + 2f, 4f) - 2f));
-                    c = Color.Lerp(c, bare, worn); if (joint < 0.018f) c *= 0.88f; c = Color.Lerp(line, c, Mathf.Clamp01((l - 0.055f) / m + 0.5f));
-                    c *= 0.90f + 0.12f * f + 0.08f * g; c.a = 1f; px[y * W + x] = c;
+                    float X = (x + 0.5f) * m - sx * 0.5f, Z = (y + 0.5f) * m - sz * 0.5f, n = Mathf.PerlinNoise(X * 0.35f + 40f, Z * 0.35f + 9f), f = Mathf.PerlinNoise(X * 2.7f + 3f, Z * 2.7f + 71f), g = Mathf.PerlinNoise(X * 13f, Z * 13f);
+                    _worn[y * W + x] = (byte)(255f * Mathf.Clamp01((n * 0.6f + f * 0.4f - 0.64f) * 3f)); _shade[y * W + x] = (byte)(255f * Mathf.Clamp01(0.6f * f + 0.4f * g));
                 }
-            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { anisoLevel = 8, wrapMode = TextureWrapMode.Clamp, name = "Court" };
-            tex.SetPixels32(px); tex.Apply(true); tex.Compress(true); tex.Apply(false, true);
-            var mat = _court = new Material(_ground); mat.SetTexture("_BaseMap", tex);
-            Shape(PrimitiveType.Plane, Vector3.zero, new Vector3(sx / 10f, 1f, sz / 10f), mat, false, Quaternion.Euler(0f, 180f, 0f)).layer = StreetLook.NotMirrored;
+            });
+            _court = new Material(_ground); Shape(PrimitiveType.Plane, Vector3.zero, new Vector3(sx / 10f, 1f, sz / 10f), _court, false, Quaternion.Euler(0f, 180f, 0f)).layer = StreetLook.NotMirrored;
+        }
+
+        void Paint(Ground o)
+        {
+            int W = CourtW, H = CourtH; float sx = _t.Length + 6f, sz = _t.Width + 6f, m = sx / W, hl = HL, hw = HW, gw = _t.GoalWidth * 0.5f; var px = new Color32[W * H]; var bare = new Color(0.50f, 0.44f, 0.38f); float Tri(float v) => Mathf.Abs(Mathf.Repeat(v, 1f) - 0.5f) * 2f;
+            System.Threading.Tasks.Parallel.For(0, H, y =>
+            {
+                for (int x = 0; x < W; x++)
+                {
+                    float X = (x + 0.5f) * m - sx * 0.5f, Z = (y + 0.5f) * m - sz * 0.5f, ax = Mathf.Abs(X), az = Mathf.Abs(Z), r = Mathf.Sqrt(X * X + Z * Z), gx = hl - ax, dz = Mathf.Max(0f, az - gw), area = Mathf.Sqrt(gx * gx + dz * dz); bool inside = ax < hl && az < hw;
+                    float s1 = Mathf.Max(ax, az), s2 = (ax + az) * 0.7071f, star = Mathf.Min(s1, s2), on = 0f; int middle = 0;        // on: how much inlay; middle: 1 its colour, 2 the line's
+                    if (inside) switch (o.Figure)
+                    {
+                        case 1: on = Mathf.Clamp01((Mathf.Sin(Z * 2.1f + 0.75f * Mathf.Sin(X * 0.95f)) - 0.35f) * 9f); { float a = Mathf.Abs(Mathf.Repeat(Mathf.Atan2(Z, X) * 1.2732f + 0.5f, 1f) - 0.5f) * 2f, tip = 1.9f - 1.35f * a; middle = r < tip ? 1 : 0; if (r > 2.2f && r < 2.34f) middle = 2; if (r < 0.32f) middle = 1; } break;
+                        case 2: { float d = Tri(X / 2.4f) + Tri(Z / 2.4f); on = Mathf.Clamp01((d - 1f) * 14f); if (d < 0.30f) on = 1f; float k = ax * 0.72f + az; middle = k < 0.7f ? 2 : k < 1.15f ? 1 : k < 1.30f ? 2 : k < 1.95f ? 1 : k < 2.08f ? 2 : 0; } break;
+                        case 3: on = Mathf.Clamp01((Tri((ax - az * 0.55f) / 3.2f) - 0.5f) * 22f); { float peak = 1.5f - ax * 1.25f, low = 0.9f - Mathf.Abs(ax - 1.15f) * 1.3f; middle = Z > -0.75f && (Z < peak - 0.25f || Z < low - 0.2f) ? (Z > peak - 0.85f && Z < peak - 0.25f && ax < 0.6f ? 2 : 1) : 0; } break;
+                        case 4: { float row = Mathf.Floor(Z / 1.25f), u = Mathf.Repeat(X + (row % 2 == 0 ? 0f : 0.95f), 1.9f), v = Mathf.Repeat(Z, 1.25f); on = ((int)Mathf.Floor((X + (row % 2 == 0 ? 0f : 0.95f)) / 1.9f) * 7 + (int)row * 5 & 3) == 0 ? 1f : 0f; if (Mathf.Min(Mathf.Min(u, 1.9f - u), Mathf.Min(v, 1.25f - v)) < 0.03f) on = -0.9f; bool tooth = Mathf.Repeat(ax + 0.25f, 1f) < 0.5f; middle = s1 < 1.5f || s1 < 1.8f && tooth && az >= ax || ax < 1.8f && Mathf.Repeat(az + 0.25f, 1f) < 0.5f && ax > az && ax >= 1.5f ? (s1 < 0.85f && s1 > 0.62f ? 2 : 1) : 0; } break;
+                        case 5: { float ray = Tri(Mathf.Atan2(Z, X) * 16f / 6.28318f); on = r > 3f ? Mathf.Clamp01((ray - 0.5f) * r * 5f) : 0f; middle = r < 0.95f ? 1 : r > 1.12f && r < 2.3f && ray > 0.38f + 0.27f * r ? 1 : 0; } break;
+                        default: middle = star < 0.55f ? 2 : star < 1.2f ? 1 : star < 1.75f ? 2 : 0; break;
+                    }
+                    Color c = !inside ? bare : area < 5f ? o.Area : on < 0f ? o.Field * (1f + 0.35f * on) : Color.Lerp(o.Field, o.Inlay, on); if (inside && middle > 0) c = middle == 1 ? o.Mark : o.Line;
+                    float l = 9f; if (inside) { l = middle > 0 || r < 1.75f ? 9f : ax; l = Mathf.Min(l, Mathf.Abs(r - 3f)); l = Mathf.Min(l, Mathf.Abs(area - 5f)); l = Mathf.Min(l, Mathf.Min(hl - ax, hw - az) - 0.12f); }
+                    // The slab under the paint was poured in 4 m squares; the joints show faintly.
+                    float joint = Mathf.Min(Mathf.Abs(Mathf.Repeat(X + 2f, 4f) - 2f), Mathf.Abs(Mathf.Repeat(Z + 2f, 4f) - 2f)); int at = y * W + x;
+                    c = Color.Lerp(c, bare, inside ? _worn[at] / 255f * 0.28f : 0f); if (joint < 0.018f) c *= 0.88f; c = Color.Lerp(o.Line, c, Mathf.Clamp01((l - 0.055f) / m + 0.5f)); c *= 0.90f + 0.20f * _shade[at] / 255f; c.a = 1f; px[at] = c;
+                }
+            });
+            var old = _court.GetTexture("_BaseMap"); var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { anisoLevel = 8, wrapMode = TextureWrapMode.Clamp, name = "Court" }; tex.SetPixels32(px); tex.Apply(true); tex.Compress(true); tex.Apply(false, true); _court.SetTexture("_BaseMap", tex); if (old && old.name == "Court") Object.Destroy(old);
         }
 
         void Walls()
@@ -209,7 +239,7 @@ namespace Hadaf.Street
 
         void Goals()
         {
-            var frame = Lit(new Color(0.95f, 0.95f, 0.93f), 0.5f);
+            var frame = Lit(new Color(0.95f, 0.95f, 0.93f), 0.5f); frame.SetFloat("_Wash", 1f);     // 1: the colour is the neighbourhood's (HaibaMasonry.shader)
             float gw = _t.GoalWidth * 0.5f + 0.06f, gh = _t.GoalHeight + 0.06f;
             foreach (float s in new[] { -1f, 1f })
             {

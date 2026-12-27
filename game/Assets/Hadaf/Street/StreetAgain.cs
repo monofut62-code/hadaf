@@ -12,7 +12,7 @@ namespace Hadaf.Street
         public static void Run(string file)
         {
             using var r = new BinaryReader(File.OpenRead(file)); ulong seed = r.ReadUInt64(); int level = r.ReadInt32(); var t = new StreetTuning { MatchSeconds = r.ReadInt32(), StartHaiba = r.ReadSingle() }; t.ShotChargeTicks = (int)Hadaf.Platform.CommandLine.Current.Get("charge", t.ShotChargeTicks);
-            var m = new StreetMatch(seed, t, true); m.Ai[1] = StreetRivals.Of(level);
+            StreetRivals.Tune(t, level); var m = new StreetMatch(seed, t, true); StreetRivals.Dress(m, level);
             using var w = new StreamWriter(file + ".csv"); w.WriteLine("tick,phase,owner,man,x,z,bx,bz,sx,sz,held,us,them"); int n = 0; string F(float f) => f.ToString("R", CultureInfo.InvariantCulture);
             while (r.BaseStream.Position + 6 <= r.BaseStream.Length)
             {

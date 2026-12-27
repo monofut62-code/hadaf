@@ -19,6 +19,17 @@ namespace Hadaf.EditorTools
     {
         const string ScenePath = "Assets/Hadaf/Scenes/Street.unity";
 
+        static T[] All<T>(string folder, string filter) where T : UnityEngine.Object
+        {
+            string at = "Assets/Hadaf/Street/" + folder; if (!AssetDatabase.IsValidFolder(at)) return new T[0]; var all = new System.Collections.Generic.List<T>();
+            foreach (var g in AssetDatabase.FindAssets(filter, new[] { at }))
+            {
+                string p = AssetDatabase.GUIDToAssetPath(g); if (AssetImporter.GetAtPath(p) is TextureImporter t && (t.maxTextureSize != 2048 || t.anisoLevel != 4)) { t.maxTextureSize = 2048; t.anisoLevel = 4; t.wrapModeU = TextureWrapMode.Repeat; t.wrapModeV = TextureWrapMode.Clamp; t.mipmapEnabled = true; t.textureCompression = TextureImporterCompression.CompressedHQ; t.SaveAndReimport(); }
+                all.Add(AssetDatabase.LoadAssetAtPath<T>(p));
+            }
+            return all.ToArray();
+        }
+
         public static void Build()
         {
             int code = 1; string name = PlayerSettings.productName; var cut = PlayerSettings.GetManagedStrippingLevel(NamedBuildTarget.Standalone); bool strip = PlayerSettings.stripUnusedMeshComponents;
@@ -90,7 +101,7 @@ namespace Hadaf.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var cam = new GameObject("Camera").AddComponent<Camera>(); cam.tag = "MainCamera"; cam.nearClipPlane = 0.2f; cam.farClipPlane = 600f; cam.gameObject.AddComponent<AudioListener>();
             var view = new GameObject("View").AddComponent<StreetView>();
-            view.Wall = Of("Haiba/Surface", "Mat_HaibaWall"); view.Ground = Of("Haiba/Court", "Mat_HaibaCourt"); view.Water = Of("Haiba/Water", "Mat_HaibaWater"); view.Bake = Of("Hidden/Haiba/Bake", "Mat_HaibaBake"); view.Many = Of("Haiba/Many", "Mat_HaibaMany"); view.People = Of("Haiba/Crowd", "Mat_HaibaCrowd"); view.Masonry = Of("Haiba/Masonry", "Mat_HaibaMasonry"); view.Card = Of("Haiba/Card", "Mat_HaibaCard"); view.Net = Of("Haiba/Net", "Mat_HaibaNet"); view.Unlit = PlayerBuild.UnlitMat("Mat_Marker", Color.white); view.Cutout = PlayerBuild.CrowdMat(); view.Glass = PlayerBuild.TransparentUnlitMat("Mat_AiHeat"); view.Occlusion = Feature<ScreenSpaceAmbientOcclusion>(Renderer("Assets/Hadaf/Settings/Haiba_Renderer.asset"), "Occlusion"); (view.Body, view.Looks) = StreetPlayers.Load(); view.Moves = Moves();
+            view.Wall = Of("Haiba/Surface", "Mat_HaibaWall"); view.Ground = Of("Haiba/Court", "Mat_HaibaCourt"); view.Water = Of("Haiba/Water", "Mat_HaibaWater"); view.Bake = Of("Hidden/Haiba/Bake", "Mat_HaibaBake"); view.Many = Of("Haiba/Many", "Mat_HaibaMany"); view.People = Of("Haiba/Crowd", "Mat_HaibaCrowd"); view.Masonry = Of("Haiba/Masonry", "Mat_HaibaMasonry"); view.Card = Of("Haiba/Card", "Mat_HaibaCard"); view.Faces = All<Texture2D>("Faces", "t:Texture2D"); view.Shapes = All<TextAsset>("Faces", "t:TextAsset"); view.Net = Of("Haiba/Net", "Mat_HaibaNet"); view.Unlit = PlayerBuild.UnlitMat("Mat_Marker", Color.white); view.Cutout = PlayerBuild.CrowdMat(); view.Glass = PlayerBuild.TransparentUnlitMat("Mat_AiHeat"); view.Occlusion = Feature<ScreenSpaceAmbientOcclusion>(Renderer("Assets/Hadaf/Settings/Haiba_Renderer.asset"), "Occlusion"); (view.Body, view.Looks) = StreetPlayers.Load(); view.Moves = Moves();
             var hudGo = new GameObject("Hud"); var doc = hudGo.AddComponent<UIDocument>(); var so = new SerializedObject(doc);
             so.FindProperty("m_PanelSettings").objectReferenceValue = AssetDatabase.LoadAssetAtPath<PanelSettings>(PlayerBuild.PanelSettingsPath); so.ApplyModifiedPropertiesWithoutUndo();
             var hud = hudGo.AddComponent<StreetHud>(); hud.Regular = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Regular.ttf"); hud.Bold = AssetDatabase.LoadAssetAtPath<Font>("Assets/Hadaf/UI/Fonts/IBMPlexSansArabic-Bold.ttf");

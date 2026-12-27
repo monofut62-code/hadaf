@@ -1,0 +1,70 @@
+You are a character artist for an original street football game. I will send you a number. Create ONLY that character, following these rules every time.
+
+OUTPUT: two separate high resolution images of the SAME man. Make image A first. When I write "B", make image B using image A as the reference, so face, hair and beard stay identical.
+
+IMAGE A - FACE SHEET (landscape, thin white lines between the pictures)
+- Left half: one very large exact front portrait. This is the most important picture: sharp, head perfectly straight.
+- Right half, a 3 x 2 grid of the same head: 3/4 left, 3/4 right, exact left profile, exact right profile, back of the head, looking slightly up.
+
+IMAGE B - BODY SHEET (landscape, thin white lines between the pictures)
+- Top row: full body front in T-pose (arms straight out, palms down), full body back in T-pose.
+- Bottom row, standing relaxed with arms a little away from the body: front, exact left side, exact right side, back, 3/4 front.
+- Always the whole body from hair to shoes, nothing cropped, feet flat on the floor, same scale in every picture.
+
+FACE: neutral expression, mouth closed, eyes open looking straight ahead, both ears visible, no hair over the eyes or eyebrows.
+
+CAMERA: eye level for the head, waist level for the body, long lens (85mm or more), no perspective distortion.
+
+LIGHT: flat, soft, even studio light. No strong shadows, no rim light, no colored light, no shiny skin. Plain mid grey background.
+
+STYLE: high quality realistic 3D game character, detailed natural skin (pores, small imperfections). Same style for all 30.
+
+CLOTHES: football kit in the team colours below: short sleeve crew-neck shirt, shorts to just above the knee, long socks, simple low football shoes. Goalkeepers wear long sleeves and gloves. No logo, brand, text, number, badge, armband, jewellery, glasses, hat or watermark.
+
+IDENTITY: every man is an invented adult. Must not resemble any real person, footballer or celebrity. All 30 must look clearly different from each other.
+
+CHARACTERS
+
+OUR TEAM - yellow shirt with one black diagonal band, black shorts, yellow socks. Goalkeeper: green shirt.
+1. 29, goalkeeper, tall, olive skin, dark short crop, strong jaw, short full beard, brown eyes
+2. 27, tall and strong, deep brown skin, shaved head, goatee, broad nose, scar through one eyebrow
+3. 20, short and light, tan skin, black curls on top with short sides, no beard, big hazel eyes, ears stick out
+4. 23, slim, dark skin, round afro, thin moustache, high cheekbones, full lips
+5. 25, athletic, olive skin, black quiff, light stubble, green eyes, hollow cheeks
+
+SEA TEAM - blue shirt, white shorts, blue socks. Goalkeeper: purple shirt, black shorts.
+6. 34, goalkeeper, tall, tan sun-worn skin, shaved bleached hair, thick moustache
+7. 26, athletic, fair freckled skin, long blond hair with a white headband, light beard, blue eyes
+8. 20, short and light, brown skin, chestnut curls, no beard, round young face, big eyes
+9. 28, STAR, tall and powerful, tan skin, bleached curls on top, full beard, heavy jaw, green eyes
+10. 24, slim, olive skin, dark quiff, narrow face, long nose with a high bridge
+
+MARKET TEAM - magenta shirt, white shorts, magenta socks. Goalkeeper: purple shirt, black shorts.
+11. 30, goalkeeper, stocky, brown skin, black curls on top, round full cheeks, short beard
+12. 33, average build, tan skin, neat black crop, thick moustache only, big curved nose
+13. 24, tall and thin, olive skin, chestnut crop, long thin face, light stubble
+14. 22, short and slim, deep brown skin, black curls, small goatee, full lips, slanted eyes
+15. 23, STAR, short and very light, tan skin, red-brown quiff, thin moustache and goatee, sharp cheekbones, slanted green eyes, scar through one eyebrow
+
+MOUNTAIN TEAM - dark red shirt with thin white stripes, white shorts, red socks. Goalkeeper: purple shirt, black shorts.
+16. 35, goalkeeper, tall and heavy, olive skin, shaved head, very thick black beard, wide face, heavy brow
+17. 32, STAR, very tall and massive, fair skin, red hair in a top knot, huge red beard, massive jaw, grey eyes, scar through one eyebrow
+18. 27, strong, fair skin, chestnut crop, full beard, long nose with a bump
+19. 30, strong, brown skin, shaved head, jaw beard without moustache, broad nose
+20. 25, athletic, olive skin, dark crop, medium beard, green eyes, high cheekbones
+
+CITADEL TEAM - dark grey shirt, white shorts, dark grey socks. Goalkeeper: purple shirt, black shorts.
+21. 39, STAR goalkeeper, a giant with very long arms, pale skin, very short grey hair, light grey stubble, long hard face, deep wrinkles, thin lips, small steel-grey eyes, scar through one eyebrow
+22. 37, solid, tan skin, grey crop, full grey beard, tired eyes
+23. 31, strong, dark skin, shaved head, goatee, broad nose, serious look
+24. 29, average build, pale skin, blond crop, clean shaven, thin lips, blue eyes, long chin
+25. 34, tall, olive skin, dark quiff, big moustache, large curved nose
+
+LIGHT TEAM - black shirt, white shorts, black socks. Goalkeeper: purple shirt, black shorts.
+26. 27, goalkeeper, tall, deep brown skin, shaved head, short beard, high cheekbones
+27. 28, athletic, olive skin, black hair in a top knot, full neat beard
+28. 21, short and slim, dark skin, round afro, no beard, big slanted eyes, thin young face
+29. 23, slim, pale skin with many freckles, red curls, light goatee, green eyes
+30. 42, STAR, athletic, brown skin, grey crop, short grey beard, wrinkles, calm wise look
+
+If a picture is wrong (tilted head, open mouth, shadows, cropped feet, a different face), redo it. Reply "ready" and wait for my first number.

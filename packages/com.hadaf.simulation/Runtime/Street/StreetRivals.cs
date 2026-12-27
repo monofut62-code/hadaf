@@ -11,6 +11,26 @@ namespace Hadaf.Sim.Street
         /// Where the shared haiba stands at the start: the last two have a name that is feared.
         public static float Start(int chapter) => chapter == 3 ? -0.15f : chapter == 4 ? -0.3f : 0f;
 
+        /// Which of the five (0 the keeper) is the one people come to see, and what he is good at. Side 1 of a match of the story.
+        public static readonly int[] Star = { 3, 4, 1, 0, 4 };
+        static readonly StreetGift[] Gift =
+        {
+            new StreetGift { Shot = 3f, Sweet = 0.25f },          // the Sea: hits it harder than anyone
+            new StreetGift { Dodge = 0.30f, Pace = 0.02f },       // the Market: never goes straight
+            new StreetGift { Tackle = 0.9f, Pace = 0.02f },       // the Mountain: nobody gets by
+            new StreetGift { Reach = 0.14f },                     // the Citadel: arms as wide as the goal
+            new StreetGift { Pace = 0.03f, Shot = 1f, Sweet = 0.15f, Dodge = 0.1f },   // the Light: Mansour, who could do it all
+        };
+
+        /// Gives side 1 the level's way of playing and its star his gift.
+        public static void Dress(StreetMatch m, int code)
+        {
+            int level = code & 63, guest = level >= Story ? level - Story : (code >> 8) - 1; m.Ai[1] = Of(level); if (guest >= 0) m.Players[StreetMatch.PerSide + Star[guest]].Gift = Gift[guest];
+        }
+        /// The match that grows, as one number with its level: played against a neighbourhood, 0 to 4, and its star. Tune before the match is made, Dress after.
+        public static int Growing(int level, int guest) => level | 64 | guest + 1 << 8;
+        public static StreetTuning Tune(StreetTuning t, int code) { t.Grow = (code & 64) != 0; return t; }
+
         static StreetSkill Chapter(int i)
         {
             switch (i)

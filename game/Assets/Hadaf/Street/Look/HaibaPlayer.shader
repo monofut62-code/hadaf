@@ -7,14 +7,18 @@ Shader "Haiba/Player"
         _BaseMap ("Colour, smoothness", 2D) = "white" {} _BaseColor ("Tint", Color) = (1, 1, 1, 1) _BumpMap ("Slopes", 2D) = "bump" {} _BumpScale ("Slope", Float) = 0.7
         _Skin ("Skin", Range(0, 1)) = 1 _Rim ("Edge light", Range(0, 2)) = 1 _Grain ("Weave and pores", Range(0, 2)) = 1 _GrainTile ("Weave tiles", Float) = 46 _Kit ("Red cloth becomes, how much", Color) = (1, 0, 0, 0)
         [HideInInspector] _Face ("Lids, jaw, corners, teeth", Vector) = (0, 0, 0, 0) [HideInInspector] _Tone ("Skin", Color) = (0.7, 0.5, 0.4, 1)
+        // What the picture's skin and hair were (a: 1 only the skin is changed, 2 a head or hair), what they are on this man; his beard, his marks, his eyes (StreetSquad.cs).
+        [HideInInspector] _Was ("", Vector) = (1, 1, 1, 0) [HideInInspector] _HairWas ("", Vector) = (0, 0, 0, 0) [HideInInspector] _SkinIs ("", Vector) = (1, 1, 1, 0) [HideInInspector] _HairIs ("", Vector) = (0, 0, 0, 0)
+        [HideInInspector] [NoScaleOffset] _Photo ("Head from pictures, wrapped", 2D) = "grey" {} [HideInInspector] _Wrapped ("", Float) = 0
+        [HideInInspector] _Beard ("", Vector) = (0, 0, 0, 0) [HideInInspector] _Marks ("", Vector) = (0, 0, 0, 0) [HideInInspector] _Iris ("", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" }
         HLSLINCLUDE
         #include "HaibaCommon.hlsl"
-        CBUFFER_START(UnityPerMaterial) float4 _BaseMap_ST; half4 _BaseColor, _Kit, _Tone; float4 _Face; half _BumpScale, _Skin, _Rim, _Grain; float _GrainTile; CBUFFER_END
-        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
+        CBUFFER_START(UnityPerMaterial) float4 _BaseMap_ST; half4 _BaseColor, _Kit, _Tone, _Was, _HairWas, _SkinIs, _HairIs, _Beard, _Marks, _Iris; float4 _Face; half _BumpScale, _Skin, _Rim, _Grain, _Wrapped; float _GrainTile; CBUFFER_END
+        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); TEXTURE2D(_Photo); SAMPLER(sampler_Photo);
         ENDHLSL
         Pass
         {
@@ -34,7 +38,43 @@ Shader "Haiba/Player"
             struct Out { HaibaV2F v; float3 at : TEXCOORD6; };
             Out Vert(In i) { HaibaIn h; h.positionOS = i.positionOS; h.normalOS = i.normalOS; h.tangentOS = i.tangentOS; h.uv = i.uv; UNITY_TRANSFER_INSTANCE_ID(i, h); Out o; o.v = HaibaVert(h); o.at = i.at; return o; }
 
+            /// The head made from pictures: round its axis by angle (tools/faces/bake.py has the same numbers). The turn from the last column to the first is not a leap in detail.
+            half3 Wrapped(float3 p)
+            {
+                float r = length(p.xz - float2(0, -0.02)); float2 uv = float2(atan2(p.x, p.z + 0.02) / 6.2831853 + 0.5, 1 - (90 - degrees(atan2(p.y - 1.690, r))) / 165); float2 dx = ddx(uv), dy = ddy(uv); dx.x -= round(dx.x); dy.x -= round(dy.x); return SAMPLE_TEXTURE2D_GRAD(_Photo, sampler_Photo, uv, dx, dy).rgb;
+            }
+
             void Paint(half4 to, half much, inout half4 c) { c = lerp(c, to, saturate(much)); }
+
+            float Hash(float2 p) { p = frac(p * float2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return frac((p.x + p.y) * p.x * 17.0); }
+            half Line(float2 p, float2 a, float2 b, float r) { float2 d = b - a; return saturate(1.5 - length(p - a - d * saturate(dot(p - a, d) / dot(d, d))) / r); }
+
+            /// The painted man becomes this one: his skin and hair, then his eyes, brows, beard and what the years have left.
+            void Person(float3 p, inout half4 c)
+            {
+                float ax = abs(p.x); bool face = p.y > 1.55 && p.z > 0.0; float2 q = float2(ax - 0.0318, p.y - 1.6985); float w = max(sqrt(saturate(1 - q.x * q.x / 0.000219)), 0.0001), z = q.y + 0.0002 - 0.07 * q.x, e = 0.0004 + fwidth(z);
+                half gap = p.z > 0.045 && face ? saturate((0.0052 * pow(w, 0.9) - z) / e) * saturate((z + 0.0050 * pow(w, 1.2)) / e) * step(abs(q.x), 0.0148) : 0;
+                half3 axis = _Was.rgb - _HairWas.rgb; half hair = smoothstep(_Was.a > 2.5 ? 0.12 : 0.35, _Was.a > 2.5 ? 0.62 : 0.92, dot(_Was.rgb - c.rgb, axis) / max(dot(axis, axis), 0.001)), white = smoothstep(0.62, 0.78, min(c.g, c.b));
+                half3 to = lerp(c.rgb * _SkinIs.rgb / max(_Was.rgb, 0.01), _HairIs.rgb * min(1.35, pow(dot(c.rgb, half3(0.3, 0.59, 0.11)) / max(dot(_HairWas.rgb, half3(0.3, 0.59, 0.11)), 0.03) + 0.001, _Was.a > 2.5 ? 0.5 : 1)), hair); c.rgb = lerp(c.rgb, to, (1 - gap) * (1 - white));
+                float r = length(float2(q.x + 0.0002, q.y - 0.0002)), f = 0.0003 + fwidth(r); half on = face ? step(0.5, _Iris.a) : 0;
+                float grain = lerp(Hash(floor(float2(p.x + p.z * 0.6, p.y) * float2(1300, 520))), 0.5, saturate(fwidth(p.y) * 900)); half3 ink = _HairIs.rgb;
+                half3 iris = _Iris.rgb * lerp(0.75, 1.5, saturate((r - 0.0018) / 0.0028)) * lerp(1, 0.35, saturate((r - 0.0042) / 0.0010)); iris = lerp(half3(0.012, 0.010, 0.010), iris, saturate((r - 0.0020) / f)); iris *= lerp(0.55, 1, saturate((0.0040 - q.y) / 0.003));
+                Paint(half4(iris, 0.85), on * gap * saturate((0.0053 - r) / f), c); Paint(half4(0.95, 0.95, 0.95, 0.85), on * gap * saturate((0.0009 - length(float2(p.x - (p.x < 0 ? -0.0318 : 0.0318) + 0.0016, q.y - 0.0019))) / f), c); on *= 1 - gap;
+                // Brows, thicker by as much as he has.
+                float bz = ax < 0.042 ? lerp(1.7138, 1.7176, saturate((ax - 0.010) / 0.032)) : lerp(1.7176, 1.7112, (ax - 0.042) / 0.016), scar = _Marks.z * Line(p.xy, float2(0.0375, 1.7270), float2(0.0440, 1.7040), 0.0011);
+                Paint(half4(ink, 0.3), on * _Marks.w * saturate(1.6 - abs(p.y - bz - 0.0005) / (0.0040 * saturate((0.061 - ax) / 0.018) + 0.00001)) * saturate((ax - 0.0075) / 0.003) * step(ax, 0.060) * (0.55 + 0.45 * grain) * step(0.045, p.z), c);
+                // Beard: under a line from the ear to the corner of the mouth, over the lip, on the chin.
+                float line_ = lerp(1.6385, 1.6700, saturate((ax - 0.030) / 0.040)) + 0.030 * smoothstep(0.046, 0.016, p.z) * smoothstep(0.058, 0.066, ax), y = p.y, lipGap = saturate((length(float2(ax / 0.0265, (y - 1.6305) / 0.0098)) - 1) * 5);
+                half jaw = smoothstep(line_ + 0.004, line_ - 0.011, y) * smoothstep(1.574, 1.588, y) * smoothstep(0.024, 0.036, ax) * smoothstep(0.004, 0.018, p.z), over = smoothstep(1.6365, 1.6385, y) * smoothstep(1.6530, 1.6470, y + 0.10 * ax) * smoothstep(0.0335, 0.0285, ax) * smoothstep(0.0, 0.0035, ax + 0.0015);
+                half chin = smoothstep(1.6235, 1.6190, y + 0.10 * abs(ax - 0.004)) * smoothstep(1.574, 1.588, y) * smoothstep(0.036, 0.025, ax), sides = smoothstep(0.022, 0.026, ax) * smoothstep(0.036, 0.031, ax) * smoothstep(1.646, 1.640, y) * smoothstep(1.610, 1.618, y) * min(_Beard.y, _Beard.z);
+                half b = saturate(max(max(jaw * _Beard.x, over * _Beard.y), max(chin * _Beard.z, sides))) * lipGap * on; half thick = _Beard.w; Paint(half4(ink * (0.75 + 0.6 * grain), 0.30), b * saturate(thick * 1.35 - (1 - thick) * 1.1 * grain + 0.10), c);
+                // The years: from the nose to the mouth, across the brow, under the eyes. Freckles over the nose. A scar through a brow.
+                half years = Line(float2(ax, y), float2(0.0195, 1.6660), float2(0.0315, 1.6400), 0.0016) * 0.9; years = max(years, Line(float2(ax, y), float2(0.0200, 1.6885), float2(0.0400, 1.6870), 0.0015) * 0.7);
+                float fold = y + 0.0012 * cos(ax * 95); years = max(years, saturate(1.4 - abs(fold - 1.7345) / 0.0011) * smoothstep(0.046, 0.030, ax) * 0.55); years = max(years, saturate(1.4 - abs(fold - 1.7445) / 0.0011) * smoothstep(0.042, 0.024, ax) * 0.5); years = max(years, Line(float2(ax, y), float2(0.0050, 1.7200), float2(0.0060, 1.7100), 0.0010) * 0.6);
+                c.rgb *= 1 - 0.36 * on * _Marks.x * years * step(0.03, p.z);
+                float2 cell = float2(p.x, y) * 290, id = floor(cell), at = frac(cell) - 0.5 - 0.5 * (float2(Hash(id), Hash(id + 7.3)) - 0.5); c.rgb *= 1 - half3(0.16, 0.26, 0.30) * on * _Marks.y * saturate((0.24 - length(at)) * 7) * step(0.45, Hash(id + 3.1)) * smoothstep(0.058, 0.040, ax) * smoothstep(1.652, 1.664, y) * smoothstep(1.694, 1.684, y) * step(0.04, p.z);
+                Paint(half4(_SkinIs.rgb * half3(1.12, 1.02, 1.00), 0.42), on * scar * 0.9 * step(0.04, p.z), c);
+            }
 
             /// Lids that come down, and what shows between the lips. The eye's opening is lid_gap() of street_sdf.py.
             void Features(float3 p, inout half4 c)
@@ -69,7 +109,8 @@ Shader "Haiba/Player"
             half4 Frag(Out o_) : SV_Target
             {
                 HaibaV2F i = o_.v;
-                half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv); c *= _BaseColor; Features(o_.at, c); half skin = _Skin * smoothstep(0.345, 0.365, c.a) * (1 - smoothstep(0.43, 0.47, c.a)) * smoothstep(1.03, 1.14, c.r / max(c.g, 0.01)) * smoothstep(0.98, 1.08, c.g / max(c.b, 0.01));
+                half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv); c *= _BaseColor; if (_Wrapped > 0.5) c = half4(Wrapped(o_.at), _Was.a > 2.5 ? 0.30 : 0.39); else if (_Was.a > 1.5) Person(o_.at, c); Features(o_.at, c); half skin = _Skin * smoothstep(0.345, 0.365, c.a) * (1 - smoothstep(0.43, 0.47, c.a)) * smoothstep(1.03, 1.14, c.r / max(c.g, 0.01)) * smoothstep(0.98, 1.08, c.g / max(c.b, 0.01));
+                if (_Was.a > 0.5 && _Was.a < 1.5) c.rgb *= lerp(1, _SkinIs.rgb / max(_Was.rgb, 0.01), skin);
                 half red = (1 - skin) * _Kit.a * smoothstep(2.4, 3.4, c.r / max(max(c.g, c.b), 0.004)) * smoothstep(0.02, 0.06, c.r); c.rgb = lerp(c.rgb, _Kit.rgb * (c.r * 1.7 + 0.1), red);
                 half4 g = Baked(TEXTURE2D_ARGS(_HaibaCloth, sampler_trilinear_repeat_aniso4), i.uv * _GrainTile), p = Baked(TEXTURE2D_ARGS(_HaibaConcrete, sampler_trilinear_repeat_aniso4), i.uv * 22); half2 fine = lerp(g.xy * 0.45, p.xy * 0.30, skin) * _Grain; half cloth = 1 - skin;
                 half3 nt = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale); nt.xy -= fine; float3 N = normalize(i.n), B = cross(N, i.t.xyz) * i.t.w; float3 n = normalize(i.t.xyz * nt.x + B * nt.y + N * nt.z);

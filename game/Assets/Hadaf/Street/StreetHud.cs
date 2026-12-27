@@ -15,7 +15,7 @@ namespace Hadaf.Street
         public Font Regular, Bold;
         readonly Dictionary<string, StringTable> _tables = new Dictionary<string, StringTable>(); Localiser _loc;
         VisualElement _top, _fillUs, _fillThem, _knob, _panel, _barBox; Label _us, _them, _sUs, _sThem, _clock, _meter, _pop, _call, _lit;
-        float _popAge = 9f, _popLife = 1f; string _popKey; Color _popColour; float _shown; int _flash = -1; float _flashT;
+        float _popAge = 9f, _popLife = 1f; string _popKey, _popText; int _next = -1; Color _popColour; float _shown; int _flash = -1; float _flashT;
         static readonly Color Ink = new Color(0.07f, 0.06f, 0.10f, 0.82f), Paper = new Color(0.97f, 0.94f, 0.87f), Dim = new Color(0.97f, 0.94f, 0.87f, 0.65f);
 
         /// What to press for an action, on the pad or the keyboard, whichever is in the player's hands.
@@ -30,7 +30,7 @@ namespace Hadaf.Street
         public void ToggleLanguage() { SetLanguage(Locale == "ar" ? "en" : "ar"); PlayerPrefs.SetString("street.lang", Locale); Names(); }
         /// Who we play, and the colour of his side of the bar.
         public void Rival(string key, Color c) { _themKey = key; _themColour = c; if (_sThem == null) return; /* not built yet: Build does it */ _sThem.style.color = Color.Lerp(c, Color.white, 0.3f); Names(); } string _themKey = "street.them"; Color _themColour = StreetView.Them;
-        void Names() { _us.text = _loc.Get("street.us"); _them.text = _loc.Get(_themKey); _meter.text = _loc.Get("street.meter"); _lit.text = _loc.Get("street.lit"); foreach (var l in _words) l.languageDirection = Locale == "ar" ? LanguageDirection.RTL : LanguageDirection.LTR; }
+        void Names() { _next = -1; _us.text = _loc.Get("street.us"); _them.text = _loc.Get(_themKey); _meter.text = _loc.Get("street.meter"); _lit.text = _loc.Get("street.lit"); foreach (var l in _words) l.languageDirection = Locale == "ar" ? LanguageDirection.RTL : LanguageDirection.LTR; }
         readonly List<Label> _words = new List<Label>();
 
         Label L(VisualElement to, int size, Color c, bool bold = false)
@@ -66,7 +66,9 @@ namespace Hadaf.Street
             Rival(_themKey, _themColour);
         }
 
-        public void Pop(string key, Color c, float life = 1.1f) { _popKey = key; _popColour = c; _popAge = 0f; _popLife = life; }
+        /// A sentence with somebody's name in it.
+        public string Named(string key, string name) => _loc.Format(key, ("name", Bidi.Isolate(_loc.Get(name))));
+        public void Pop(string key, Color c, float life = 1.1f, string name = null) { _popKey = key; _popText = name == null ? _loc.Get(key) : Named(key, name); _popColour = c; _popAge = 0f; _popLife = life; }
         /// The bar jumps for the side that has just gained.
         /// He asked to light it too early: say so for a moment.
         public void NotYet() { _early = 1.3f; Flash(0); } float _early;
@@ -80,6 +82,8 @@ namespace Hadaf.Street
             _top.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None; _panel.style.display = playing || replay ? DisplayStyle.None : DisplayStyle.Flex;
             int s = (m.ClockTicks + StreetMatch.Hz - 1) / StreetMatch.Hz; if (s != _secs) { _secs = s; _clock.text = $"{s / 60}:{s % 60:00}"; } _clock.style.color = m.Golden || s <= m.T.LastSeconds ? new Color(1f, 0.55f, 0.35f) : Paper;
             if (m.Score[0] != _goalsUs) { _goalsUs = m.Score[0]; _sUs.text = _goalsUs.ToString(); } if (m.Score[1] != _goalsThem) { _goalsThem = m.Score[1]; _sThem.text = _goalsThem.ToString(); }   // a new text only when it changes
+            // In a match that grows, how long till our next man.
+            int next = m.NextIn(0); next = next < 0 ? -1 : (next + StreetMatch.Hz - 1) / StreetMatch.Hz; if (next != _next) { _next = next; _meter.text = next < 0 ? _loc.Get("street.meter") : _loc.Format("street.next", ("seconds", next)); }
             // While it is lit the bar shows the time that is left of it.
             _shown = Mathf.Lerp(_shown, m.Haiba, 1f - Mathf.Exp(-dt * 9f)); float half = 306f, us = half * (1f + _shown), them = half * (1f - _shown); bool lit = m.LitSide >= 0;
             if (lit) { float f = m.LitTicks / (float)m.T.IgniteTicks; us = m.LitSide == 0 ? 612f * f : 0f; them = m.LitSide == 1 ? 612f * f : 0f; }
@@ -92,7 +96,7 @@ namespace Hadaf.Street
             else if (m.ReadySide >= 0) { _call.text = m.ReadySide == 0 ? _loc.Format("street.ready.us", ("ignite", Bidi.Isolate(Press("ignite")))) : _loc.Get("street.ready.them"); _call.style.color = m.ReadySide == 0 ? Color.Lerp(StreetView.Us, Color.white, pulse) : new Color(1f, 0.6f, 0.55f); }
             _popAge += dt; bool pop = playing && _popKey != null && _popAge < _popLife; _pop.style.display = pop ? DisplayStyle.Flex : DisplayStyle.None;
             if (!pop) return;
-            bool big = _popLife >= 1.5f; _pop.style.top = !big ? 146 : _popKey == "street.pop.golden" ? 300 : 800; _pop.style.fontSize = big ? 120 : 62; _pop.text = _loc.Get(_popKey); float grow = 1f + 0.5f * Mathf.Exp(-_popAge * 16f), fade = Mathf.Clamp01((_popLife - _popAge) / 0.25f); _pop.style.scale = new Scale(Vector3.one * grow); var c2 = _popColour; c2.a = fade; _pop.style.color = c2; _pop.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f, fade);
+            bool big = _popLife >= 1.5f; _pop.style.top = !big ? 146 : _popKey == "street.pop.golden" ? 300 : 800; _pop.style.fontSize = big ? 120 : 62; _pop.text = _popText; float grow = 1f + 0.5f * Mathf.Exp(-_popAge * 16f), fade = Mathf.Clamp01((_popLife - _popAge) / 0.25f); _pop.style.scale = new Scale(Vector3.one * grow); var c2 = _popColour; c2.a = fade; _pop.style.color = c2; _pop.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f, fade);
         }
 
         // ------------------------------------------------------------------ panels

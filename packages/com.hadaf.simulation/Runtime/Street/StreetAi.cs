@@ -34,6 +34,7 @@ namespace Hadaf.Sim.Street
             int best = -1; float bd = float.MaxValue;
             for (int i = side * PerSide + 1; i < (side + 1) * PerSide; i++)
             {
+                if (Players[i].Off) continue;
                 float d = Vec3.Distance(Players[i].Pos, Meet(Players[i])) + (Players[i].Act == StreetAct.Stumble ? 4f : 0f);
                 if (d < bd) { bd = d; best = i; }
             }
@@ -50,7 +51,7 @@ namespace Hadaf.Sim.Street
             p.Sprint = near > 2.5f;
             if (_pendTick >= 0 || !Free(p)) return;
             // A tackle on its way in is the moment to dodge; how often he sees it coming is his skill.
-            if (rival >= 0 && near < 2f && Players[rival].Act == StreetAct.Tackle && Tick - Players[rival].ActTick == 3 && Tick >= p.SkillReady && _rng.NextFloat() < skill.Dodge * 1.6f)
+            if (rival >= 0 && near < 2f && Players[rival].Act == StreetAct.Tackle && Tick - Players[rival].ActTick == 3 && Tick >= p.SkillReady && _rng.NextFloat() < (skill.Dodge + p.Gift.Dodge) * 1.6f)
             {
                 var a = (Players[rival].Pos - p.Pos).Flat.Normalized; var q = new Vec3(-a.Z, 0f, a.X);
                 if (Vec3.Dot(q, (goal - p.Pos).Flat) < 0f) q = -q;
@@ -61,7 +62,7 @@ namespace Hadaf.Sim.Street
             var gk = Players[(1 - p.Side) * PerSide]; float gd = Vec3.Distance(gk.Pos, p.Pos);
             if (skill.Wise && Rushing(1 - p.Side) && gd < 6f && Vec3.Distance(p.Pos, goal) < 11f)
             {
-                if (gd < 2.6f && Tick >= p.SkillReady && _rng.NextFloat() < skill.Dodge * 0.35f) { var a = (gk.Pos - p.Pos).Flat.Normalized; var q = new Vec3(-a.Z, 0f, a.X); if (q.Z * p.Pos.Z > 0f) q = -q; StartSkill(p, (a * 0.6f + q).Normalized); return; }
+                if (gd < 2.6f && Tick >= p.SkillReady && _rng.NextFloat() < (skill.Dodge + p.Gift.Dodge) * 0.35f) { var a = (gk.Pos - p.Pos).Flat.Normalized; var q = new Vec3(-a.Z, 0f, a.X); if (q.Z * p.Pos.Z > 0f) q = -q; StartSkill(p, (a * 0.6f + q).Normalized); return; }
                 if (gd > 2.4f && _rng.NextFloat() < skill.First * 0.12f) { if (CanChip(p) && _rng.NextFloat() < 0.5f) Chip(p, skill.Aim * 0.6f); else Shoot(p, KeeperGap(p.Side) * (T.GoalWidth * 0.5f - 0.4f), 0.5f, skill.Aim); return; }
             }
             int since = Tick - _gainTick;
@@ -79,7 +80,7 @@ namespace Hadaf.Sim.Street
             }
             // pass?
             float bestPass = -1f; int to = -1; bool wall = false, lob = false; Vec3 bounce = Vec3.Zero; var ball = Ball.Pos.Flat;
-            foreach (var m in Players)
+            foreach (var m in Men)
             {
                 if (m.Side != p.Side || m.Id == p.Id || m.Keeper) continue;
                 var at = Lead(p, m); float d = Vec3.Distance(ball, at);
@@ -103,7 +104,7 @@ namespace Hadaf.Sim.Street
             if (first) { if (shot > 0.75f) { Shoot(p, z, AiPower(dist), skill.Aim); return; } if (bestPass > 0.70f && !lob && _rng.NextFloat() < 0.4f) Pass(p, to, wall, bounce); return; }
 
             if (shot > 0.62f && shot > bestPass) { Shoot(p, z, AiPower(dist), skill.Aim); return; }
-            if (near < 2.1f && Tick >= p.SkillReady && Vec3.Dot((Players[rival].Pos - p.Pos).Flat, p.Forward) > 0f && _rng.NextFloat() < skill.Dodge * 0.3f)
+            if (near < 2.1f && Tick >= p.SkillReady && Vec3.Dot((Players[rival].Pos - p.Pos).Flat, p.Forward) > 0f && _rng.NextFloat() < (skill.Dodge + p.Gift.Dodge) * 0.3f)
             {
                 // Round him on the side with more room, or straight through his legs when he has committed.
                 var a = (Players[rival].Pos - p.Pos).Flat.Normalized; var side = new Vec3(-a.Z, 0f, a.X);
@@ -137,7 +138,7 @@ namespace Hadaf.Sim.Street
         float LaneOpen(Vec3 a, Vec3 b, int side, bool whole)
         {
             var ab = b - a; float len = ab.LengthSq, best = 9f;
-            foreach (var q in Players)
+            foreach (var q in Men)
             {
                 if (q.Side == side || q.Keeper) continue;
                 float t = len < 1e-4f ? 0f : Vec3.Dot(q.Pos - a, ab) / len;
@@ -152,7 +153,7 @@ namespace Hadaf.Sim.Street
         float PassMargin(Vec3 a, Vec3 b, int side, float delay)
         {
             var ab = b - a; float len = ab.Length, best = 9f; if (len < 0.1f) return best;
-            foreach (var q in Players)
+            foreach (var q in Men)
             {
                 if (q.Side == side) continue;
                 float t = Clamp(Vec3.Dot(q.Pos - a, ab) / (len * len), 0.05f, 1f), time = delay + t * len / PassPace;
@@ -212,7 +213,7 @@ namespace Hadaf.Sim.Street
                 {
                     float a = k * MathF.PI / 4f; var at = k == 8 ? home : Inside(home + new Vec3(MathF.Cos(a), 0f, MathF.Sin(a)) * 2.6f, 1f);
                     float s = Math.Min(4f, NearestRival(at, p.Side, out _)) + 1.6f * Clamp(PassMargin(ball, at, p.Side, 0f), -1f, 1.2f) - (run ? 0.1f : 0.25f) * Vec3.Distance(at, p.Pos) + _rng.Range(0f, 0.5f) + (wise ? 2.2f * Chance(at, p.Side) : 0f);
-                    foreach (var m in Players) if (m.Side == p.Side && m.Id != p.Id && Vec3.Distance(m.Pos, at) < 2.5f) s -= 2f;
+                    foreach (var m in Men) if (m.Side == p.Side && m.Id != p.Id && Vec3.Distance(m.Pos, at) < 2.5f) s -= 2f;
                     if (s > bs) { bs = s; best = at; }
                 }
                 p.Spot = best;
@@ -237,7 +238,7 @@ namespace Hadaf.Sim.Street
                 if (!rivalHas || Players[Owner].Keeper || p.Act != StreetAct.None || d > 1.95f) return;
                 var c = Players[Owner];
                 bool skilling = c.Act == StreetAct.Skill, justDone = !skilling && Tick < c.SkillReady && c.SkillReady - Tick > T.SkillCooldown - T.SkillTicks - T.SkillExposed;
-                if (_rng.NextFloat() < skill.Tackle * (justDone ? 4f : skilling ? 0.3f : _pendTick >= 0 ? 0.3f : c.Vel.Length < 1.5f ? 2.5f : 1f)) StartTackle(p);
+                if (_rng.NextFloat() < skill.Tackle * (1f + p.Gift.Tackle) * (justDone ? 4f : skilling ? 0.3f : _pendTick >= 0 ? 0.3f : c.Vel.Length < 1.5f ? 2.5f : 1f)) StartTackle(p);
                 return;
             }
             // The others take a man each, goal side and inside him, nearest to goal first; one spare man covers the middle.
@@ -252,7 +253,7 @@ namespace Hadaf.Sim.Street
         bool Last(StreetPlayer p, int presser)
         {
             var own = GoalOf(p.Side); float d = Vec3.Distance(p.Pos, own);
-            for (int i = p.Side * PerSide + 1; i < (p.Side + 1) * PerSide; i++) if (i != p.Id && i != presser && Vec3.Distance(Players[i].Pos, own) < d) return false;
+            for (int i = p.Side * PerSide + 1; i < (p.Side + 1) * PerSide; i++) if (i != p.Id && i != presser && !Players[i].Off && Vec3.Distance(Players[i].Pos, own) < d) return false;
             return true;
         }
 
@@ -261,7 +262,7 @@ namespace Hadaf.Sim.Street
             int best = -1; float bd = float.MaxValue; var ball = Ball.Pos.Flat; var own = GoalOf(side);
             for (int i = side * PerSide + 1; i < (side + 1) * PerSide; i++)
             {
-                if (_human[side] && i == Controlled[side]) continue;       // he may press or not: a team-mate always does
+                if (Players[i].Off || _human[side] && i == Controlled[side]) continue;       // he may press or not: a team-mate always does
                 var q = Players[i];
                 float d = Vec3.Distance(q.Pos, ball) + (q.Act == StreetAct.Stumble ? 4f : 0f) + ((q.Pos.X - ball.X) * Dir(side) > 0.3f ? Ai[side].Wise ? 2.5f : 1.5f : 0f);
                 if (d < bd) { bd = d; best = i; }
@@ -279,13 +280,13 @@ namespace Hadaf.Sim.Street
             for (int n = 0; n < PerSide - 1; n++)
             {
                 int man = -1; float md = float.MaxValue;
-                foreach (var q in Players)
+                foreach (var q in Men)
                     if (q.Side != p.Side && !q.Keeper && q.Id != Owner && !taken[q.Id]) { float d = Vec3.Distance(q.Pos, own); if (d < md) { md = d; man = q.Id; } }
                 if (man < 0) return -1;
                 taken[man] = true;
                 int who = -1; float bd = float.MaxValue;
                 for (int i = p.Side * PerSide + 1; i < (p.Side + 1) * PerSide; i++)
-                    if (!used[i]) { float d = Vec3.Distance(Players[i].Pos, Players[man].Pos); if (d < bd) { bd = d; who = i; } }
+                    if (!used[i] && !Players[i].Off) { float d = Vec3.Distance(Players[i].Pos, Players[man].Pos); if (d < bd) { bd = d; who = i; } }
                 if (who < 0) return -1;
                 used[who] = true;
                 if (who == p.Id) return man;
@@ -302,7 +303,7 @@ namespace Hadaf.Sim.Street
                 if (Tick < _holdUntil || _pendTick >= 0) return;
                 // Roll it out to the freest man.
                 int to = -1; float bs = float.MinValue;
-                foreach (var m in Players)
+                foreach (var m in Men)
                 {
                     if (m.Side != k.Side || m.Keeper) continue;
                     float s = Math.Min(5f, NearestRival(m.Pos, k.Side, out _)) + 3f * Clamp(PassMargin(ball, m.Pos, k.Side, 0f), -1.5f, 1f) - 0.08f * Vec3.Distance(m.Pos, k.Pos);
@@ -348,7 +349,7 @@ namespace Hadaf.Sim.Street
         {
             if (Owner < 0 || _held || Players[Owner].Side == k.Side || Players[Owner].Keeper || !Ai[k.Side].Wise) return false;
             var c = Players[Owner]; var own = GoalOf(k.Side); var d = (own - c.Pos).Flat; float l = d.Length; if (l > (_human[k.Side] ? 9f : Ai[k.Side].Out) || l < 2.5f || Vec3.Dot(c.Vel, d) < l * 1.5f) return false;
-            foreach (var q in Players)
+            foreach (var q in Men)
             {
                 if (q.Side != k.Side || q.Keeper || q.Act == StreetAct.Stumble) continue; var to = (q.Pos - c.Pos).Flat; float t = Vec3.Dot(to, d) / (l * l);
                 if (t > -0.02f && t < 1f && Vec3.Distance(q.Pos, c.Pos + d * t) < 1.8f || to.Length < 1.3f) return false;
