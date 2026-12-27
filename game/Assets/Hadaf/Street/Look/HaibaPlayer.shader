@@ -41,7 +41,8 @@ Shader "Haiba/Player"
             /// The head made from pictures: round its axis by angle (tools/faces/bake.py has the same numbers). The turn from the last column to the first is not a leap in detail.
             half3 Wrapped(float3 p)
             {
-                float r = length(p.xz - float2(0, -0.02)); float2 uv = float2(atan2(p.x, p.z + 0.02) / 6.2831853 + 0.5, 1 - (90 - degrees(atan2(p.y - 1.690, r))) / 165); float2 dx = ddx(uv), dy = ddy(uv); dx.x -= round(dx.x); dy.x -= round(dy.x); return SAMPLE_TEXTURE2D_GRAD(_Photo, sampler_Photo, uv, dx, dy).rgb;
+                float r = length(p.xz - float2(0, -0.02)); float2 uv = float2(atan2(p.x, p.z + 0.02) / 6.2831853 + 0.5, 1 - (90 - degrees(atan2(p.y - 1.690, r))) / 165); float2 dx = ddx(uv), dy = ddy(uv); dx.x -= round(dx.x); dy.x -= round(dy.x); dx.x = clamp(dx.x, -0.01, 0.01); dy.x = clamp(dy.x, -0.01, 0.01);   // on the crown all columns meet: without this they smear into petals
+                return SAMPLE_TEXTURE2D_GRAD(_Photo, sampler_Photo, uv, dx, dy).rgb;
             }
 
             void Paint(half4 to, half much, inout half4 c) { c = lerp(c, to, saturate(much)); }
@@ -112,7 +113,8 @@ Shader "Haiba/Player"
                 half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv); c *= _BaseColor; if (_Wrapped > 0.5) c = half4(Wrapped(o_.at), _Was.a > 2.5 ? 0.30 : 0.39); else if (_Was.a > 1.5) Person(o_.at, c); Features(o_.at, c); half skin = _Skin * smoothstep(0.345, 0.365, c.a) * (1 - smoothstep(0.43, 0.47, c.a)) * smoothstep(1.03, 1.14, c.r / max(c.g, 0.01)) * smoothstep(0.98, 1.08, c.g / max(c.b, 0.01));
                 if (_Was.a > 0.5 && _Was.a < 1.5) c.rgb *= lerp(1, _SkinIs.rgb / max(_Was.rgb, 0.01), skin);
                 half red = (1 - skin) * _Kit.a * smoothstep(2.4, 3.4, c.r / max(max(c.g, c.b), 0.004)) * smoothstep(0.02, 0.06, c.r); c.rgb = lerp(c.rgb, _Kit.rgb * (c.r * 1.7 + 0.1), red);
-                half4 g = Baked(TEXTURE2D_ARGS(_HaibaCloth, sampler_trilinear_repeat_aniso4), i.uv * _GrainTile), p = Baked(TEXTURE2D_ARGS(_HaibaConcrete, sampler_trilinear_repeat_aniso4), i.uv * 22); half2 fine = lerp(g.xy * 0.45, p.xy * 0.30, skin) * _Grain; half cloth = 1 - skin;
+                float2 fuv = _Wrapped > 0.5 ? float2(o_.at.x + o_.at.z, o_.at.y) * 0.9 : i.uv;   // a head from pictures has pores by its place, and no weave: its hair is in the picture
+                half4 g = Baked(TEXTURE2D_ARGS(_HaibaCloth, sampler_trilinear_repeat_aniso4), fuv * _GrainTile), p = Baked(TEXTURE2D_ARGS(_HaibaConcrete, sampler_trilinear_repeat_aniso4), fuv * 22); half cloth = (1 - skin) * step(_Wrapped, 0.5); half2 fine = (g.xy * 0.45 * cloth + p.xy * 0.30 * skin) * _Grain;
                 half3 nt = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale); nt.xy -= fine; float3 N = normalize(i.n), B = cross(N, i.t.xyz) * i.t.w; float3 n = normalize(i.t.xyz * nt.x + B * nt.y + N * nt.z);
                 SurfaceData s = (SurfaceData)0; s.albedo = c.rgb * lerp(1, g.w, 0.35 * cloth * saturate(_Grain)); s.smoothness = saturate(c.a * lerp(1.18 - 0.36 * g.z, 1.28 - 0.42 * p.z, skin)); s.occlusion = 1; s.alpha = 1; s.normalTS = half3(0, 0, 1);
                 InputData d = HaibaInput(i, n); half3 v = d.viewDirectionWS; half4 o = UniversalFragmentPBR(d, s); Light l = GetMainLight(d.shadowCoord);

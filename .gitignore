@@ -84,3 +84,10 @@ captures/m5/credits/
 captures/m5/menus/
 captures/m5/shell/*.json
 captures/m5/shell/*.json.bak
+
+# Faces and men made from pictures whose licence is not known yet: on this computer only
+New-3d/
+game/Assets/Hadaf/Street/Faces/
+game/Assets/Hadaf/Street/Faces.meta
+game/Assets/Hadaf/Street/People/
+game/Assets/Hadaf/Street/People.meta

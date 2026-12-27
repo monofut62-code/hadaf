@@ -62,7 +62,7 @@ def surface(parts):
         i = edt(hole, return_distances=False, return_indices=True); at = at[i[0], i[1]]
     return at
 
-def man(name, d, head, hair, sheets, out):
+def man(name, d, head, hair, sheets, out, turn=(128, 150)):
     MODEL = dict(globals()["MODEL"]); parts = [head] + ([hair] if hair else []); v = np.vstack([p[0] for p in parts]); MODEL["top"] = (0, v[:, 1].max(), -.020); mid = v[np.abs(v[:, 1] - 1.73) < .014]; MODEL["skull"] = (np.abs(mid[:, 0]).max(), 1.73, -.010); MODEL["back"] = (0, 1.715, v[np.abs(v[:, 1] - 1.715) < .014][:, 2].min())
     im = np.asarray(Image.open(f"{sheets}/Character_Face_{d['sheet']}.jpg").convert("RGB")).astype(float) / 255; F, S = d["front"], d["side"]
     (pl, py), (pr, _) = F["pupil"]; scale = (pr - pl) / (2 * MODEL["pupil"][0]); mx = (pl + pr) / 2; drop = F["chinBot"][1] - F["pupil"][0][1]; ss = scale * (S["chinBot"][1] - S["top"][1]) / (F["chinBot"][1] - F["top"][1])
@@ -93,7 +93,9 @@ def man(name, d, head, hair, sheets, out):
     bp = np.stack([(l + r) / 2 + at[:, 0] / .0757 * (r - l) * .5 * .86, top + (MODEL["top"][1] - at[:, 1]) * ky], 1)
     fb, sb, bb = d["box"]; cf, cs, cb = (pixel(only(im, x, d["shirt"]), q) for x, q in ((fb, fp), (sb, sp), (bb, bp))); ang = np.abs(np.degrees(np.arctan2(at[:, 0], at[:, 2] - CZ)))
     st = lambda x, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((x - lo) / (hi - lo), 0, 1))
-    near = (ang > 30) & (ang < 47) & (at[:, 1] > 1.64) & (at[:, 1] < 1.72); cs = cs * np.clip(cf[near].mean() / cs[near].mean(), .85, 1.2); wf = 1 - st(ang, 30, 47); wb = st(ang, 128, 150); c = cf * wf[:, None] + cs * ((1 - wf) * (1 - wb))[:, None] + cb * wb[:, None]
+    near = (ang > 30) & (ang < 47) & (at[:, 1] > 1.64) & (at[:, 1] < 1.72); cs = cs * np.clip(cf[near].mean() / cs[near].mean(), .85, 1.2); wf = 1 - st(ang, 30, 47); wb = st(ang, *turn); c = cf * wf[:, None] + cs * ((1 - wf) * (1 - wb))[:, None] + cb * wb[:, None]
+    if hair is None:                                                                   # the crown, where the three pictures would meet like the slices of a cake: hair from the back of the head laid flat on it
+        q = np.stack([(l + r) / 2 + at[:, 0] * ky, top + (MODEL["top"][1] - 1.735 + at[:, 2] - CZ) * ky], 1); f = st(at[:, 1], MODEL["top"][1] - .030, MODEL["top"][1] - .012)[:, None]; c = c * (1 - f) + pixel(only(im, bb, d["shirt"]), q) * f
     skin = np.median(cf[(ang < 38) & (at[:, 1] > 1.665) & (at[:, 1] < 1.685) & (np.abs(at[:, 0]) > .03)], 0)
     # Below the jaw no picture is taken straight on: skin of the neck, with the pictures' grain fading out.
     neck = 1 - st(at[:, 1], 1.555, 1.585); c = c * (1 - neck)[:, None] + (skin * .94)[None] * neck[:, None]
@@ -102,4 +104,6 @@ def man(name, d, head, hair, sheets, out):
 
 if __name__ == "__main__":
     d = np.load(sys.argv[1]); HAIR = {"0.0": "Hair_0"}                                 # the others are shaven: painted on the head
+    if len(sys.argv) > 3:                                                               # one man with a head of his own (tools/people/man.py): NAME MAN.npz
+        n, own = sys.argv[3], np.load(sys.argv[4]); p = own["head_p"]; d = dict(d, Head_9_v=np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1), Head_9_t=own["head_t"]); man(n, MEN[n], (d["Head_9_v"], d["Head_9_t"]), None, "New-3d", sys.argv[2], (120, 138)); sys.exit()   # his head is drawn out to the hair in the picture: no cap over it
     for n, m in MEN.items(): man(n, m, (d["Head_9_v"], d["Head_9_t"]), (d[HAIR[n] + "_v"], d[HAIR[n] + "_t"]) if n in HAIR else None, "New-3d", sys.argv[2])

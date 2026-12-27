@@ -18,6 +18,7 @@ namespace Hadaf.Street
     ///   -won 0..5        so many names on the wall, for pictures
     ///   -padtest FILE    a made-up USB pad goes through menus, play and choosing buttons (StreetPadTest)
     ///   -again FILE      plays a kept match again as fast as it can, writes every tick beside it (FILE.csv), quits
+    ///   -teach N         the lines of the first match, N seconds each (StreetLesson)
     ///   -film            with -shots: strips of close pictures round the kicks, saves and tackles, one tick per frame
     public sealed class StreetGame : MonoBehaviour
     {
@@ -41,9 +42,10 @@ namespace Hadaf.Street
             if (_shots != null && a.Has("film")) { Time.captureDeltaTime = 1f / StreetMatch.Hz; QualitySettings.vSyncCount = 0; _film = gameObject.AddComponent<StreetFilm>(); _film.Dir = _shots; }
             if (a.Has("padtest")) { var t = gameObject.AddComponent<StreetPadTest>(); t.Game = this; t.Report = a.Get("padtest", "padtest.txt"); }
             if (a.Has("bench") && QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset pipe) { var b = gameObject.AddComponent<StreetBench>(); b.Look = _look; b.Eye = Cam; b.People = View.Roof.Crowd; b.Sun = View.Roof.Sun; b.Pipe = pipe; b.Occlusion = View.Occlusion; }
-            Debug.Log("HADAF_STREET ready");
+            _lesson = new StreetLesson(!_demo && _shots == null && _ui == null && !a.Has("padtest") && !a.Has("bench")); Debug.Log("HADAF_STREET ready");
         }
 
+        StreetLesson _lesson;
         readonly StreetPace _pace = new StreetPace(); StreetLook _look; bool _maps, _full = true;
         /// All of it, or without the second picture, the haze and the occlusion, for a computer that cannot keep up.
         void Graphics() { _look.All(_full, View.Occlusion); _pace.Look = _look; _pace.Smooth(_full); }
@@ -179,7 +181,7 @@ namespace Hadaf.Street
                 case Screen.Story: Chapters(); break;
                 case Screen.Talk: Talk(); break;
             }
-            bool replay = _screen == Screen.Replay; Moments(real); View.Roof.Sway(replay ? real * 0.5f : real); View.Render((float)(_acc * StreetMatch.Hz), _demo || replay ? -1 : 0, Cam, _lit); if (replay) Film(real); else Shoot(real); View.Roof.Crowd.Follow(View.Ball.position, _m.T.Length * 0.5f, real); _look.Meter(_m.Haiba, _lit, _m.T.Length * 0.5f, StreetView.Us, StreetStory.SignOf(Place), real); _look.Frame(View.Spot); if (_maps && Time.frameCount == 400) { _look.Save(_shots); ScreenCapture.CaptureScreenshot(Path.Combine(_shots, "now.png")); } if (_film) _film.Frame(_m, View); Hud.Show(_m, _screen == Screen.Play, real, replay); Sound.Mix(_m, _screen == Screen.Play || replay, real);
+            bool replay = _screen == Screen.Replay; Moments(real); View.Roof.Sway(replay ? real * 0.5f : real); View.Render((float)(_acc * StreetMatch.Hz), _demo || replay ? -1 : 0, Cam, _lit); if (replay) Film(real); else Shoot(real); View.Roof.Crowd.Follow(View.Ball.position, _m.T.Length * 0.5f, real); _look.Meter(_m.Haiba, _lit, _m.T.Length * 0.5f, StreetView.Us, StreetStory.SignOf(Place), real); _look.Frame(View.Spot); if (_maps && Time.frameCount == 400) { _look.Save(_shots); ScreenCapture.CaptureScreenshot(Path.Combine(_shots, "now.png")); } if (_film) _film.Frame(_m, View); Hud.Show(_m, _screen == Screen.Play, real, replay); if (_screen == Screen.Play) _lesson.Frame(_m, _hands.Stick(), _hands.Buttons(), real); Hud.Teach(_screen == Screen.Play && _m.Phase == StreetPhase.Play ? _lesson.Line : null, _lesson.Well); Sound.Mix(_m, _screen == Screen.Play || replay, real);
             if (!_story.Keep() || _written != Hud.Locale) { _written = Hud.Locale; _story.Write(Hud.Text, _written == "ar"); }
             if (_ui != null) Tour(real);
             if (_stop > 0f && _shots != null && (_stop -= Time.unscaledDeltaTime) <= 0f) Report();                       // -stop N: the figures after N seconds, wherever the match is
@@ -277,7 +279,7 @@ namespace Hadaf.Street
 
         void On(StreetEvent e)
         {
-            Sound.On(e); if (_film) _film.On(e); Feel(e); var at = StreetView.U(e.Pos); bool us = e.Side == 0 || _demo; Color c = e.Side == 1 ? Color.Lerp(StreetStory.SignOf(Place), Color.white, 0.35f) : StreetView.Us;
+            Sound.On(e); _lesson.On(e); if (_film) _film.On(e); Feel(e); var at = StreetView.U(e.Pos); bool us = e.Side == 0 || _demo; Color c = e.Side == 1 ? Color.Lerp(StreetStory.SignOf(Place), Color.white, 0.35f) : StreetView.Us;
             switch (e.Type)
             {
                 case StreetEventType.Goal: Hud.Pop(e.Value > 1f ? "street.pop.double" : e.Player >= 0 ? "street.pop.goal.by" : "street.pop.goal", c, 2.2f, e.Player >= 0 ? StreetSquad.Name(e.Player, Place) : null); _slow = 0.5f; _shake = 0.35f; _goalAt = at; View.Roof.Net(at, StreetView.U(_m.Ball.Vel)); View.Sparks(at, 60); View.Paper(StreetView.U(_m.Players[e.Player >= 0 ? e.Player : 0].Pos) + Vector3.up * 4f, e.Side == 0 ? StreetView.Us : StreetStory.SignOf(Place), 160); View.Roof.Crowd?.Cheer(e.Side, 4f); Snap("goal"); break;
@@ -317,13 +319,14 @@ namespace Hadaf.Street
         }
 
         /// -faces (with -demo -shots): each man still and from close by, turned to the light: from the front, from the side a little, glad, angry.
-        float _facing; readonly bool _faces = CommandLine.Current.Has("faces"); int _worn = -1;
+        float _facing; readonly bool _faces = CommandLine.Current.Has("faces"), _figure = CommandLine.Current.Has("figure"); int _worn = -1;
         void Faces()
         {
-            _facing += Mathf.Min(Time.unscaledDeltaTime, 0.04f); Hud.gameObject.SetActive(false); int n = (int)(_facing / 0.5f) - 4; if (n < 0) return; int who = n / 4 % StreetMatch.Count, look = n % 4; if (n >= 40) { Application.Quit(); return; }
+            _facing += Mathf.Min(Time.unscaledDeltaTime, 0.04f); Hud.gameObject.SetActive(false); int n = (int)(_facing / 0.5f) - 4; if (n < 0) return; string one = CommandLine.Current.Get("man", ""); int who = one != "" ? int.Parse(one) : n / 4 % StreetMatch.Count, look = n % 4; if (n >= 40) { Application.Quit(); return; }
             var f = View.Face(who); f.Force = true; f.Forced = look == 2 ? new StreetFace.Look { Jaw = 1f, Smile = 0.75f, Up = 0.6f, Teeth = 1f, Narrow = 0.3f } : look == 3 ? new StreetFace.Look { Jaw = 0.5f, Angry = 1f, Teeth = 1f, Narrow = 0.2f } : default;
-            var h = View.Head(who); var light = Quaternion.Euler(0f, 35f, 0f) * Vector3.ProjectOnPlane(-View.Roof.Sun.transform.forward, Vector3.up).normalized; View.Turn(who, light); var at = h.position + Vector3.up * 0.09f; var from = at + Quaternion.Euler(0f, look == 1 ? -42f : 0f, 0f) * light * 0.85f + Vector3.up * 0.02f; Cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from)); Cam.fieldOfView = 26f; Cam.nearClipPlane = 0.05f;
-            if (n != _worn && _facing - (n + 4) * 0.5f > 0.34f) { _worn = n; ScreenCapture.CaptureScreenshot(Path.Combine(_shots, $"face{who}_{look}.png")); }
+            var h = View.Head(who); var light = Quaternion.Euler(0f, 35f, 0f) * Vector3.ProjectOnPlane(-View.Roof.Sun.transform.forward, Vector3.up).normalized; View.Turn(who, light); View.Level(who); f.Frame(_m, _m.Players[who], -1, 0f, Mathf.Min(Time.unscaledDeltaTime, 0.04f)); var at = h.position + Vector3.up * 0.09f; var from = at + Quaternion.Euler(0f, look == 1 ? -42f : 0f, 0f) * light * 0.85f + Vector3.up * 0.02f; Cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from)); Cam.fieldOfView = 26f; Cam.nearClipPlane = 0.05f;
+            if (_figure) { at = View.Head(who).position; at.y = 0.98f; from = at + Quaternion.Euler(0f, new[] { 0f, -42f, -90f, 180f }[look], 0f) * Vector3.ProjectOnPlane(-at, Vector3.up).normalized * 4.2f + Vector3.up * 0.25f; Cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from)); f.Forced = default; }   // the whole man, from four sides
+            if (n != _worn && _facing - (n + 4) * 0.5f > 0.34f) { _worn = n; ScreenCapture.CaptureScreenshot(Path.Combine(_shots, one != "" ? $"man{n:00}.png" : $"face{who}_{look}.png")); }
         }
 
         /// The roof goes dark round a spotlight while a side's haiba is lit.

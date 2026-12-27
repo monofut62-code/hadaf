@@ -1,4 +1,4 @@
-// The evening's haze, with depth: pass 0 walks each ray at a third of the size through a low, drifting mist and asks the shadow map and the floodlights at every step; pass 1 lays it
+// The evening's haze, with depth: pass 0 walks each ray at a quarter of the size through a low, drifting mist and asks the shadow map and the floodlights at every step; pass 1 lays it
 // over the picture, taking only from neighbours at the same distance, so no halo forms round a player.
 Shader "Hidden/Haiba/Fog"
 {
@@ -21,8 +21,9 @@ Shader "Hidden/Haiba/Fog"
             #pragma fragment Frag
             #pragma target 3.5
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #define STEPS 7
-            float4 Frag(V i) : SV_Target
+            #define STEPS 6
+            struct Out { float4 haze : SV_Target0; float far : SV_Target1; };
+            Out Frag(V i)
             {
                 float raw = SampleSceneDepth(i.uv); float3 end = ComputeWorldSpacePosition(i.uv, raw, UNITY_MATRIX_I_VP), eye = GetCameraPositionWS(), way = end - eye; float far = length(way); way /= far; far = min(far, _HaibaFog.w);
                 Light l = GetMainLight(); float g = _HaibaFog.z, c = dot(way, l.direction), phase = (1 - g * g) / pow(max(1 + g * g - 2 * g * c, 1e-3), 1.5) * 0.25; float3 sky = SampleSH(float3(0, 1, 0)) * 0.30;
@@ -34,7 +35,7 @@ Shader "Hidden/Haiba/Fog"
                     [unroll] for (int b = 0; b < 3; b++) { float3 q = p - _HaibaBeamAt[b].xyz; float r2 = dot(q, q), cone = dot(q * rsqrt(r2), _HaibaBeamWay[b].xyz); light += _HaibaBeamColour[b].rgb * (smoothstep(_HaibaBeamWay[b].w, lerp(_HaibaBeamWay[b].w, 1, 0.6), cone) / (6 + r2)); }
                     float cut = exp(-dense * step); sum += light * (through * (1 - cut)); through *= cut;
                 }
-                return float4(sum, 1 - through);
+                Out o; o.haze = float4(sum, 1 - through); o.far = LinearEyeDepth(raw, _ZBufferParams); return o;
             }
             ENDHLSL
         }
@@ -44,15 +45,14 @@ Shader "Hidden/Haiba/Fog"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma target 5.0
+            TEXTURE2D_X_FLOAT(_HaibaFogFar); SAMPLER(sampler_HaibaFogFar);
+            /// Where the four neighbours are about as far as this point, one look at the haze between them; at the edge of something, the haze of the neighbour nearest to it in distance.
             float4 Frag(V i) : SV_Target
             {
-                float here = LinearEyeDepth(SampleSceneDepth(i.uv), _ZBufferParams), w = 1e-4; float2 px = _HaibaFogSize.zw; float4 sum = w * SAMPLE_TEXTURE2D_X_LOD(_HaibaFogTex, sampler_HaibaFogTex, i.uv, 0);
-                float2 corner = floor(i.uv * _HaibaFogSize.xy - 0.5) + 0.5, part = i.uv * _HaibaFogSize.xy - corner;
-                [unroll] for (int y = 0; y <= 1; y++) [unroll] for (int x = 0; x <= 1; x++)
-                {
-                    float2 uv = (corner + float2(x, y)) * px; float d = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams), k = (x ? part.x : 1 - part.x) * (y ? part.y : 1 - part.y) * exp(-abs(d - here) * 2.5 / (1 + 0.08 * here)); sum += k * SAMPLE_TEXTURE2D_X_LOD(_HaibaFogTex, sampler_HaibaFogTex, uv, 0); w += k;
-                }
-                return sum / w;
+                float here = LinearEyeDepth(SampleSceneDepth(i.uv), _ZBufferParams); float2 corner = floor(i.uv * _HaibaFogSize.xy - 0.5) + 1; float4 off = abs(GATHER_RED_TEXTURE2D_X(_HaibaFogFar, sampler_HaibaFogFar, corner * _HaibaFogSize.zw) - here);
+                float low = min(min(off.x, off.y), min(off.z, off.w)), high = max(max(off.x, off.y), max(off.z, off.w)); float2 to = low == off.x ? float2(-0.5, 0.5) : low == off.y ? float2(0.5, 0.5) : low == off.z ? float2(0.5, -0.5) : float2(-0.5, -0.5);
+                return SAMPLE_TEXTURE2D_X_LOD(_HaibaFogTex, sampler_HaibaFogTex, high < 0.6 + 0.08 * here ? i.uv : (corner + to) * _HaibaFogSize.zw, 0);
             }
             ENDHLSL
         }

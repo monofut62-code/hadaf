@@ -14,7 +14,7 @@ namespace Hadaf.Street
     {
         public Font Regular, Bold;
         readonly Dictionary<string, StringTable> _tables = new Dictionary<string, StringTable>(); Localiser _loc;
-        VisualElement _top, _fillUs, _fillThem, _knob, _panel, _barBox; Label _us, _them, _sUs, _sThem, _clock, _meter, _pop, _call, _lit;
+        VisualElement _top, _fillUs, _fillThem, _knob, _panel, _barBox; Label _teach, _us, _them, _sUs, _sThem, _clock, _meter, _pop, _call, _lit;
         float _popAge = 9f, _popLife = 1f; string _popKey, _popText; int _next = -1; Color _popColour; float _shown; int _flash = -1; float _flashT;
         static readonly Color Ink = new Color(0.07f, 0.06f, 0.10f, 0.82f), Paper = new Color(0.97f, 0.94f, 0.87f), Dim = new Color(0.97f, 0.94f, 0.87f, 0.65f);
 
@@ -53,6 +53,8 @@ namespace Hadaf.Street
             _meter = L(_top, 22, Paper, true); _meter.style.marginTop = 6; _meter.style.backgroundColor = Ink; Round(_meter, 10); _meter.style.paddingLeft = _meter.style.paddingRight = 16; _lit = L(_top, 30, StreetView.Us, true);
             _pop = L(root, 84, Paper, true); At(_pop, 146, null, 0, 0); _call = L(root, 34, Paper, true); At(_call, null, 60, 0, 0);
             foreach (var l in new[] { _lit, _pop, _call }) { l.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f); l.style.unityTextOutlineWidth = l == _pop ? 2.5f : 1.2f; }
+            var under = new VisualElement { pickingMode = PickingMode.Ignore }; At(under, null, 120, 0, 0); under.style.alignItems = Align.Center; root.Add(under);
+            _teach = L(under, 34, Paper, true); _teach.style.backgroundColor = Ink; Round(_teach, 14); _teach.style.paddingLeft = _teach.style.paddingRight = 30; _teach.style.paddingTop = _teach.style.paddingBottom = 12; _teach.style.maxWidth = 1300; _teach.style.display = DisplayStyle.None;
             _panel = new VisualElement(); At(_panel, 0, 0, 0, 0); _panel.style.backgroundColor = new Color(0.05f, 0.04f, 0.09f, 0.72f); _panel.style.alignItems = Align.Center; _panel.style.justifyContent = Justify.Center; root.Add(_panel);
             _head = L(_panel, 120, StreetView.Us, true); _sub = L(_panel, 34, Paper); _sub.style.marginBottom = 26; _sub.style.maxWidth = 1250; _list = new VisualElement(); _list.style.alignItems = Align.Center; _panel.Add(_list);
             for (int i = 0; i < Rows; i++)
@@ -66,6 +68,14 @@ namespace Hadaf.Street
             Rival(_themKey, _themColour);
         }
 
+        /// The line of the first match, or null; `well`: it has just been done.
+        string _teachKey, _teachText;
+        public void Teach(string key, bool well)
+        {
+            // Asked anew a few times a second: he may take up the pad or change the language in the middle of it.
+            if (key != _teachKey || Time.frameCount % 15 == 0) { _teachKey = key; _teachText = key == null ? null : _loc.Format(key, Named("pass", "shoot", "skill", "sprint", "ignite")); } string s = _teachText;
+            _teach.style.display = s == null || _popAge < _popLife && _popLife >= 1.5f ? DisplayStyle.None : DisplayStyle.Flex; if (s == null) return; if (_teach.text != s) _teach.text = s; _teach.style.color = well ? new Color(0.55f, 1f, 0.6f) : Paper;
+        }
         /// A sentence with somebody's name in it.
         public string Named(string key, string name) => _loc.Format(key, ("name", Bidi.Isolate(_loc.Get(name))));
         public void Pop(string key, Color c, float life = 1.1f, string name = null) { _popKey = key; _popText = name == null ? _loc.Get(key) : Named(key, name); _popColour = c; _popAge = 0f; _popLife = life; }
