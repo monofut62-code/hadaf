@@ -2,6 +2,7 @@ Haiba - الهيبة
 Rooftop football, five a side.
 
 Movement: Mixamo - Soccer Game Pack, Adobe (www.mixamo.com).
+Bodies: MPFB and MakeHuman, CC0 1.0, reshaped (https://static.makehumancommunity.org/mpfb.html).
 Font: IBM Plex Sans Arabic, IBM Corp., SIL Open Font License 1.1 (https://openfontlicense.org).
 Made with Unity 6, Unity Technologies. Json.NET by James Newton-King, MIT.
 Players, neighbours, roof, pictures and every sound were made for this game.

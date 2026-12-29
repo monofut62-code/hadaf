@@ -252,6 +252,8 @@ namespace Hadaf.Street
         public Vector3 Front(int who) => _p[who].forward;
         public void Turn(int who, Vector3 to) => _p[who].rotation = Quaternion.LookRotation(to);
         /// His head straight on his shoulders, for a picture.
+        /// How far the nearest head is.
+        public float Nearest(Vector3 from) { float d = 99f; for (int i = 0; i < StreetMatch.Count; i++) if (_shown[i]) d = Mathf.Min(d, (Head(i).position - from).sqrMagnitude); return Mathf.Sqrt(d); }
         public void Level(int who) => Head(who).rotation = _p[who].rotation * _level[who];
         readonly Quaternion[] _level = new Quaternion[StreetMatch.Count];
         public Transform Head(int who) => _a[who].GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Head);

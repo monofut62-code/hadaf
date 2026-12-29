@@ -55,7 +55,12 @@ namespace Hadaf.Street
             foreach (var l in new[] { _lit, _pop, _call }) { l.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f); l.style.unityTextOutlineWidth = l == _pop ? 2.5f : 1.2f; }
             var under = new VisualElement { pickingMode = PickingMode.Ignore }; At(under, null, 120, 0, 0); under.style.alignItems = Align.Center; root.Add(under);
             _teach = L(under, 34, Paper, true); _teach.style.backgroundColor = Ink; Round(_teach, 14); _teach.style.paddingLeft = _teach.style.paddingRight = 30; _teach.style.paddingTop = _teach.style.paddingBottom = 12; _teach.style.maxWidth = 1300; _teach.style.display = DisplayStyle.None;
-            _panel = new VisualElement(); At(_panel, 0, 0, 0, 0); _panel.style.backgroundColor = new Color(0.05f, 0.04f, 0.09f, 0.72f); _panel.style.alignItems = Align.Center; _panel.style.justifyContent = Justify.Center; root.Add(_panel);
+            _dark = new VisualElement { pickingMode = PickingMode.Ignore }; At(_dark, 0, 0, 0, 0); _dark.style.backgroundColor = Color.black; root.Add(_dark); Dip(0f);
+            _panel = new VisualElement(); At(_panel, 0, 0, 0, 0);
+            // The dark the page is written on: full at the edge, gone before the middle.
+            var fade = new Texture2D(64, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave }; for (int i = 0; i < 64; i++) { float f = 1f - i / 63f; fade.SetPixel(i, 0, new Color(0.04f, 0.03f, 0.08f, 0.93f * f * f * (3f - 2f * f))); } fade.Apply(false, true);
+            _shade = new VisualElement { pickingMode = PickingMode.Ignore }; _shade.style.position = Position.Absolute; _shade.style.top = _shade.style.bottom = 0; _shade.style.width = 1250; _shade.style.backgroundImage = fade; _panel.Add(_shade);
+            _keys = L(_panel, 22, Dim); At(_keys, null, 34, 110, 110); _version = L(_panel, 22, Dim); At(_version, null, 34, 110, 110); _panel.style.backgroundColor = new Color(0.05f, 0.04f, 0.09f, 0.72f); _panel.style.alignItems = Align.Center; _panel.style.justifyContent = Justify.Center; root.Add(_panel);
             _head = L(_panel, 120, StreetView.Us, true); _sub = L(_panel, 34, Paper); _sub.style.marginBottom = 26; _sub.style.maxWidth = 1250; _list = new VisualElement(); _list.style.alignItems = Align.Center; _panel.Add(_list);
             for (int i = 0; i < Rows; i++)
             {
@@ -117,12 +122,15 @@ namespace Hadaf.Street
         (string, object)[] Named(params string[] a) { var r = new (string, object)[a.Length]; for (int i = 0; i < a.Length; i++) r[i] = (a[i], Bidi.Isolate(Press(a[i]))); return r; }
 
         /// A list of rows with one lit; a row with a value shows it between arrows, to be changed left and right; one that starts with = is only shown.
-        public void Menu(string head, string sub, string foot, int lit, params (string label, string value)[] rows)
+        public void Menu(string head, string sub, string foot, int lit, params (string label, string value)[] rows) => List(false, head, sub, foot, lit, rows);
+        /// The same as a page of its own: down one side, the side the language starts from, and the roof stays in sight beside it.
+        public void Page(string head, string sub, string foot, int lit, params (string label, string value)[] rows) => List(true, head, sub, foot, lit, rows);
+        void List(bool side, string head, string sub, string foot, int lit, (string label, string value)[] rows)
         {
-            Frame(head, 120, sub, foot, rows.Length);
+            Frame(head, 120, sub, foot, rows.Length, side); float all = side ? 600 : 580; if (side) { _keys.text = _loc.Format("street.menu.keys", Named(new[] { "pass", "skill" })); _version.text = Bidi.Isolate("v" + Application.version); }
             for (int i = 0; i < rows.Length; i++)
             {
-                bool v = rows[i].value != null, on = i == lit; _row[i].style.width = 620; _row[i].style.backgroundColor = on ? On : Off; Cell(i, 0, rows[i].label, v ? 290 : 580, on ? Dark : Paper, Color.clear); Cell(i, 1, !v ? null : rows[i].value.StartsWith("=") ? rows[i].value.Substring(1) : "\u2039  " + rows[i].value + "  \u203a", 290, on ? Dark : StreetView.Us, Color.clear); Cell(i, 2, null, 0, Paper, Color.clear);
+                bool v = rows[i].value != null, on = i == lit; _row[i].style.width = side ? 640 : 620; _row[i].style.backgroundColor = on ? On : side ? Glass : Off; _row[i].style.translate = new Translate(side && on ? _rtl ? -16 : 16 : 0, 0); Cell(i, 0, rows[i].label, v ? all - 290 : all, on ? Dark : Paper, Color.clear); Cell(i, 1, !v ? null : rows[i].value.StartsWith("=") ? rows[i].value.Substring(1) : "\u2039  " + rows[i].value + "  \u203a", 290, on ? Dark : StreetView.Us, Color.clear); Cell(i, 2, null, 0, Paper, Color.clear);
             }
         }
 
@@ -145,8 +153,21 @@ namespace Hadaf.Street
         }
 
         VisualElement _heads;
-        void Frame(string head, int size, string sub, string foot, int rows)
+        static readonly Color Glass = new Color(0.06f, 0.05f, 0.10f, 0.55f); VisualElement _shade, _dark; Label _keys, _version; bool _side, _rtl; int _laid = -1;
+        /// Between two seats of the camera, under the page.
+        public void Dip(float dark) { _dark.style.opacity = Mathf.Clamp01(dark); _dark.style.display = dark > 0f ? DisplayStyle.Flex : DisplayStyle.None; }
+
+        void Lay(bool side)
         {
+            _rtl = Locale == "ar"; int now = !side ? 0 : _rtl ? 1 : 2; if (now == _laid) return; _laid = now; _side = side; var edge = !side ? Align.Center : _rtl ? Align.FlexEnd : Align.FlexStart; var text = !side ? TextAnchor.MiddleCenter : _rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+            _panel.style.alignItems = edge; _panel.style.backgroundColor = side ? Color.clear : new Color(0.05f, 0.04f, 0.09f, 0.72f); _panel.style.paddingLeft = _panel.style.paddingRight = side ? 110 : 0; _shade.style.display = _keys.style.display = _version.style.display = side ? DisplayStyle.Flex : DisplayStyle.None;
+            _shade.style.left = _rtl ? StyleKeyword.Auto : 0f; _shade.style.right = _rtl ? 0f : StyleKeyword.Auto; _shade.style.scale = new Scale(new Vector3(_rtl ? -1f : 1f, 1f, 1f)); _head.style.unityTextAlign = _sub.style.unityTextAlign = _foot.style.unityTextAlign = text; _sub.style.maxWidth = side ? 640 : 1250; _foot.style.maxWidth = side ? 640 : 1500; _sub.style.fontSize = side ? 28 : 34;
+            _keys.style.unityTextAlign = text; _version.style.unityTextAlign = _rtl ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight; for (int i = 0; i < Rows; i++) { _cell[i, 0].style.unityTextAlign = text; _row[i].style.justifyContent = side ? Justify.FlexStart : Justify.Center; _cell[i, 0].style.paddingLeft = _cell[i, 0].style.paddingRight = side ? 16 : 0; _row[i].style.translate = new Translate(0, 0); }
+        }
+
+        void Frame(string head, int size, string sub, string foot, int rows, bool side = false)
+        {
+            Lay(side);
             if (_heads != null) _heads.style.display = DisplayStyle.None;
             _head.text = head; _head.style.fontSize = size; _sub.text = sub ?? ""; _sub.style.marginBottom = rows > 8 ? 12 : 26; _foot.text = foot ?? ""; _foot.style.color = Dim; _foot.style.fontSize = 24;
             for (int i = 0; i < Rows; i++) { _row[i].style.display = i < rows ? DisplayStyle.Flex : DisplayStyle.None; _row[i].style.flexDirection = Locale == "ar" ? FlexDirection.RowReverse : FlexDirection.Row; _row[i].style.height = rows > 8 ? 48 : 58; }

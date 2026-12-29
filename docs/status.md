@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-26
+Last updated 2026-12-29
 
 **Current work:** the **Haiba prototype** (branch `haiba-prototype`), approved by the user on 2026-12-22: a short five-a-side rooftop match with one shared "haiba" meter. The 11-a-side game (M0 to M5, closed and tagged) stays as it is and becomes the "classic mode" later. M6 Career is on hold.
 
@@ -124,6 +124,15 @@ Last updated 2026-12-26
   - The haze is walked at a quarter of the size in six steps and laid over with one look at the distance of four neighbours (was a third, seven steps, four looks); no difference to be seen side by side.
   - The first match teaches itself (`StreetLesson`): one line at a time, the one that fits the moment, gone once done; nothing in the match changes. `-teach N` to check it.
   - Checked: Street .NET tests 32 passed; pad script ALL PASS in the match and in the story; courts, faces, menus and newcomers looked at in the built game. Full check 2026-12-27 03:14, before the MPFB trial: .NET 321 passed, 0 failed, 28 skipped; Unity EditMode 31 passed, 1 skipped; classic match with characters passed with matching replays. After all the men were made: .NET 321 passed, 0 failed, 28 skipped; Unity EditMode 31 passed, 1 skipped; pad script ALL PASS in the match and in the story.
+- **Part 19, a menu like other games, and the first steps to a public version** (2026-12-29). The user asked for the menu.
+  - First page: quick match, story, one on one and growing, settings, credits, quit, with a line saying what the lit row is. Settings hold the rival, length, hour, graphics, full screen or window, sound 0 to 10, language and buttons. Pages stand on the side the language starts from (`StreetHud.Page`); the pause and the story's page too.
+  - Behind the first pages two sides play by themselves, seen from three seats by turns (`StreetGame.Exhibit`, `Sit`).
+  - Version number: `tools/installer/VERSION.txt` (0.1.0), shown on the pages and in Windows' list of programs.
+  - `StreetReport`: after a fault, or a time the game did not end by itself, a text file stays in the player's own `reports` folder; the first page says so and F8 opens it. Nothing is sent; the user's name and folder are taken out. `-crashtest DIR` to check.
+  - The striped shadow on necks was the ambient occlusion drawn at a third of the size: it is left out when the camera is within 1.6 m of a head (`StreetPace.Near`).
+  - Checked: pad script ALL PASS in the match (with the settings, the sound and a mouse) and in the story; every page looked at in both languages; full check 2026-12-29: .NET 321 passed, 28 skipped, Unity EditMode 31 passed, 1 skipped. Full screen or window was not switched in a run, because test runs stay out of sight.
+  - Before going public: the licence of the three face pictures (they are not in the shared build), the name (a known television series is called the same; no game found in a quick search), Mixamo's full terms (its FAQ allows games), the itch.io page.
+
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.
 - Layered football AI (`FootballBrain`): team, role, action and steering layers; goalkeeper; five formations and team instructions; five difficulty levels.

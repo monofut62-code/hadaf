@@ -32,6 +32,8 @@ namespace Hadaf.Street
             else { _good += Window; if (_level > 0 && share < 0.02f && _good > _patience) { _good = 0f; Set(_level - 1); } }
         }
 
+        /// Close to a face the dark of corners draws its own grain and stripes on the skin: there it is left out.
+        public void Near(float metres) { bool near = metres < (_near ? 1.9f : 1.6f); if (near == _near) return; _near = near; Apply(); } bool _near;
         void Set(int level) { _level = level; _rest = 0.5f; _seen++; Apply(); }
         public void Full(int from = 0) { _level = from; Apply(); }
         /// The simple picture never smooths edges the dear way.
@@ -40,7 +42,7 @@ namespace Hadaf.Street
         {
             if (Eye) Eye.GetUniversalAdditionalCameraData().antialiasing = _smooth && _level > 0 ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.None;
             HaibaFogFeature.On = _smooth && _level < 4; if (Look != null) Look.Reflecting = _smooth && _level < 4;
-            if (Occlusion) Occlusion.SetActive(_smooth && _level < 2);
+            if (Occlusion) Occlusion.SetActive(_smooth && _level < 2 && !_near);
             if (QualitySettings.renderPipeline is UniversalRenderPipelineAsset u || (u = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset)) { u.renderScale = Scale[_level]; u.msaaSampleCount = _smooth && _level == 0 ? 2 : 1; }
         }
     }

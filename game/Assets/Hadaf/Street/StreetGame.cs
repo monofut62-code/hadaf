@@ -23,7 +23,7 @@ namespace Hadaf.Street
     public sealed class StreetGame : MonoBehaviour
     {
         public StreetView View; public StreetHud Hud; public StreetSound Sound; public Camera Cam;
-        enum Screen { Title, Play, Pause, Result, Controls, Replay, Story, Talk }
+        enum Screen { Title, Play, Pause, Result, Controls, Replay, Story, Talk, Settings, Credits }
         Screen _screen; StreetMatch _m; int _seen, _level = 1; double _acc; float _speed = 1f, _slow, _punch, _shake, _lit, _zoom, _resultWait; Vector3 _focus; StreetButtons _latched; bool _demo, _mute;
         StreetFilm _film; string _shots; float _nextShot; int _shotNo; readonly List<float> _frames = new List<float>(); Color _sky, _eq, _gr; float _sun;
 
@@ -35,14 +35,14 @@ namespace Hadaf.Street
             // Everything that casts a shadow is within 48 m: two sharp cascades instead of four over 120 m.
             var a = CommandLine.Current; _demo = a.Has("demo"); _level = Mathf.Clamp((int)a.Get("level", PlayerPrefs.GetInt("street.level", 1)), 0, 2); _shots = a.Get("shots", null); _drill = a.Has("keeper"); if (string.IsNullOrEmpty(_shots)) _shots = null; else Directory.CreateDirectory(_shots);
             if (QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) { urp.shadowDistance = 48f; urp.shadowCascadeCount = 2; urp.msaaSampleCount = 2; }
-            _minutes = PlayerPrefs.GetInt("street.minutes", 1); _full = a.Get("graphics", PlayerPrefs.GetInt("street.graphics", 1)) > 0; _light = Mathf.Clamp((int)a.Get("light", PlayerPrefs.GetInt("street.light", 0)), 0, 2); _ui = a.Get("ui", null); if (string.IsNullOrEmpty(_ui)) _ui = null; else Directory.CreateDirectory(_ui); Hud.Press = _hands.Name; _maps = a.Has("maps"); _look = new StreetLook(View.Bake, Cam); _chapter = Mathf.Clamp((int)a.Get("chapter", 0) - 1, -1, StreetRivals.Count - 1); NewMatch(); Light(); Graphics(); _story.Paint(Hud.GetComponent<UnityEngine.UIElements.UIDocument>(), Hud.Bold, View.Glass, _m.T);
+            _minutes = PlayerPrefs.GetInt("street.minutes", 1); _full = a.Get("graphics", PlayerPrefs.GetInt("street.graphics", 1)) > 0; _light = Mathf.Clamp((int)a.Get("light", PlayerPrefs.GetInt("street.light", 0)), 0, 2); _ui = a.Get("ui", null); if (string.IsNullOrEmpty(_ui)) _ui = null; else Directory.CreateDirectory(_ui); Hud.Press = _hands.Name; _maps = a.Has("maps"); _look = new StreetLook(View.Bake, Cam); _chapter = Mathf.Clamp((int)a.Get("chapter", 0) - 1, -1, StreetRivals.Count - 1); NewMatch(_shots == null && !_demo && !_drill && _chapter < 0 && _guest < 0 && !a.Has("bench")); Light(); Graphics(); _story.Paint(Hud.GetComponent<UnityEngine.UIElements.UIDocument>(), Hud.Bold, View.Glass, _m.T);
             View.Roof.Crowd.Eye = Cam; View.Roof.Crowd.Under = _look.Under;
             _pace.Eye = Cam; _pace.Occlusion = View.Occlusion; _pace.Full((int)a.Get("size", 0)); _pace.On = !a.Has("free") && !a.Has("bench") && !a.Has("film") && !a.Has("nopace");
             _screen = _shots != null || a.Has("bench") ? Screen.Play : Screen.Title;
             if (_shots != null && a.Has("film")) { Time.captureDeltaTime = 1f / StreetMatch.Hz; QualitySettings.vSyncCount = 0; _film = gameObject.AddComponent<StreetFilm>(); _film.Dir = _shots; }
             if (a.Has("padtest")) { var t = gameObject.AddComponent<StreetPadTest>(); t.Game = this; t.Report = a.Get("padtest", "padtest.txt"); }
             if (a.Has("bench") && QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset pipe) { var b = gameObject.AddComponent<StreetBench>(); b.Look = _look; b.Eye = Cam; b.People = View.Roof.Crowd; b.Sun = View.Roof.Sun; b.Pipe = pipe; b.Occlusion = View.Occlusion; }
-            _lesson = new StreetLesson(!_demo && _shots == null && _ui == null && !a.Has("padtest") && !a.Has("bench")); Debug.Log("HADAF_STREET ready");
+            StreetReport.Begin(gameObject, !_demo && _shots == null && _ui == null && !a.Has("padtest") && !a.Has("bench")); _lesson = new StreetLesson(!_demo && _shots == null && _ui == null && !a.Has("padtest") && !a.Has("bench")); Debug.Log("HADAF_STREET ready");
         }
 
         StreetLesson _lesson;
@@ -55,11 +55,12 @@ namespace Hadaf.Street
         int Place => _chapter >= 0 ? _chapter : _guest; int _guest = (int)CommandLine.Current.Get("grow", 0f) - 1, _last = -1;
         void Grow() { if (_last < 0) _last = Random.Range(0, StreetRivals.Count); _guest = _last = (_last + 1) % StreetRivals.Count; NewMatch(); Go(); }
 
-        void NewMatch()
+        /// show: nobody plays it, it is what is seen behind the first pages.
+        void NewMatch(bool show = false)
         {
-            Keep();
+            Keep(); _show = show;
             var a = CommandLine.Current; var t = new StreetTuning(); t.MatchSeconds = (int)a.Get("seconds", _minutes == 0 ? 120 : 180); t.StartHaiba = a.Get("haiba", _chapter >= 0 ? StreetRivals.Start(_chapter) : 0f); int level = _chapter >= 0 ? StreetRivals.Story + _chapter : _guest >= 0 ? StreetRivals.Growing(_level, _guest) : _level; StreetRivals.Tune(t, level);
-            ulong seed = a.Get("seed", (ulong)System.DateTime.Now.Ticks & 0xFFFFFF); _m = new StreetMatch(seed, t, !_demo); _seed = seed; _level0 = level; _seen = 0; _acc = 0; _slow = 0f; _resultWait = 0f;
+            ulong seed = a.Get("seed", (ulong)System.DateTime.Now.Ticks & 0xFFFFFF); _m = new StreetMatch(seed, t, !_demo && !show); _seed = seed; _level0 = level; _seen = 0; _acc = 0; _slow = 0f; _resultWait = 0f;
             StreetRivals.Dress(_m, level); _past = new StreetMatch(seed, t, !_demo); StreetRivals.Dress(_past, level); _tape.Clear(); _seenPast = 0; View.Hot = false; View.Against(Place); View.Bind(_m); View.Roof.Quarter(Place); View.Roof.Crowd.Gather(StreetFans.Now / 100f); _focus = Vector3.zero;
             Hud.Rival(StreetStory.Name(Place), StreetStory.SignOf(Place)); View.Kit(StreetStory.ShirtOf(Place)); HaibaCrowd.Dress(StreetStory.ShirtOf(Place) is Color worn ? worn.gamma : StreetView.Them);   // ShirtOf is linear
         }
@@ -68,7 +69,7 @@ namespace Hadaf.Street
         float _stop = CommandLine.Current.Get("stop", 0f); readonly float _crowd = CommandLine.Current.Get("crowd", 0f); readonly StreetStory _story = new StreetStory(); int _chapter = -1; bool _told, _sure; string _written;
 
         /// To the title, and out of the story if we were in it.
-        void Home() { if (Place >= 0) { _chapter = _guest = -1; NewMatch(); Light(); } Open(Screen.Title); }
+        void Home() { bool away = Place >= 0; _chapter = _guest = -1; if (!_show || away) NewMatch(true); if (away) Light(); _cut = 99f; Open(Screen.Title); }
         void Wall() { Open(Screen.Story); _row = Mathf.Min(_story.Won, StreetRivals.Count - 1); _sure = false; }
         /// What is said before a match (told: after it is won).
         void Tell(int chapter, bool told) { _guest = -1; if (_chapter != chapter) { _chapter = chapter; NewMatch(); Light(); } _told = told; Open(Screen.Talk); }
@@ -79,7 +80,7 @@ namespace Hadaf.Street
             string T(string k) => Hud.Text(k); int n = StreetRivals.Count, won = _story.Won; var rows = new (string, string)[n + (won > 0 ? 2 : 1)]; bool ok = Pick(rows.Length, out _); if (_row != n) _sure = false;
             for (int i = 0; i < n; i++) rows[i] = (T(StreetStory.Name(i)), "=" + T("street.story." + (i < won ? "won" : i == won ? "now" : "later")));
             if (won > 0) rows[n] = (T(_sure ? "street.story.sure" : "street.story.restart"), null); rows[rows.Length - 1] = (T("street.menu.back"), null);
-            Hud.Menu(T("street.story"), T(won == 0 ? "street.story.start" : won == n ? "street.story.done" : "street.story.going"), "", _row, rows);
+            Hud.Page(T("street.story"), T(won == 0 ? "street.story.start" : won == n ? "street.story.done" : "street.story.going"), "", _row, rows);
             if (_hands.Back || ok && _row == rows.Length - 1) { Home(); return; } if (!ok) return;
             if (_row < n) { if (_row <= won) Tell(_row, false); } else if (_sure) { _story.Restart(); _written = null; Wall(); } else _sure = true;
         }
@@ -119,22 +120,67 @@ namespace Hadaf.Street
 
         void Title()
         {
-            bool ok = Pick(10, out int turn); if (Hud.Locale == "ar") turn = -turn; if (ok && _row > 2 && _row < 7) turn = 1; string T(string k) => Hud.Text(k);
+            bool ok = Pick(6, out _); string T(string k) => Hud.Text(k); if (StreetReport.New != null && StreetControls.Tapped(Key.F8)) StreetReport.Open();
+            Hud.Page(T("street.title"), T("street.motto"), StreetReport.New != null ? T("street.report") : T("street.about." + About[_row]), _row, (T("street.menu.quick"), null), (T("street.menu.story"), "=" + _story.Won + " / " + StreetRivals.Count), (T("street.menu.grow"), null), (T("street.menu.settings"), null), (T("street.menu.credits"), null), (T("street.menu.quit"), null));
+            if (!ok) return; if (_row == 0) { NewMatch(); Go(); } else if (_row == 1) Wall(); else if (_row == 2) Grow(); else if (_row == 3) Open(Screen.Settings); else if (_row == 4) Open(Screen.Credits); else Application.Quit();
+        }
+        static readonly string[] About = { "quick", "story", "grow", "settings", "credits", "quit" };
+
+        /// Back to the first page, on the row it was left from.
+        void Front(int row) { Open(Screen.Title); _row = row; }
+
+        void Settings()
+        {
+            bool ok = Pick(9, out int turn); if (Hud.Locale == "ar") turn = -turn; if (ok && _row < 7) turn = 1; string T(string k) => Hud.Text(k);
             if (turn != 0) switch (_row)
             {
-                case 3: _level = (_level + turn + 3) % 3; PlayerPrefs.SetInt("street.level", _level); break;
-                case 4: _minutes = 1 - _minutes; PlayerPrefs.SetInt("street.minutes", _minutes); break;
-                case 5: _light = (_light + turn + 3) % 3; PlayerPrefs.SetInt("street.light", _light); Light(); break;
-                case 6: _full = !_full; PlayerPrefs.SetInt("street.graphics", _full ? 1 : 0); Graphics(); break;
-                case 8: Hud.ToggleLanguage(); break;
+                case 0: _level = (_level + turn + 3) % 3; PlayerPrefs.SetInt("street.level", _level); break;
+                case 1: _minutes = 1 - _minutes; PlayerPrefs.SetInt("street.minutes", _minutes); break;
+                case 2: _light = (_light + turn + 3) % 3; PlayerPrefs.SetInt("street.light", _light); Light(); break;
+                case 3: _full = !_full; PlayerPrefs.SetInt("street.graphics", _full ? 1 : 0); Graphics(); break;
+                case 4: Wide(!UnityEngine.Screen.fullScreen); break;
+                case 5: StreetSound.Loud = ok ? (StreetSound.Loud + 1) % 11 : Mathf.Clamp(StreetSound.Loud + turn, 0, 10); break;
+                case 6: Hud.ToggleLanguage(); break;
             }
-            Hud.Menu(T("street.title"), T("street.motto"), Hud.Help(), _row, (T("street.menu.quick"), null), (T("street.menu.story"), "=" + _story.Won + " / " + StreetRivals.Count), (T("street.menu.grow"), null), (T("street.menu.level"), T("street.level." + _level)), (T("street.menu.time"), _minutes == 0 ? "2:00" : "3:00"), (T("street.menu.light"), T("street.light." + _light)), (T("street.menu.graphics"), T("street.graphics." + (_full ? 1 : 0))), (T("street.menu.controls"), null), (T("street.menu.language"), T("street.menu.language.name")), (T("street.menu.quit"), null));
-            if (!ok) return; if (_row == 0) { NewMatch(); Go(); } else if (_row == 1) Wall(); else if (_row == 2) Grow(); else if (_row == 7) { _behind = Screen.Title; Open(Screen.Controls); } else if (_row == 8) Hud.ToggleLanguage(); else if (_row == 9) Application.Quit();
+            Hud.Page(T("street.menu.settings"), "", "", _row, (T("street.menu.level"), T("street.level." + _level)), (T("street.menu.time"), _minutes == 0 ? "2:00" : "3:00"), (T("street.menu.light"), T("street.light." + _light)), (T("street.menu.graphics"), T("street.graphics." + (_full ? 1 : 0))), (T("street.menu.screen"), T("street.screen." + (UnityEngine.Screen.fullScreen ? 1 : 0))),
+                (T("street.menu.sound"), StreetSound.Loud == 0 ? T("street.sound.off") : StreetSound.Loud.ToString()), (T("street.menu.language"), T("street.menu.language.name")), (T("street.menu.controls"), null), (T("street.menu.back"), null));
+            if (_hands.Back || ok && _row == 8) Front(3); else if (ok && _row == 7) { _behind = Screen.Settings; Open(Screen.Controls); }
         }
+        static void Wide(bool all) { var d = UnityEngine.Screen.currentResolution; if (all) UnityEngine.Screen.SetResolution(d.width, d.height, FullScreenMode.FullScreenWindow); else UnityEngine.Screen.SetResolution(d.width * 3 / 4, d.height * 3 / 4, FullScreenMode.Windowed); }
+
+        void Credits() { bool ok = Pick(1, out _); Hud.Page(Hud.Text("street.menu.credits"), Hud.Text("street.credits"), "", _row, (Hud.Text("street.menu.back"), null)); if (ok || _hands.Back) Front(4); }
+
+        // ------------------------------------------------------------------ behind the first pages two sides play by themselves
+        bool _show; bool Showing => _show && (_screen == Screen.Title || _screen == Screen.Settings || _screen == Screen.Credits || _screen == Screen.Controls); float _cut = 99f; int _seat; Vector3 _eye;
+        void Exhibit(float real)
+        {
+            _acc += real * Tempo; const double tick = 1.0 / StreetMatch.Hz;
+            while (_acc >= tick)
+            {
+                _acc -= tick; _m.Step(default, default); View.Capture();
+                for (; _seen < _m.Events.Count; _seen++) { var e = _m.Events[_seen]; if (e.Type == StreetEventType.Goal) View.Roof.Net(StreetView.U(e.Pos), StreetView.U(_m.Ball.Vel)); }
+            }
+            if (_m.Phase == StreetPhase.Over && (_resultWait += real) > 6f) NewMatch(true);
+        }
+
+        /// Three seats by turns, a dip into the dark between them; what is watched stands beside the list, not under it.
+        void Sit(float dt)
+        {
+            const float Long = 15f; bool cut = (_cut += dt) > Long; if (cut) { _cut = 0f; _seat = (_seat + 1) % 3; }
+            float hl = _m.HalfLength, hw = _m.HalfWidth, sway = Mathf.Sin(Time.unscaledTime * 0.13f); var ball = View.Ball.position; ball.y = 0.9f; _focus = cut ? ball : Vector3.Lerp(_focus, ball, 1f - Mathf.Exp(-dt * 2.2f)); Vector3 from; float fov;
+            switch (_seat)
+            {
+                case 0: from = new Vector3(Mathf.Clamp(_focus.x * 0.6f, -hl + 4f, hl - 4f) + sway, 2.1f, -hw - 1.5f); fov = 44f; break;
+                case 1: from = new Vector3(sway * 7f, 7.2f, -hw - 8f); fov = 40f; break;
+                default: from = new Vector3(-hl + 1f, 2.9f, sway * 2.5f); fov = 50f; break;
+            }
+            _eye = cut ? from : Vector3.Lerp(_eye, from, 1f - Mathf.Exp(-dt * 2f)); Cam.transform.SetPositionAndRotation(_eye, Aside(_eye, _focus)); Cam.fieldOfView = fov; View.Clear(_eye); Hud.Dip(Mathf.Max(1f - _cut / 0.6f, 1f - (Long - _cut) / 0.4f));
+        }
+        Quaternion Aside(Vector3 from, Vector3 at) => Quaternion.LookRotation(at - from) * Quaternion.Euler(0f, Hud.Locale == "ar" ? 11f : -11f, 0f);
 
         void Paused()
         {
-            bool ok = Pick(4, out _); string T(string k) => Hud.Text(k); Hud.Menu(T("street.paused"), Hud.Score(_m), Hud.Help(), _row, (T("street.menu.resume"), null), (T("street.menu.new"), null), (T("street.menu.controls"), null), (T("street.menu.home"), null));
+            bool ok = Pick(4, out _); string T(string k) => Hud.Text(k); Hud.Page(T("street.paused"), Hud.Score(_m), Hud.Help(), _row, (T("street.menu.resume"), null), (T("street.menu.new"), null), (T("street.menu.controls"), null), (T("street.menu.home"), null));
             if (_hands.Back || _hands.Resume) { Go(); return; } if (!ok) return; if (_row == 0) Go(); else if (_row == 1) { NewMatch(); Go(); } else if (_row == 2) { _behind = Screen.Pause; Open(Screen.Controls); } else Home();
         }
 
@@ -160,7 +206,7 @@ namespace Hadaf.Street
             else
             {
                 bool ok = Pick(n + 2, out int turn); if (turn != 0) _col = Hud.Locale == "ar" ? (turn < 0 ? 1 : 0) : (turn > 0 ? 1 : 0);
-                if (_hands.Back || ok && _row == n + 1) { Open(_behind); return; }
+                if (_hands.Back || ok && _row == n + 1) { Open(_behind); if (_behind == Screen.Settings) _row = 7; return; }
                 if (ok && _row == n) _hands.Reset(); else if (ok) _hands.Ask(_col == 1 && _row < ways ? "up" : _row < ways ? StreetControls.Ways[_row] : StreetControls.Actions[_row - ways], _col == 1);
             }
             Hud.Controls(_hands, _row, _col);
@@ -169,10 +215,12 @@ namespace Hadaf.Street
 
         void Update()
         {
-            _pace.Frame(Time.unscaledDeltaTime); float real = Mathf.Min(Time.unscaledDeltaTime, 0.1f); _hands.Begin(real); if (StreetControls.Tapped(Key.F9)) Hud.ToggleLanguage(); if (StreetControls.Tapped(Key.F10)) Application.Quit();
+            _pace.Near(View.Nearest(Cam.transform.position)); _pace.Frame(Time.unscaledDeltaTime); float real = Mathf.Min(Time.unscaledDeltaTime, 0.1f); _hands.Begin(real); if (StreetControls.Tapped(Key.F9)) Hud.ToggleLanguage(); if (StreetControls.Tapped(Key.F10)) Application.Quit();
             switch (_screen)
             {
                 case Screen.Title: Title(); break;
+                case Screen.Settings: Settings(); break;
+                case Screen.Credits: Credits(); break;
                 case Screen.Play: if (_hands.Pause && _shots == null) Open(Screen.Pause); else if (!_faces) Advance(real); break;
                 case Screen.Replay: Again(real); break;
                 case Screen.Pause: Paused(); break;
@@ -181,7 +229,8 @@ namespace Hadaf.Street
                 case Screen.Story: Chapters(); break;
                 case Screen.Talk: Talk(); break;
             }
-            bool replay = _screen == Screen.Replay; Moments(real); View.Roof.Sway(replay ? real * 0.5f : real); View.Render((float)(_acc * StreetMatch.Hz), _demo || replay ? -1 : 0, Cam, _lit); if (replay) Film(real); else Shoot(real); View.Roof.Crowd.Follow(View.Ball.position, _m.T.Length * 0.5f, real); _look.Meter(_m.Haiba, _lit, _m.T.Length * 0.5f, StreetView.Us, StreetStory.SignOf(Place), real); _look.Frame(View.Spot); if (_maps && Time.frameCount == 400) { _look.Save(_shots); ScreenCapture.CaptureScreenshot(Path.Combine(_shots, "now.png")); } if (_film) _film.Frame(_m, View); Hud.Show(_m, _screen == Screen.Play, real, replay); if (_screen == Screen.Play) _lesson.Frame(_m, _hands.Stick(), _hands.Buttons(), real); Hud.Teach(_screen == Screen.Play && _m.Phase == StreetPhase.Play ? _lesson.Line : null, _lesson.Well); Sound.Mix(_m, _screen == Screen.Play || replay, real);
+            if (Showing) Exhibit(real);
+            bool replay = _screen == Screen.Replay; Moments(real); View.Roof.Sway(replay ? real * 0.5f : real); View.Render((float)(_acc * StreetMatch.Hz), _demo || replay || _show ? -1 : 0, Cam, _lit); if (Showing) Sit(real); else { Hud.Dip(0f); if (replay) Film(real); else Shoot(real); } View.Roof.Crowd.Follow(View.Ball.position, _m.T.Length * 0.5f, real); _look.Meter(_m.Haiba, _lit, _m.T.Length * 0.5f, StreetView.Us, StreetStory.SignOf(Place), real); _look.Frame(View.Spot); if (_maps && Time.frameCount == 400) { _look.Save(_shots); ScreenCapture.CaptureScreenshot(Path.Combine(_shots, "now.png")); } if (_film) _film.Frame(_m, View); Hud.Show(_m, _screen == Screen.Play, real, replay); if (_screen == Screen.Play) _lesson.Frame(_m, _hands.Stick(), _hands.Buttons(), real); Hud.Teach(_screen == Screen.Play && _m.Phase == StreetPhase.Play ? _lesson.Line : null, _lesson.Well); Sound.Mix(_m, _screen == Screen.Play || replay, real);
             if (!_story.Keep() || _written != Hud.Locale) { _written = Hud.Locale; _story.Write(Hud.Text, _written == "ar"); }
             if (_ui != null) Tour(real);
             if (_stop > 0f && _shots != null && (_stop -= Time.unscaledDeltaTime) <= 0f) Report();                       // -stop N: the figures after N seconds, wherever the match is
@@ -244,7 +293,7 @@ namespace Hadaf.Street
         string _ui; int _step; float _wait;
         void Tour(float dt)
         {
-            if ((_wait -= dt) > 0f) return; _wait = 0.7f; string[] names = { "title_ar", "controls_ar", "ask_ar", "pause_ar", "night", "midday", "title_en", "controls_en", "story_ar", "talk_ar", "end_ar" };
+            if ((_wait -= dt) > 0f) return; _wait = 0.7f; string[] names = { "title_ar", "controls_ar", "ask_ar", "pause_ar", "night", "midday", "title_en", "controls_en", "story_ar", "talk_ar", "end_ar", "settings_ar", "credits_ar", "settings_en", "seat_en" };
             if (_step > 0 && _step <= names.Length) ScreenCapture.CaptureScreenshot(Path.Combine(_ui, names[_step - 1] + ".png")); _uiNext = _step++; StartCoroutine(Turn());
         }
         int _uiNext;
@@ -254,7 +303,7 @@ namespace Hadaf.Street
             switch (_uiNext)
             {
                 case 0: if (Hud.Locale != "ar") Hud.ToggleLanguage(); Open(Screen.Title); break; case 1: _behind = Screen.Title; Open(Screen.Controls); _row = 5; _col = 1; break; case 2: _hands.Ask("shoot", _hands.Pad != null); break; case 3: _hands.StopAsking(); Open(Screen.Pause); break;
-                case 4: _light = 1; Light(); Go(); break; case 5: _light = 2; Light(); break; case 6: _light = 0; Light(); Hud.ToggleLanguage(); Open(Screen.Title); break; case 7: Open(Screen.Controls); break; case 8: Hud.ToggleLanguage(); Wall(); break; case 9: Tell(3, false); break; case 10: Tell(4, true); break; default: Application.Quit(); break;
+                case 4: _light = 1; Light(); Go(); break; case 5: _light = 2; Light(); break; case 6: _light = 0; Light(); Hud.ToggleLanguage(); Open(Screen.Title); break; case 7: Open(Screen.Controls); break; case 8: Hud.ToggleLanguage(); Wall(); break; case 9: Tell(3, false); break; case 10: Tell(4, true); break; case 11: Home(); Open(Screen.Settings); break; case 12: Open(Screen.Credits); break; case 13: Hud.ToggleLanguage(); Open(Screen.Settings); break; case 14: Front(2); _cut = 99f; break; default: Application.Quit(); break;
             }
         }
 
@@ -352,7 +401,7 @@ namespace Hadaf.Street
             if (_screen == Screen.Talk && !_told || _out) { float w = Mathf.Sin(Time.unscaledTime * 0.10f); at = new Vector3(w * 9f, 1.2f, _m.HalfWidth + 24f); from = new Vector3(-w * 5f, 7.4f, -_m.HalfWidth + 1.5f); _focus = Vector3.zero; wall = true; }
             // The party is seen from close by, at the height of a man.
             _party = Mathf.MoveTowards(_party, goal && !wall && _m.PhaseTicks > 14 ? 1f : 0f, goal && !wall ? dt * 1.5f : 1f); if (_party > 0f) { float k = Mathf.SmoothStep(0f, 1f, _party); var man = _focus + Vector3.up * 0.95f; at = Vector3.Lerp(at, man, k); from = Vector3.Lerp(from, man + new Vector3(Mathf.Sin(Time.unscaledTime * 0.5f) * 0.7f, 0.70f, -4.7f), k); }
-            View.Clear(from, _party > 0.5f ? star : -1); from += (Vector3)(Random.insideUnitCircle * _shake * 0.5f); Cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from)); _punch = Mathf.Max(0f, _punch - dt * 2.5f); Cam.fieldOfView = 42f + 4f * _punch * _punch; if (_faces && _shots != null) Faces();
+            View.Clear(from, _party > 0.5f ? star : -1); from += (Vector3)(Random.insideUnitCircle * _shake * 0.5f); Cam.transform.SetPositionAndRotation(from, _screen == Screen.Story ? Aside(from, at) : Quaternion.LookRotation(at - from)); _punch = Mathf.Max(0f, _punch - dt * 2.5f); Cam.fieldOfView = 42f + 4f * _punch * _punch; if (_faces && _shots != null) Faces();
         }
 
         readonly bool _out = CommandLine.Current.Has("lookout"); float _party, _opened; int _swept; bool _drill; int _shooter = -1;

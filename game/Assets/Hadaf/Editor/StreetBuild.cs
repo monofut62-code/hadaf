@@ -36,17 +36,17 @@ namespace Hadaf.EditorTools
 
         public static void Build()
         {
-            int code = 1; string name = PlayerSettings.productName; var cut = PlayerSettings.GetManagedStrippingLevel(NamedBuildTarget.Standalone); bool strip = PlayerSettings.stripUnusedMeshComponents;
+            int code = 1; string name = PlayerSettings.productName, number = PlayerSettings.bundleVersion; var cut = PlayerSettings.GetManagedStrippingLevel(NamedBuildTarget.Standalone); bool strip = PlayerSettings.stripUnusedMeshComponents;
             try
             {
-                PlayerBuild.EnsurePipeline(); Pipeline(); Scene(); PlayerBuild.CopyData(); PlayerBuild.ApplyPlayerSettings(); PlayerSettings.productName = "Haiba"; PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, ManagedStrippingLevel.Medium); PlayerSettings.stripUnusedMeshComponents = true; Park();
+                PlayerBuild.EnsurePipeline(); Pipeline(); Scene(); PlayerBuild.CopyData(); PlayerBuild.ApplyPlayerSettings(); PlayerSettings.productName = "Haiba"; PlayerSettings.bundleVersion = File.ReadAllText(Path.Combine(Application.dataPath, "../../tools/installer/VERSION.txt")).Trim(); PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, ManagedStrippingLevel.Medium); PlayerSettings.stripUnusedMeshComponents = true; Park();
                 string exe = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds", "Haiba", "Haiba.exe"));
                 var s = BuildPipeline.BuildPlayer(new[] { ScenePath }, exe, BuildTarget.StandaloneWindows64, BuildOptions.None).summary;
                 Debug.Log($"HADAF_BUILD result={s.result} errors={s.totalErrors} size_mb={s.totalSize / 1048576.0:0.0} time_s={s.totalTime.TotalSeconds:0} path={exe}");
                 code = s.result == BuildResult.Succeeded ? 0 : 2;
             }
             catch (Exception e) { Debug.LogException(e); }
-            finally { PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, cut); PlayerSettings.stripUnusedMeshComponents = strip; PlayerSettings.productName = name; PlayerBuild.EnsurePipeline(); /* the classic mode's own again, and what was parked back in its place */ AssetDatabase.SaveAssets(); }
+            finally { PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, cut); PlayerSettings.stripUnusedMeshComponents = strip; PlayerSettings.productName = name; PlayerSettings.bundleVersion = number; PlayerBuild.EnsurePipeline(); /* the classic mode's own again, and what was parked back in its place */ AssetDatabase.SaveAssets(); }
             if (Application.isBatchMode) EditorApplication.Exit(code);
         }
 

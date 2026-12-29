@@ -5,7 +5,8 @@ if (-not (Test-Path "$From/Haiba.exe")) { throw "no build in $From" }
 $tmp = Join-Path $env:TEMP ("haiba-setup-" + [guid]::NewGuid().ToString("N")); New-Item -ItemType Directory $tmp | Out-Null
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"; $stub = "$tmp\stub.exe"; $zip = "$tmp\game.zip"
 $icon = @(); if (Test-Path tools/installer/haiba.ico) { $icon = "/win32icon:tools\installer\haiba.ico" }
-& $csc /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 /out:$stub /win32manifest:tools\installer\app.manifest $icon /r:System.IO.Compression.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll tools\installer\Setup.cs
+[IO.File]::WriteAllText("$tmp\Setup.cs", [IO.File]::ReadAllText((Resolve-Path tools/installer/Setup.cs).Path).Replace('"DisplayVersion", "1.0"', '"DisplayVersion", "' + (Get-Content tools/installer/VERSION.txt -Raw).Trim() + '"'))
+& $csc /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 /out:$stub /win32manifest:tools\installer\app.manifest $icon /r:System.IO.Compression.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll "$tmp\Setup.cs"
 if ($LASTEXITCODE) { throw "csc $LASTEXITCODE" }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $root = (Resolve-Path $From).Path; $z = [IO.Compression.ZipFile]::Open($zip, "Create")

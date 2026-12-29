@@ -12,10 +12,13 @@ namespace Hadaf.Street
         AudioSource _ours, _theirs, _clap, _boo; AudioClip _groan, _whistles, _wall, _body; System.Threading.Tasks.Task<StreetVoices.Set> _making;
         static bool Off => Application.isBatchMode || Hadaf.Platform.CommandLine.Current.Get("audio", "") == "off";
 
+        /// All of the sound, 0 to 10, as the player left it.
+        public static int Loud { get => Mathf.Clamp(PlayerPrefs.GetInt("street.sound", 10), 0, 10); set { if (value != Loud) PlayerPrefs.SetInt("street.sound", value); AudioListener.volume = Hadaf.Platform.CommandLine.Current.Get("audio", "") == "mute" ? 0f : value * value / 100f; } }
+
         void Awake()
         {
             if (Off) { enabled = false; return; }
-            if (Hadaf.Platform.CommandLine.Current.Get("audio", "") == "mute") AudioListener.volume = 0f;      // -audio mute: everything runs, nothing is heard
+            Loud = Loud;      // -audio mute: everything runs, nothing is heard
             AudioSource S(AudioClip c, bool loop) { var s = gameObject.AddComponent<AudioSource>(); s.playOnAwake = false; s.clip = c; s.loop = loop; s.volume = loop ? 0f : 1f; if (loop && c) s.Play(); return s; }
             _bed = S(null, true); _dense = S(null, true); _drums = S(null, true); _cheer = S(null, false); _react = S(null, false);
             for (int i = 0; i < _pool.Length; i++) _pool[i] = S(null, false);
