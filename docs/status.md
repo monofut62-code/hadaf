@@ -138,7 +138,7 @@ Last updated 2026-12-29
   - Subdivision (`tools/people/smooth.py`): an edge of a man is cut in two, twice over, where the curve through it is more than 0.45 mm off the straight line; the new points lie on the curve and the old ones stay, so faces and pictures fit as before. Body 18,234 to 42,968 triangles, head 8,018 to 10,180; far men still use the simpler shapes. It is an interpolating scheme of our own, not Catmull-Clark.
   - Cloth (`StreetCloth.cs`): hems of shirt and shorts are rings of 12 and 2 x 7 weights on threads, with springs, gravity, wind and the thighs to push them; each is a bone, so shadows and reflections follow. Sleeves do not move yet.
   - Inverse kinematics: besides the feet on the ground and the hands on the ball, the front of the foot now goes to the ball at a kick and in a run with it (`StreetView.Feet`, `CharacterAnimator.SetStep`).
-  - Motion blur: as long a shutter however long the frame, at most 1.2% of the picture, only at full size and with the full graphics (`StreetPace`).
+  - Motion blur: as long a shutter however long the frame, at most 0.5% of the picture (1.2% at first; the user asked for less), only at full size and with the full graphics (`StreetPace`).
   - `Men.fbx` is LFS-lockable: `git lfs lock` before an export.
   - Presentation only: nothing in the simulation, the AI, the physics or the controls was changed.
   - Checked 2026-12-29: .NET 321 passed, 28 skipped on purpose; Unity EditMode 31 passed, 1 skipped; pad script ALL PASS in the match (not rerun in the story). Seen by eye: men from four sides, sunset, midday, the first pages, strips of three shots, a match on the red court.
