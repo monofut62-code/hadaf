@@ -24,6 +24,7 @@ namespace Hadaf.Street
         public void Frame(float dt)
         {
             if (dt <= 0f || dt > 0.25f) return; FrameTimingManager.CaptureFrameTimings(); _spent[_level] += dt; _n[_level]++; if (dt > 0.024f) _late[_level]++; if (FrameTimingManager.GetLatestTimings(1, _t) > 0) { _gpu[_level] += _t[0].gpuFrameTime; _main[_level] += _t[0].cpuMainThreadFrameTime - _t[0].cpuMainThreadPresentWaitTime; _draw[_level] += _t[0].cpuRenderThreadFrameTime; }
+            if (Look != null) Look.Blur.intensity.value = 0.3f * Mathf.Min(1f, 0.0167f / dt);      // as long a shutter however long the frame
             if (!On) return;
             if (_rest > 0f) { _rest -= dt; return; }
             float turn = Mathf.Max(1f / 60f, 1f / (float)System.Math.Max(30.0, UnityEngine.Screen.currentResolution.refreshRateRatio.value)); _frames++; _time += dt; if (dt > turn * 1.45f) _missed++; if (_time < Window) return;
@@ -41,7 +42,7 @@ namespace Hadaf.Street
         void Apply()
         {
             if (Eye) Eye.GetUniversalAdditionalCameraData().antialiasing = _smooth && _level > 0 ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.None;
-            HaibaFogFeature.On = _smooth && _level < 4; if (Look != null) Look.Reflecting = _smooth && _level < 4;
+            HaibaFogFeature.On = _smooth && _level < 4; if (Look != null) { Look.Reflecting = _smooth && _level < 4; Look.Blur.active = _smooth && _level < 1; }
             if (Occlusion) Occlusion.SetActive(_smooth && _level < 2 && !_near);
             if (QualitySettings.renderPipeline is UniversalRenderPipelineAsset u || (u = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset)) { u.renderScale = Scale[_level]; u.msaaSampleCount = _smooth && _level == 0 ? 2 : 1; }
         }

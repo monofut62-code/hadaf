@@ -99,7 +99,7 @@ namespace Hadaf.Street
                 if (_new && head) { m.SetTexture("_BumpMap", null); if (!who.Photo) { m.SetTexture("_Photo", MenLooks.First(x => x && x.name == "Face_" + who.Head)); m.SetFloat("_Wrapped", 2f); } }
                 r.sharedMaterial = m; r.quality = SkinQuality.Bone4; r.updateWhenOffscreen = false; r.meshLodSelectionBias = -1f; r.localBounds = new Bounds(r.localBounds.center, Vector3.one * 3f); worn.Add(r);
             }
-            _skin[i] = worn.ToArray(); return c;
+            _skin[i] = worn.ToArray(); if (_new) QualitySettings.skinWeights = SkinWeights.Unlimited; _cloth[i] = _new ? new StreetCloth(c.transform, worn.First(r => r.name == "Body")) : null; return c;
         }
 
         /// The clips' ground speeds were measured on the first model: a longer leg covers more ground at the same pace.
@@ -195,9 +195,9 @@ namespace Hadaf.Street
                 float h = Mathf.LerpAngle(_hp[i] * Mathf.Rad2Deg, _hc[i] * Mathf.Rad2Deg, alpha); if (dt <= 0f && _reach[i] == 0f) _turn[i] = h; h = _turn[i] = Mathf.LerpAngle(_turn[i], h, 1f - Mathf.Exp(-dt * 22f));
                 t.localPosition += Vector3.up * Leap(s, (float)now); float fall = ((float)now - s.In) / 34f; if (fall < 1f) t.localPosition += new Vector3(0f, 1.45f * (1f - fall * fall), 1.5f * (1f - fall));     // down from the stands
                 t.localRotation = Quaternion.FromToRotation(Vector3.up, (Vector3.up + _lean[i]).normalized) * Quaternion.Euler(0f, 90f - h, 0f);
-                _poses.Pose(_m, i, s, (float)now, dt, _a[i]); Arms(i, s, (float)now, i == _m.Owner && _m.Held ? Ball.position : ball, dt); Mood(i, s, dt); _a[i].SetLook(Eyes(i, s, ball), down || s.Act == StreetAct.Stumble ? 0f : 0.85f); _a[i].Low = s.Act == StreetAct.Tackle && s.Kind == 1 || s.Act == StreetAct.Stumble; _a[i].SetVelocity(v); _a[i].Advance(dt);
+                _poses.Pose(_m, i, s, (float)now, dt, _a[i]); Arms(i, s, (float)now, i == _m.Owner && _m.Held ? Ball.position : ball, dt); Mood(i, s, dt); Feet(i, s, (float)now, ball, dt); _a[i].SetLook(Eyes(i, s, ball), down || s.Act == StreetAct.Stumble ? 0f : 0.85f); _a[i].Low = s.Act == StreetAct.Tackle && s.Kind == 1 || s.Act == StreetAct.Stumble; _a[i].SetVelocity(v); _a[i].Advance(dt);
             }
-            Limbs.Part(_p, dt); ball = Roof.Netted(ball);
+            Limbs.Part(_p, dt); for (int i = 0; i < StreetMatch.Count; i++) if (_shown[i]) _cloth[i]?.Step(dt, Breeze(i)); ball = Roof.Netted(ball);
             Ball.localPosition = ball;
             if (dt > 0f && !_m.Held)
             {
@@ -231,6 +231,25 @@ namespace Hadaf.Street
             }
             bool to = side >= 0 && _m.PassTo >= 0 && _m.Players[_m.PassTo].Side == side; _target.gameObject.SetActive(to && !on); if (to) _target.localPosition = _p[_m.PassTo].localPosition + Vector3.up * 0.02f;
         }
+
+        /// The wind on the roof: a slow breath from the sea, never quite the same.
+        static Vector3 Breeze(int i) { float t = Time.time * 0.7f + i * 1.7f; return new Vector3(0.7f + 0.8f * Mathf.Sin(t), 0f, 0.4f + 0.7f * Mathf.Sin(t * 1.37f + 2f)); }
+        readonly StreetCloth[] _cloth = new StreetCloth[StreetMatch.Count];
+
+        /// The foot goes to the ball: the one that strikes it, and in a run with it the one that swings by.
+        void Feet(int i, StreetPlayer p, float tick, Vector3 ball, float dt)
+        {
+            var a = _a[i]; bool kick = (p.Act == StreetAct.Pass || p.Act == StreetAct.Shoot) && !_m.Held && Mathf.Abs(tick - p.ActHit) < 9f, own = _m.Owner == i && !_m.Held && p.Act == StreetAct.None && _m.Phase == StreetPhase.Play; float size = _m.Ball.Radius * 1.3f; int best = -1; float want = 0f;
+            if ((kick || own) && ball.y < 0.6f)
+            {
+                float l = (a.Toe(0) - ball).magnitude, r = (a.Toe(1) - ball).magnitude; best = _foot[i] >= 0 && (kick || Mathf.Abs(l - r) < 0.12f) ? _foot[i] : l < r ? 0 : 1; float d = best == 0 ? l : r;
+                // Near enough already, or it would be a leg pulled out of its swing.
+                want = kick ? Mathf.SmoothStep(0f, 1f, 1f - Mathf.Abs(tick - p.ActHit) / 9f) * Mathf.InverseLerp(0.75f, 0.45f, d) : 0.75f * Mathf.InverseLerp(0.42f, 0.24f, d);
+                if (want > 0f && !(kick && tick > p.ActHit + 1f)) { var back = _p[i].position + _p[i].right * (best == 0 ? -0.1f : 0.1f) - ball; back.y = 0f; _strike[i] = Quaternion.Inverse(_p[i].rotation) * (ball + back.normalized * (size + 0.035f) - _p[i].position); _strike[i].y = Mathf.Max(0.05f, ball.y - 0.03f); }
+            }
+            _foot[i] = best; for (int s = 0; s < 2; s++) { int k = i * 2 + s; _step[k] = Mathf.MoveTowards(_step[k], s == best ? want : 0f, dt * 11f); a.SetStep(s, _p[i].position + _p[i].rotation * _strike[i], _step[k]); }
+        }
+        readonly int[] _foot = Enumerable.Repeat(-1, StreetMatch.Count).ToArray(); readonly float[] _step = new float[StreetMatch.Count * 2]; readonly Vector3[] _strike = new Vector3[StreetMatch.Count];
 
         /// Shoulder to shoulder he puts his weight against the other man.
         Vector3 Against(int i, StreetPlayer p)

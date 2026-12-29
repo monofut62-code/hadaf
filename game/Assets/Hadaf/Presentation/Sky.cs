@@ -15,12 +15,12 @@ namespace Hadaf.Presentation
         const int Seg = 64, Rings = 20, TexW = 1024, TexH = 256;
         const float MinElev = -10f;
 
-        public static GameObject Build(Transform parent, string preset, Vector3 sunDir, Shader unlit)
+        public static GameObject Build(Transform parent, string preset, Vector3 sunDir, Shader unlit, System.Func<Vector3, Color> air = null)
         {
             var go = new GameObject("Sky");
             go.transform.SetParent(parent, false);
             var mesh = Dome();
-            var tex = Paint(preset, sunDir.normalized);
+            var tex = Paint(preset, sunDir.normalized, air);
             var mat = new Material(unlit) { name = "Sky" };
             mat.SetTexture("_BaseMap", tex); mat.SetColor("_BaseColor", Color.white);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -66,7 +66,7 @@ namespace Hadaf.Presentation
             return s / (1f - Mathf.Pow(0.5f, oct));
         }
 
-        static Texture2D Paint(string preset, Vector3 sun)
+        static Texture2D Paint(string preset, Vector3 sun, System.Func<Vector3, Color> air)
         {
             var px = new Color[TexW * TexH];
             var rnd = new System.Random(2026);
@@ -84,7 +84,11 @@ namespace Hadaf.Presentation
                     float h = Mathf.Clamp01(d.y);
                     Color c = h < 0.25f ? Color.Lerp(horizon, mid, h / 0.25f) : Color.Lerp(mid, zenith, Mathf.Pow((h - 0.25f) / 0.75f, 0.7f));
                     float toSun = Mathf.Max(0f, Vector3.Dot(d, sun));
-                    if (evening)
+                    if (air != null)      // worked out from what air does with light (HaibaAir.cs); here only the disc of the sun
+                    {
+                        c = air(d); if (!night) c += (evening ? new Color(1f, 0.78f, 0.45f) : new Color(1f, 0.97f, 0.9f)) * (Mathf.Pow(toSun, 1500f) * 3f);
+                    }
+                    else if (evening)
                     {
                         // the horizon glows hotter toward the sun, fading round the sky
                         float glow = Mathf.Pow(toSun, 6f) * (1f - h);
@@ -115,7 +119,7 @@ namespace Hadaf.Presentation
                         c += new Color(0.10f, 0.09f, 0.08f) * Mathf.Pow(1f - h, 10f);          // stadium light haze
                         if (d.y > 0.12f && rnd.NextDouble() < 0.0016) c += Color.white * (0.4f + 0.6f * (float)rnd.NextDouble());
                     }
-                    if (d.y < 0f) c *= 0.85f;
+                    if (d.y < 0f && air == null) c *= 0.85f;
                     px[y * TexW + x] = c;
                 }
             }

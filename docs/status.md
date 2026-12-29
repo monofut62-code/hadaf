@@ -132,6 +132,17 @@ Last updated 2026-12-29
   - The striped shadow on necks was the ambient occlusion drawn at a third of the size: it is left out when the camera is within 1.6 m of a head (`StreetPace.Near`).
   - Checked: pad script ALL PASS in the match (with the settings, the sound and a mouse) and in the story; every page looked at in both languages; full check 2026-12-29: .NET 321 passed, 28 skipped, Unity EditMode 31 passed, 1 skipped. Full screen or window was not switched in a run, because test runs stay out of sight.
   - Before going public: the licence of the three face pictures (they are not in the shared build), the name (a known television series is called the same; no game found in a quick search), Mixamo's full terms (its FAQ allows games), the itch.io page.
+- **Part 20, ten techniques the user asked for** (2026-12-29): instancing, PBR materials, subdivision surface, inverse kinematics, cloth simulation, subsurface scattering, Rayleigh scattering, volumetric light, motion blur, ACES.
+  - Already there, checked in the code and left as they were: instancing (`HaibaMany`, `HaibaCrowd`), PBR materials, light under the skin (`HaibaPlayer.shader`), volumetric light (`HaibaFog.shader`), ACES, and the simulated goal net.
+  - Rayleigh scattering (`Look/HaibaAir.cs`): the colour of the sky is worked out from air, dust and ozone for the place of the sun (14 steps along each ray, 6 towards the sun, one small table an hour). Clouds, stars and the classic mode's sky stay painted. Distant houses fade towards the same horizon, and `HaibaFog.shader` adds the blue of the air itself. Sunset is exaggerated on purpose: more ozone and dust than in nature, for the violet.
+  - Subdivision (`tools/people/smooth.py`): an edge of a man is cut in two, twice over, where the curve through it is more than 0.45 mm off the straight line; the new points lie on the curve and the old ones stay, so faces and pictures fit as before. Body 18,234 to 42,968 triangles, head 8,018 to 10,180; far men still use the simpler shapes. It is an interpolating scheme of our own, not Catmull-Clark.
+  - Cloth (`StreetCloth.cs`): hems of shirt and shorts are rings of 12 and 2 x 7 weights on threads, with springs, gravity, wind and the thighs to push them; each is a bone, so shadows and reflections follow. Sleeves do not move yet.
+  - Inverse kinematics: besides the feet on the ground and the hands on the ball, the front of the foot now goes to the ball at a kick and in a run with it (`StreetView.Feet`, `CharacterAnimator.SetStep`).
+  - Motion blur: as long a shutter however long the frame, at most 1.2% of the picture, only at full size and with the full graphics (`StreetPace`).
+  - `Men.fbx` is LFS-lockable: `git lfs lock` before an export.
+  - Presentation only: nothing in the simulation, the AI, the physics or the controls was changed.
+  - Checked 2026-12-29: .NET 321 passed, 28 skipped on purpose; Unity EditMode 31 passed, 1 skipped; pad script ALL PASS in the match (not rerun in the story). Seen by eye: men from four sides, sunset, midday, the first pages, strips of three shots, a match on the red court.
+  - Speed at 1600x900, full graphics: 17.2 ms a frame (16.7 to 16.9 before). Later runs gave 18.0 and 19.1 ms while other programs kept the computer at 85 to 100%, so a clean measurement is still to be made. Motion blur by itself made no measurable difference.
 
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.

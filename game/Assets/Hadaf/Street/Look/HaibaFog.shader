@@ -8,6 +8,7 @@ Shader "Hidden/Haiba/Fog"
         HLSLINCLUDE
         #include "HaibaCommon.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+        float4 _HaibaAir;                                // the sun's colour after the air it came through, and how much of the air itself is seen
         float4 _HaibaFog, _HaibaFogSize;               // x density at the floor, y how fast it thins with height, z forward scattering, w reach; the small picture's size
         float4 _HaibaBeamAt[3], _HaibaBeamWay[3], _HaibaBeamColour[3];      // where, way it points and cosine of its half angle, colour
         TEXTURE2D_X(_HaibaFogTex); SAMPLER(sampler_HaibaFogTex);
@@ -27,7 +28,7 @@ Shader "Hidden/Haiba/Fog"
             {
                 float raw = SampleSceneDepth(i.uv); float3 end = ComputeWorldSpacePosition(i.uv, raw, UNITY_MATRIX_I_VP), eye = GetCameraPositionWS(), way = end - eye; float far = length(way); way /= far; far = min(far, _HaibaFog.w);
                 Light l = GetMainLight(); float g = _HaibaFog.z, c = dot(way, l.direction), phase = (1 - g * g) / pow(max(1 + g * g - 2 * g * c, 1e-3), 1.5) * 0.25; float3 sky = SampleSH(float3(0, 1, 0)) * 0.30;
-                float step = far / STEPS, at = step * InterleavedGradientNoise(i.cs.xy, 0), through = 1; float3 sum = 0;
+                float step = far / STEPS, noise = InterleavedGradientNoise(i.cs.xy, 0), at = step * (raw == UNITY_RAW_FAR_CLIP_VALUE ? lerp(0.5, noise, 0.2) : noise), through = 1; float3 sum = 0;
                 [loop] for (int k = 0; k < STEPS; k++, at += step)
                 {
                     float3 p = eye + way * at; float2 drift = p.xz * 0.055 + float2(_Time.y * 0.012, p.y * 0.05); float mist = 0.35 + 1.5 * smoothstep(0.35, 0.75, SAMPLE_TEXTURE2D_LOD(_HaibaClouds, sampler_trilinear_repeat_aniso4, drift, 1).r);
@@ -35,6 +36,9 @@ Shader "Hidden/Haiba/Fog"
                     [unroll] for (int b = 0; b < 3; b++) { float3 q = p - _HaibaBeamAt[b].xyz; float r2 = dot(q, q), cone = dot(q * rsqrt(r2), _HaibaBeamWay[b].xyz); light += _HaibaBeamColour[b].rgb * (smoothstep(_HaibaBeamWay[b].w, lerp(_HaibaBeamWay[b].w, 1, 0.6), cone) / (6 + r2)); }
                     float cut = exp(-dense * step); sum += light * (through * (1 - cut)); through *= cut;
                 }
+                // The air itself, beyond the mist: blue is scattered most (Rayleigh), forward and back more than sideways, so what is far turns bluish away from the sun and gold towards it.
+                float whole = raw == UNITY_RAW_FAR_CLIP_VALUE ? 0 : min(length(end - eye), 220); float3 air = float3(5.8, 13.5, 33.1) * (_HaibaAir.w * 6.5e-5), kept = exp(-air * whole), lit = l.color * _HaibaAir.rgb * (0.75 * (1 + c * c)) * 0.42 + sky * 1.6;
+                sum += through * lit * (1 - kept); through *= dot(kept, float3(0.3, 0.59, 0.11));
                 Out o; o.haze = float4(sum, 1 - through); o.far = LinearEyeDepth(raw, _ZBufferParams); return o;
             }
             ENDHLSL

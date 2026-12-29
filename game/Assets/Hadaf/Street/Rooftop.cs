@@ -112,7 +112,7 @@ namespace Hadaf.Street
         /// 0 sunset, 1 night under the floodlights, 2 midday.
         public void Light(int kind)
         {
-            if (kind == _kind) return; _kind = kind; if (_sky) Object.Destroy(_sky); var sun = kind == 1 ? new Vector3(0.3f, 0.5f, 0.6f) : new Vector3(-0.8f, 0.25f, 0.5f); _sky = Sky.Build(_root, kind == 1 ? "night" : kind == 2 ? "day" : "evening", sun, _unlit);
+            if (kind == _kind) return; _kind = kind; if (_sky) Object.Destroy(_sky); var sun = kind == 1 ? new Vector3(0.3f, 0.5f, 0.6f) : kind == 2 ? new Vector3(-0.55f, 0.95f, 0.35f) : new Vector3(-0.8f, 0.033f, 0.5f); var air = _air[kind] ??= new HaibaAir(sun, kind == 1 ? 0.8f : kind == 2 ? 0.8f : 4f, kind == 1 ? 0.03f : kind == 2 ? 1.0f : 2.6f, kind == 0); _sky = Sky.Build(_root, kind == 1 ? "night" : kind == 2 ? "day" : "evening", sun, _unlit, air.At);
             void Set(Color c, float power, float down, float round, Color top, Color middle, Color ground, Color fog, float from, float to)
             {
                 Sun.color = c; Sun.intensity = power; Sun.transform.rotation = Quaternion.Euler(down, round, 0f); RenderSettings.ambientSkyColor = top; RenderSettings.ambientEquatorColor = middle; RenderSettings.ambientGroundColor = ground; RenderSettings.fogColor = fog; RenderSettings.fogStartDistance = from; RenderSettings.fogEndDistance = to;
@@ -120,10 +120,12 @@ namespace Hadaf.Street
             if (kind == 1) Set(new Color(0.95f, 0.96f, 1f), 1.0f, 58f, 24f, new Color(0.26f, 0.28f, 0.40f), new Color(0.29f, 0.27f, 0.33f), new Color(0.11f, 0.10f, 0.12f), new Color(0.07f, 0.08f, 0.15f), 30f, 130f);
             else if (kind == 2) Set(new Color(1f, 0.95f, 0.86f), 1.30f, 54f, 38f, new Color(0.46f, 0.52f, 0.62f), new Color(0.42f, 0.42f, 0.42f), new Color(0.24f, 0.22f, 0.20f), new Color(0.74f, 0.82f, 0.90f), 55f, 230f);
             else Set(new Color(1f, 0.80f, 0.58f), 1.55f, 34f, 52f, new Color(0.66f, 0.64f, 0.78f), new Color(0.66f, 0.55f, 0.52f), new Color(0.26f, 0.22f, 0.22f), new Color(0.86f, 0.60f, 0.48f), 45f, 190f);
+            // Far houses fade into the sky behind them; the haze between is told the colour of light that came through the air (HaibaFog.shader).
+            RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, air.Horizon, 0.55f); Shader.SetGlobalVector("_HaibaAir", new Vector4(air.Sun.r, air.Sun.g, air.Sun.b, kind == 1 ? 0.25f : kind == 2 ? 0.8f : 1f));
             if (_lamps == null) { _lamps = new GameObject("Lamps"); _lamps.transform.SetParent(_root, false); var pole = Lit(new Color(0.22f, 0.23f, 0.26f), 0.4f); var glow = Flat(new Color(5f, 5.3f, 6f)); foreach (float s in new[] { -1f, 1f }) { Lamp(s * (HL - 5f), pole, glow, s); } }
             _lamps.SetActive(kind == 1);
         }
-        int _kind = -1; GameObject _sky, _lamps;
+        readonly HaibaAir[] _air = new HaibaAir[3]; int _kind = -1; GameObject _sky, _lamps;
 
         /// A floodlight on a mast behind the crowd, and the pool of light it throws.
         void Lamp(float x, Material pole, Material glow, float s)
