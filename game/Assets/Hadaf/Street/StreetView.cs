@@ -60,11 +60,16 @@ namespace Hadaf.Street
         public void Against(int chapter) { if (Roof != null && chapter != _against) Men(5, chapter); _start = chapter; }
         int _start = -1, _line = StreetMen.First;
         /// The four of ours who play. Before Bind.
-        public void Ours(int line) { int was = _line; _line = line; if (Roof != null) for (int s = 0; s < StreetMen.Slots; s++) if (StreetMen.At(was, s) != StreetMen.At(line, s)) Men(1 + s, _against, 2 + s); }
+        public void Ours(int line) { int was = _line; _line = line; if (Roof != null) { if (((was ^ line) & StreetMen.Keeper) != 0) Men(0, _against, 1); for (int s = 0; s < StreetMen.Slots; s++) if (StreetMen.At(was, s) != StreetMen.At(line, s)) Men(1 + s, _against, 2 + s); } }
+        Color _ball = StreetPrizes.Paint[0]; Material _leather; GameObject _cup;
+        /// The ball he has chosen.
+        public void Leather(Color c) { _ball = c; if (_leather) _leather.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 0.46f)); }
+        /// The cup stands on the ground beside whoever won it. Null: put away.
+        public void Cup(Vector3? at) { if (!_cup) { if (at == null) return; _cup = StreetPrizes.Trophy(Looks[0], transform); } _cup.SetActive(at != null); if (at is Vector3 p) { _cup.transform.position = p; _cup.transform.rotation = Quaternion.Euler(0f, 12f, 0f); } }
 
         void Men(int from, int chapter, int to = StreetMatch.Count)
         {
-            if (from == 0) chapter = _start; _against = chapter;
+            if (from == 0 && to == StreetMatch.Count) chapter = _start; _against = chapter;
             for (int i = from; i < to; i++)
             {
                 if (_p[i]) { foreach (var r in _skin[i]) { if (r.name != "Body") Destroy(r.sharedMesh); Destroy(r.sharedMaterial); } _p[i].gameObject.SetActive(false); Destroy(_p[i].gameObject); }
@@ -116,7 +121,7 @@ namespace Hadaf.Street
         {
             var b = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(b.GetComponent<Collider>()); b.name = "Ball"; Ball = b.transform; Ball.SetParent(transform, false);
             Ball.localScale = Vector3.one * (_m.Ball.Radius * 2f * 1.3f);                        // drawn a little larger than it is, to be followed easily
-            var mat = new Material(Looks[0]); mat.SetColor("_BaseColor", new Color(1.2f, 1.2f, 1.2f, 0.46f)); mat.SetTexture("_BumpMap", null); mat.SetFloat("_Skin", 0f); mat.SetFloat("_GrainTile", 5f); mat.SetFloat("_Rim", 0.5f); mat.SetTexture("_BaseMap", MatchView.BallTexture()); b.GetComponent<Renderer>().sharedMaterial = mat;
+            var mat = new Material(Looks[0]); _leather = mat; mat.SetColor("_BaseColor", new Color(_ball.r, _ball.g, _ball.b, 0.46f)); mat.SetTexture("_BumpMap", null); mat.SetFloat("_Skin", 0f); mat.SetFloat("_GrainTile", 5f); mat.SetFloat("_Rim", 0.5f); mat.SetTexture("_BaseMap", MatchView.BallTexture()); b.GetComponent<Renderer>().sharedMaterial = mat;
             var t = new GameObject("Trail"); t.transform.SetParent(transform, false); _trail = t.AddComponent<TrailRenderer>();
             _trail.time = 0.22f; _trail.widthCurve = AnimationCurve.Linear(0f, 0.26f, 1f, 0f); _trail.minVertexDistance = 0.08f; _trail.shadowCastingMode = ShadowCastingMode.Off;
             _trail.sharedMaterial = new Material(Glass); _trail.sharedMaterial.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.45f));
@@ -230,7 +235,7 @@ namespace Hadaf.Street
             }
             else { _inHands = 0f; _hug = 0f; }
             _trail.transform.position = Ball.position; _trail.emitting = _m.Owner < 0 && _m.Ball.Vel.Length > 8f; if (_m.Owner >= 0) Hot = false; _trail.time = Hot ? 0.42f : 0.22f; if (Hot && dt > 0f && Random.value < dt * 60f) Sparks(Ball.position, 1);
-            _trail.sharedMaterial.SetColor("_BaseColor", Hot || lit > 0f ? new Color(2.6f, 1.1f, 0.25f, 0.85f) : new Color(1f, 1f, 1f, 0.45f));
+            _trail.sharedMaterial.SetColor("_BaseColor", Hot || lit > 0f ? new Color(2.6f, 1.1f, 0.25f, 0.85f) : new Color(_ball.r / 1.2f, _ball.g / 1.2f, _ball.b / 1.2f, 0.45f));
             _spot.transform.localPosition = Vector3.Lerp(_spot.transform.localPosition, new Vector3(Ball.position.x, 13f, Ball.position.z), 1f - Mathf.Exp(-dt * 6f)); _spot.intensity = lit * 300f; _spot.enabled = lit > 0.001f; _spot.color = _m.LitSide == 1 ? new Color(1f, 0.55f, 0.5f) : new Color(1f, 0.88f, 0.55f);
 
             for (int h = 0; h < 2; h++)

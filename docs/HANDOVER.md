@@ -50,7 +50,7 @@ Inside the project:
 
 - M0 to M5 are closed and tagged (`m0` to `m5`). `main` is pushed; the last code commit is `99d9cf0` (M5 P11).
 - Last full check, 2026-12-15: .NET 289 passed, 25 skipped on purpose; Unity EditMode 31 passed; every player script passed.
-- Last full check of branch `haiba-prototype`, 2026-12-31 (part 24: strengths and the line-up): .NET 334 passed, 29 skipped on purpose; Unity EditMode 31 passed, 1 skipped; classic match with characters passed with matching replays (before the new men; the classic mode does not use them); pad script ALL PASS in the match for one, for two (`-two`), for the dodges (`-tricks`) and in the story. A build to give away is made with `HAIBA_SHARE=1` (no faces from pictures), then `tools/installer/make.ps1`.
+- Last full check of branch `haiba-prototype`, 2026-12-31 (part 25: the neighbourhood cup): .NET 338 passed, 29 skipped on purpose; Unity EditMode 31 passed, 1 skipped; classic match with characters passed with matching replays (before the new men; the classic mode does not use them); pad script ALL PASS in the match for one, for two (`-two`), for the dodges (`-tricks`), for the cup (`-cup`) and in the story. A build to give away is made with `HAIBA_SHARE=1` (no faces from pictures), then `tools/installer/make.ps1`.
 - Never open the game on the user's screen for a test: `tools/ci/hidden.ps1` runs it out of sight and silent.
 - **No human has played the M5 build.** Everything about M5 rests on automatic tests and on pictures Claude looked at.
 - The game has: friendly matches, cups and groups, leagues, penalty shootout, four training drills, settings, automatic saves, credits, all in Arabic and English.

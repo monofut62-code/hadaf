@@ -103,12 +103,17 @@ namespace Hadaf.Street
 
         /// Whom we meet outside the story: one from each of them, in the red.
         static readonly (int, int)[] Any = { (5, 0), (3, 2), (1, 2), (2, 1), (4, 4) };
-        /// Which of ours a player 0-4 is, by the line-up (StreetMen).
-        static int Ours(int player, int line) => player == 0 ? 0 : 1 + StreetMen.At(line, player - 1);
+        /// Which man of which team a player 0-4 is, by the line-up (StreetMen): one of ours, or a star who has joined.
+        static (int, int) Ours(int player, int line) => player == 0 ? (line & StreetMen.Keeper) != 0 ? Star(3) : (0, 0) : Who(StreetMen.At(line, player - 1));
+        static (int, int) Star(int c) => (c + 1, StreetRivals.Star[c]);
+        static (int, int) Who(int man) => man < StreetMen.Bench ? (0, 1 + man) : Star(StreetMen.From(man));
+        /// The name of one of those we may choose from (StreetMen), or of a neighbourhood's star.
+        public static string NameOf(int man) { var (t, n) = Who(man); return $"street.man.{t}.{n}"; }
+        public static string NameOfStar(int c) { var (t, n) = Star(c); return $"street.man.{t}.{n}"; }
         /// Player 0-9 of a match against a chapter (-1: outside the story).
-        public static Man Of(int player, int chapter, int line) => player < 5 ? Teams[0][Ours(player, line)] : chapter < 0 ? Teams[Any[player - 5].Item1][Any[player - 5].Item2] : Teams[chapter + 1][player - 5];
+        public static Man Of(int player, int chapter, int line) => player < 5 ? Teams[Ours(player, line).Item1][Ours(player, line).Item2] : chapter < 0 ? Teams[Any[player - 5].Item1][Any[player - 5].Item2] : Teams[chapter + 1][player - 5];
         /// The key of his name in the tables of words.
-        public static string Name(int player, int chapter, int line) { var (t, n) = player < 5 ? (0, Ours(player, line)) : chapter < 0 ? Any[player - 5] : (chapter + 1, player - 5); return $"street.man.{t}.{n}"; }
+        public static string Name(int player, int chapter, int line) { var (t, n) = player < 5 ? Ours(player, line) : chapter < 0 ? Any[player - 5] : (chapter + 1, player - 5); return $"street.man.{t}.{n}"; }
 
         // ------------------------------------------------------------------ the shape of a head
         static float Sq(float a) => a * a;

@@ -14,11 +14,11 @@ namespace Hadaf.Sim.Tests
             var r = new System.Random(1); int line = StreetMen.First;
             for (int i = 0; i < 500; i++)
             {
-                int slot = r.Next(4), man = r.Next(8); line = StreetMen.Put(line, slot, man); Assert.True(StreetMen.Good(line)); Assert.AreEqual(man, StreetMen.At(line, slot));
+                int slot = r.Next(4), man = r.Next(12); if (r.Next(5) == 0) line ^= StreetMen.Keeper; line = StreetMen.Put(line, slot, man); Assert.True(StreetMen.Good(line)); Assert.AreEqual(man, StreetMen.At(line, slot));
                 foreach (int level in new[] { 0, 2, StreetRivals.Story + 4, StreetRivals.Growing(1, 4), StreetRivals.Growing(2, 0) & ~64 })
                 {
                     var a = new StreetMatch(1); StreetRivals.Dress(a, level); var b = new StreetMatch(1); StreetRivals.Dress(b, StreetRivals.With(level, line)); Assert.AreEqual(a.Ai[1], b.Ai[1]);
-                    for (int s = 0; s < 4; s++) Assert.AreEqual(StreetMen.Gift(StreetMen.Of(StreetMen.At(line, s))), b.Players[1 + s].Gift);
+                    for (int s = 0; s < 4; s++) Assert.AreEqual(StreetMen.GiftOf(StreetMen.At(line, s)), b.Players[1 + s].Gift); Assert.AreEqual((line & StreetMen.Keeper) != 0, b.Players[0].Gift.Reach > 0f);
                     for (int p = 5; p < 10; p++) Assert.AreEqual(a.Players[p].Gift, b.Players[p].Gift, "the others are what they were");
                     Assert.AreEqual(StreetRivals.Tune(new StreetTuning(), level).Grow, StreetRivals.Tune(new StreetTuning(), StreetRivals.With(level, line)).Grow);
                 }

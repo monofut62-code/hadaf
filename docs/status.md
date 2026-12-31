@@ -169,6 +169,13 @@ Last updated 2026-12-31
   - Balance over 240 matches a line-up at normal: from 54 of 100 won (dribblers and shooters) to 72 (defenders and shooters), 62 when all are alike. The scripted person dodges little, so dribblers may be worth more to a real one.
   - The line-up is part of the level number, so kept matches and replays stay true; older kept matches still play.
   - Checks: `StreetMenTests`; `-line N` for pictures. Checked 2026-12-31: .NET 334 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; pad scripts ALL PASS for one, two, the story and the dodges; pages, the four new men and a match looked at. No real person has played it yet.
+- **Part 25, the neighbourhood cup and what it brings** (2026-12-31), the fourth step of the plan the user approved:
+  - Six neighbourhoods (`StreetCup.cs`): three ties, the three winners and the best of the beaten, then a final. The others' results are drawn, the stronger the likelier. Rounds are played one level below the chosen one, at it, and one above. A draw is played again. The first we meet is one not beaten in a cup yet, while there is any.
+  - Beating a neighbourhood brings its star to our bench, once: four outfield men and the Citadel's keeper. A star is as good as others of his kind without their weak side, and does not play against his own; one of ours stands in for him (`StreetMen.Against`). Each cup won brings another ball (gold, fire, sea, rose), chosen on the line-up page.
+  - Leaving a cup match counts as a defeat, after asking once more. The cup is kept after every match (`street.cup`, `street.stars`, `street.cups`, `street.ball`), so it can be left between matches and taken up again. Closing the program in the middle of a match costs nothing.
+  - A gold cup made in code stands beside the winners after a final.
+  - Balance: the scripted ordinary person won 30 of 60 cups at easy and 11 of 60 at normal with our first four; 36 and 12 with every star, so the stars help little in its hands.
+  - Checks: `StreetCupTests`; `-padtest FILE -cup -seconds 4` (a cup won, a new one left in the middle); `-stars 0..31 -cups N` for pictures. Checked 2026-12-31: .NET 338 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; pad scripts ALL PASS for the cup, one, two, the story and the dodges; pages and the cup looked at. No real person has played it yet.
 
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.

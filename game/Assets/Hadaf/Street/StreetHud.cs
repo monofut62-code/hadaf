@@ -91,6 +91,10 @@ namespace Hadaf.Street
         public void Say(string line) { _teachKey = null; _teachText = line; _teach.style.display = line == null ? DisplayStyle.None : DisplayStyle.Flex; if (line == null) return; if (_teach.text != line) _teach.text = line; _teach.style.color = Paper; }
         /// "Player 2: keyboard", in his colour.
         public string Who(int n, string with, Color c) => $"<color=#{ColorUtility.ToHtmlStringRGB(c)}>{(n == 1 ? "\u25BC" : "\u25BC\u25BC")} {Player(n)}</color>  {Bidi.Isolate(with)}";
+        /// One tie of the cup: "The Sea 3 - 1 The Market", each figure beside its own side in both ways of writing.
+        public string Tie(string a, int ga, string b, int gb) => ga < 0 ? a + "  -  " + b : $"{a}  {Bidi.Isolate(ga.ToString())} - {Bidi.Isolate(gb.ToString())}  {b}";
+        public string Fill(string key, string name) => _loc.Format(key, ("name", Bidi.Isolate(name)));
+        public string Prizes(int stars, int cups) => _loc.Format("street.cup.prizes", ("stars", stars), ("cups", cups));
         /// A sentence with somebody's name in it.
         public string Named(string key, string name) => _loc.Format(key, ("name", Bidi.Isolate(_loc.Get(name))));
         public void Pop(string key, Color c, float life = 1.1f, string name = null) { _popKey = key; _popText = name == null ? _loc.Get(key) : Named(key, name); _popColour = c; _popAge = 0f; _popLife = life; }
