@@ -146,6 +146,15 @@ Last updated 2026-12-31
 - **Part 21, part 20 taken out at the user's request** (2026-12-31): the worked-out sky, cloth, foot to the ball, rounder men and motion blur are gone; `game/` and `tools/` are as in part 19 (`c84880c`). The work stays in git: `640fa33` and `569475a`.
   - Still in, because they are older than part 20: instancing, PBR materials, light under the skin, volumetric light, ACES. The user named them too; asked whether to take them out as well.
   - Checked: .NET 321 passed, 28 skipped on purpose; Unity EditMode 31 passed, 1 skipped; pad script ALL PASS in the match; a match looked at. 12.2 ms a frame at 1600x900 on a quiet computer (part 20 was only measured on a busy one, so the two do not compare).
+- **Part 22, two people on one computer** (2026-12-31), the first step of the plan the user approved. First page, "Two players":
+  - Against each other; the same one on one and growing; together against the computer. The court and the rival change from match to match. No gifts and equal sides when they play each other; the level counts only for the match together.
+  - Simulation: `StreetMatch` now thinks in two pairs of hands (`Controlled`, `SideOf`, `HandOf`), not in one person a side. Together, a ball that comes to a man nobody holds falls to whoever played it, else to the nearer of the two; the two never hold the same man. Matches of one person are the same to the last bit as before (28 kinds and seeds printed before and after).
+  - Hands: a pad and the keyboard, or two pads (`StreetControls`, each with his own; two pads of one make share their buttons). Each man's own marks: one arrow head or two. Either may pause; a pad pulled out stops the match. Two on one keyboard is not possible.
+  - A match between two does not move the crowd and is not kept as last-match.haiba.
+  - Scripted people, 60 matches against each other: 27-33 won, 2.5-2.4 goals. Together on normal, 24 matches: 6 won, 3.8-5.1; two poor scripts, so it says little about two friends.
+  - Checks: `StreetTwoTests`; `-padtest FILE -two -seconds 14` (two made-up pads, then a pad and the keyboard).
+  - Found by that script and mended: a start button still held when the pads changed hands counted as pressed again, so a pause ended or began by itself.
+  - Checked 2026-12-31: .NET 328 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; pad script ALL PASS for one, for two and in the story; pages and matches looked at. Two real people have not played it yet.
 
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.

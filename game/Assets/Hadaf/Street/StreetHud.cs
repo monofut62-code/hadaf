@@ -30,7 +30,12 @@ namespace Hadaf.Street
         public void ToggleLanguage() { SetLanguage(Locale == "ar" ? "en" : "ar"); PlayerPrefs.SetString("street.lang", Locale); Names(); }
         /// Who we play, and the colour of his side of the bar.
         public void Rival(string key, Color c) { _themKey = key; _themColour = c; if (_sThem == null) return; /* not built yet: Build does it */ _sThem.style.color = Color.Lerp(c, Color.white, 0.3f); Names(); } string _themKey = "street.them"; Color _themColour = StreetView.Them;
-        void Names() { _next = -1; _us.text = _loc.Get("street.us"); _them.text = _loc.Get(_themKey); _meter.text = _loc.Get("street.meter"); _lit.text = _loc.Get("street.lit"); foreach (var l in _words) l.languageDirection = Locale == "ar" ? LanguageDirection.RTL : LanguageDirection.LTR; }
+        /// Two people against each other: they stand over the score by number, and what is said is said to both.
+        public bool Versus { get => _versus; set { _versus = value; if (_us != null) Names(); } } bool _versus;
+        /// What to press to light a side's haiba, when two play.
+        public System.Func<int, string> Light;
+        public string Player(int n) => _loc.Format("street.two.player", ("n", n));
+        void Names() { _next = -1; _us.text = _versus ? Player(1) : _loc.Get("street.us"); _them.text = _versus ? Player(2) : _loc.Get(_themKey); _meter.text = _loc.Get("street.meter"); _lit.text = _loc.Get("street.lit"); foreach (var l in _words) l.languageDirection = Locale == "ar" ? LanguageDirection.RTL : LanguageDirection.LTR; }
         readonly List<Label> _words = new List<Label>();
 
         Label L(VisualElement to, int size, Color c, bool bold = false)
@@ -81,12 +86,16 @@ namespace Hadaf.Street
             if (key != _teachKey || Time.frameCount % 15 == 0) { _teachKey = key; _teachText = key == null ? null : _loc.Format(key, Named("pass", "shoot", "skill", "sprint", "ignite")); } string s = _teachText;
             _teach.style.display = s == null || _popAge < _popLife && _popLife >= 1.5f ? DisplayStyle.None : DisplayStyle.Flex; if (s == null) return; if (_teach.text != s) _teach.text = s; _teach.style.color = well ? new Color(0.55f, 1f, 0.6f) : Paper;
         }
+        /// A line of our own in the same place: who plays with what.
+        public void Say(string line) { _teachKey = null; _teachText = line; _teach.style.display = line == null ? DisplayStyle.None : DisplayStyle.Flex; if (line == null) return; if (_teach.text != line) _teach.text = line; _teach.style.color = Paper; }
+        /// "Player 2: keyboard", in his colour.
+        public string Who(int n, string with, Color c) => $"<color=#{ColorUtility.ToHtmlStringRGB(c)}>{(n == 1 ? "\u25BC" : "\u25BC\u25BC")} {Player(n)}</color>  {Bidi.Isolate(with)}";
         /// A sentence with somebody's name in it.
         public string Named(string key, string name) => _loc.Format(key, ("name", Bidi.Isolate(_loc.Get(name))));
         public void Pop(string key, Color c, float life = 1.1f, string name = null) { _popKey = key; _popText = name == null ? _loc.Get(key) : Named(key, name); _popColour = c; _popAge = 0f; _popLife = life; }
         /// The bar jumps for the side that has just gained.
         /// He asked to light it too early: say so for a moment.
-        public void NotYet() { _early = 1.3f; Flash(0); } float _early;
+        public void NotYet(int side = 0) { _early = 1.3f; _earlySide = side; Flash(side); } float _early; int _earlySide;
         public void Flash(int side) { _flash = side; _flashT = 0.35f; }
 
         int _secs = -1, _goalsUs = -1, _goalsThem = -1;
@@ -106,9 +115,10 @@ namespace Hadaf.Street
             _flashT -= dt; float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f); Color Tint(Color c, int side) => Color.Lerp(c, Color.white, _flash == side && _flashT > 0f ? _flashT * 2.4f : m.ReadySide == side || m.LitSide == side ? pulse * 0.45f : 0f);
             _fillUs.style.backgroundColor = Tint(StreetView.Us, 0); _fillThem.style.backgroundColor = Tint(_themColour, 1);
             _lit.style.display = lit && playing ? DisplayStyle.Flex : DisplayStyle.None;
-            _early -= dt; bool early = _early > 0f && m.ReadySide != 0 && m.LitSide < 0; _call.style.display = playing && (m.ReadySide >= 0 || early) ? DisplayStyle.Flex : DisplayStyle.None;
-            if (early) { _call.text = _loc.Get("street.ready.not"); _call.style.color = StreetView.Us; }
-            else if (m.ReadySide >= 0) { _call.text = m.ReadySide == 0 ? _loc.Format("street.ready.us", ("ignite", Bidi.Isolate(Press("ignite")))) : _loc.Get("street.ready.them"); _call.style.color = m.ReadySide == 0 ? Color.Lerp(StreetView.Us, Color.white, pulse) : new Color(1f, 0.6f, 0.55f); }
+            _early -= dt; bool early = _early > 0f && m.ReadySide != _earlySide && m.LitSide < 0; _call.style.display = playing && (m.ReadySide >= 0 || early) ? DisplayStyle.Flex : DisplayStyle.None;
+            if (early) { _call.text = _loc.Get("street.ready.not"); _call.style.color = _earlySide == 1 ? Color.Lerp(_themColour, Color.white, 0.35f) : StreetView.Us; }
+            else if (m.ReadySide >= 0 && _versus) { _call.text = _loc.Format("street.two.ready", ("n", m.ReadySide + 1), ("ignite", Bidi.Isolate(Light(m.ReadySide)))); _call.style.color = Color.Lerp(m.ReadySide == 0 ? StreetView.Us : Color.Lerp(_themColour, Color.white, 0.35f), Color.white, pulse); }
+            else if (m.ReadySide >= 0) { _call.text = m.ReadySide == 0 ? _loc.Format("street.ready.us", ("ignite", Bidi.Isolate(Light != null ? Light(0) : Press("ignite")))) : _loc.Get("street.ready.them"); _call.style.color = m.ReadySide == 0 ? Color.Lerp(StreetView.Us, Color.white, pulse) : new Color(1f, 0.6f, 0.55f); }
             _popAge += dt; bool pop = playing && _popKey != null && _popAge < _popLife; _pop.style.display = pop ? DisplayStyle.Flex : DisplayStyle.None;
             if (!pop) return;
             bool big = _popLife >= 1.5f; _pop.style.top = !big ? 146 : _popKey == "street.pop.golden" ? 300 : 800; _pop.style.fontSize = big ? 120 : 62; _pop.text = _popText; float grow = 1f + 0.5f * Mathf.Exp(-_popAge * 16f), fade = Mathf.Clamp01((_popLife - _popAge) / 0.25f); _pop.style.scale = new Scale(Vector3.one * grow); var c2 = _popColour; c2.a = fade; _pop.style.color = c2; _pop.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f, fade);
@@ -182,7 +192,7 @@ namespace Hadaf.Street
             return false;
         }
 
-        public string Outcome(StreetMatch m) => _loc.Get(m.Winner == 0 ? "street.win" : m.Winner == 1 ? "street.lose" : "street.draw");
+        public string Outcome(StreetMatch m) => _versus && m.Winner < 2 ? _loc.Format("street.two.win", ("n", m.Winner + 1)) : _loc.Get(m.Winner == 0 ? "street.win" : m.Winner == 1 ? "street.lose" : "street.draw");
         public string Score(StreetMatch m) => Bidi.Isolate($"{m.Score[0]} - {m.Score[1]}");
         /// How many come to the next match, and how many more or fewer that is.
         public string Fans(int us, int moreUs, int them, int moreThem)

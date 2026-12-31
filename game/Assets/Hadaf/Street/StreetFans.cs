@@ -32,7 +32,9 @@ namespace Hadaf.Street
 
         public static void Judge(StreetMatch m) { int was = Now; float play = Play(m.Events); Now = was + Worth(m.Score[0], m.Score[1], m.Winner, play); Debug.Log($"HADAF_FANS {m.Score[0]}-{m.Score[1]} play={play:0.0} {was} -> {Now}"); }
 
+        /// Two people play each other: the roof is nobody's.
+        public static bool Even;
         /// How loud a side's people are, 1 as at first.
-        public static float Loud(int side) { float f = Now / 100f; return side == 0 ? Mathf.Lerp(0.35f, 1.3f, f) : Mathf.Lerp(1.25f, 0.6f, f); }
+        public static float Loud(int side) { float f = Even ? 0.5f : Now / 100f; return side == 0 ? Mathf.Lerp(0.35f, 1.3f, f) : Mathf.Lerp(1.25f, 0.6f, f); }
     }
 }

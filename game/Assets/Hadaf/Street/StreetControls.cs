@@ -28,6 +28,14 @@ namespace Hadaf.Street
         /// The pad in use was pulled out this frame.
         public bool Lost { get; private set; }
 
+        // Of two people on one computer: one has the keyboard and no pad, or one pad and no keyboard.
+        readonly bool _keysToo = true, _padToo = true; StreetControls _other;
+        /// Keeps the pad it has although another one is touched: while two play, each has his own.
+        public bool Still; bool _new;
+        public static bool Pads(InputDevice d) => IsPad(d);
+        /// pad null: the keyboard alone. If his pad is pulled out he takes up the next one that is not the other's.
+        public StreetControls(InputDevice pad, StreetControls other) : this() { _keysToo = pad == null; _padToo = pad != null; _other = other; if (other != null) other._other = this; Still = _new = true; if (pad != null) { Use(pad); OnPad = true; } }
+
         public StreetControls() { foreach (var k in KeysAtFirst) _keys[k.Key] = System.Enum.TryParse(PlayerPrefs.GetString("street.key." + k.Key, ""), out Key x) && x != Key.None ? x : k.Value; }
 
         // ------------------------------------------------------------------ the pad
@@ -60,18 +68,21 @@ namespace Hadaf.Street
         /// Once a frame, before anything is asked.
         public void Begin(float dt)
         {
-            Lost = false; if (Pad != null && !Pad.added) { Use(null); Lost = true; }
-            foreach (var d in InputSystem.devices) if (IsPad(d) && d != Pad && (Pad == null || Busy(d))) { Use(d); break; }
+            Lost = false; bool taken = false; if (Pad != null && !Pad.added) { Use(null); Lost = true; }
+            foreach (var d in InputSystem.devices) if (_padToo && IsPad(d) && d != Pad && (Pad == null || !Still && Busy(d)) && (_other == null || _other.Pad != d)) { Use(d); taken = true; break; }
             System.Array.Copy(_is, _was, _is.Length); for (int i = 0; i < Actions.Length; i++) _is[i] = Pressed(Actions[i]) || PadMapping.Down(Pad, Of(Actions[i]));
             for (int i = 0; i < Ways.Length; i++) _is[Actions.Length + i] = Pressed(Ways[i]);
-            var s = PadStick(); if (s.magnitude > 0.5f || Pad != null && Actions.Any(a => PadMapping.Down(Pad, Of(a)))) OnPad = true; else if (Keyboard.current != null && Keyboard.current.anyKey.isPressed) OnPad = false;
+            // Another pad is taken up while something on it is held: only what was pressed this very frame is new.
+            if (taken) for (int i = 0; i < Actions.Length; i++) if (Of(Actions[i]) is PadBinding b && Pad.TryGetChildControl(b.path) is ButtonControl c && c.isPressed && !c.wasPressedThisFrame) _was[i] = true;
+            if (_new) { System.Array.Copy(_is, _was, _is.Length); _new = false; }      // held since before he sat down: the start that ended the pause does not begin another
+            var s = PadStick(); if (s.magnitude > 0.5f || Pad != null && Actions.Any(a => PadMapping.Down(Pad, Of(a)))) OnPad = true; else if (_keysToo && Keyboard.current != null && Keyboard.current.anyKey.isPressed) OnPad = false;
             _navWas = _nav; _nav = Stick(); _nav = Mathf.Abs(_nav.x) > Mathf.Abs(_nav.y) ? new Vector2(Mathf.Abs(_nav.x) > 0.5f ? Mathf.Sign(_nav.x) : 0f, 0f) : new Vector2(0f, Mathf.Abs(_nav.y) > 0.5f ? Mathf.Sign(_nav.y) : 0f);
             _repeat = _nav == _navWas ? _repeat - dt : 0.38f;
         }
 
         PadBinding Of(string a) => _pad.TryGetValue(a, out var b) ? b : null;
-        bool Pressed(string a) => Keyboard.current != null && Keyboard.current[_keys[a]].isPressed;
-        static bool Raw(Key k) => Keyboard.current != null && Keyboard.current[k].isPressed;
+        bool Pressed(string a) => _keysToo && Keyboard.current != null && Keyboard.current[_keys[a]].isPressed;
+        bool Raw(Key k) => _keysToo && Keyboard.current != null && Keyboard.current[k].isPressed;
         public static bool Tapped(Key k) => Keyboard.current != null && Keyboard.current[k].wasPressedThisFrame;
 
         Vector2 PadStick()
@@ -98,12 +109,12 @@ namespace Hadaf.Street
         /// A step in the menu: up or down in y, left or right in x; repeats while held.
         public Vector2Int Nav() { if (_nav == Vector2.zero || _nav == _navWas && _repeat > 0f) return Vector2Int.zero; if (_nav == _navWas) _repeat = 0.11f; return new Vector2Int((int)_nav.x, (int)_nav.y); }
         /// Enter, the pass button, or a pad's start.
-        public bool Ok => Tapped(Key.Enter) || Tapped(Key.NumpadEnter) || Down("pass") || Down("pause");
+        public bool Ok => _keysToo && (Tapped(Key.Enter) || Tapped(Key.NumpadEnter)) || Down("pass") || Down("pause");
         public bool Back => Tapped(Key.Escape) || (Down("skill") || Down("shoot")) && !Ok;
-        public bool Pause => Tapped(Key.Escape) || Down("pause") || Lost;
+        public bool Pause => _keysToo && Tapped(Key.Escape) || Down("pause") || Lost;
         /// Start, and nothing else: in the pause it goes on playing.
         public bool Resume => Down("pause");
-        public bool AnyAction => Ok || Down("shoot") || Down("skill") || Down("lob") || Tapped(Key.Escape);
+        public bool AnyAction => Ok || Down("shoot") || Down("skill") || Down("lob") || _keysToo && Tapped(Key.Escape);
 
         // ------------------------------------------------------------------ names
         /// With an Arabic layout on, the key is called by its Latin letter: that one is printed on every keyboard here.
@@ -121,7 +132,7 @@ namespace Hadaf.Street
         public bool AsPrinted;
         static readonly string[] Printed = { "trigger", "button2", "button3", "button4", "button5", "button6", "button7", "button8", "button9", "button10" }, Marks = { "<size=160%>△</size>", "<size=160%>○</size>", "✕", "<size=160%>□</size>", "L2", "R2", "L1", "R1", "Select", "Start" };
         /// What to press now for an action, on whichever the player is using.
-        public string Name(string a) => OnPad && PadName(a) != "" ? PadName(a) : KeyName(a);
+        public string Name(string a) => !_keysToo ? PadName(a) : OnPad && PadName(a) != "" ? PadName(a) : KeyName(a);
         public string PadProduct => Pad == null ? "" : PadMapping.ProductOf(Pad).Trim();
 
         // ------------------------------------------------------------------ choosing

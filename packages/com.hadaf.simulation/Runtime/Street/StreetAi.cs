@@ -262,7 +262,7 @@ namespace Hadaf.Sim.Street
             int best = -1; float bd = float.MaxValue; var ball = Ball.Pos.Flat; var own = GoalOf(side);
             for (int i = side * PerSide + 1; i < (side + 1) * PerSide; i++)
             {
-                if (Players[i].Off || _human[side] && i == Controlled[side]) continue;       // he may press or not: a team-mate always does
+                if (Players[i].Off || HandOf(Players[i]) >= 0) continue;       // he may press or not: a team-mate always does
                 var q = Players[i];
                 float d = Vec3.Distance(q.Pos, ball) + (q.Act == StreetAct.Stumble ? 4f : 0f) + ((q.Pos.X - ball.X) * Dir(side) > 0.3f ? Ai[side].Wise ? 2.5f : 1.5f : 0f);
                 if (d < bd) { bd = d; best = i; }
@@ -275,7 +275,7 @@ namespace Hadaf.Sim.Street
             // Greedy and stable: rivals in order of danger, each taken by the nearest free defender.
             Span<bool> used = stackalloc bool[Count]; Span<bool> taken = stackalloc bool[Count];
             if (presser >= 0) used[presser] = true;
-            if (_human[p.Side]) used[Controlled[p.Side]] = true;
+            for (int h = 0; h < 2; h++) if (Controlled[h] >= 0 && SideOf(h) == p.Side) used[Controlled[h]] = true;
             var own = GoalOf(p.Side);
             for (int n = 0; n < PerSide - 1; n++)
             {

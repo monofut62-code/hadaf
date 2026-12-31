@@ -27,7 +27,7 @@ namespace Hadaf.Street
         StreetMatch _m; CharacterSet _set; readonly Transform[] _p = new Transform[StreetMatch.Count]; readonly CharacterAnimator[] _a = new CharacterAnimator[StreetMatch.Count];
         readonly Vector3[] _prev = new Vector3[StreetMatch.Count + 1], _cur = new Vector3[StreetMatch.Count + 1], _vp = new Vector3[StreetMatch.Count], _vc = new Vector3[StreetMatch.Count], _lean = new Vector3[StreetMatch.Count];
         readonly float[] _hp = new float[StreetMatch.Count], _hc = new float[StreetMatch.Count]; readonly StreetAct[] _was = new StreetAct[StreetMatch.Count];
-        Transform _ring, _target, _bar, _barFill, _barSweet, _arrow; TrailRenderer _trail; ParticleSystem _dust, _spark; Vector3 _spin; double _last = -1; Light _spot;
+        sealed class Marks { public Transform Ring, Bar, Fill, Sweet, Arrow; } readonly Marks[] _marks = new Marks[2]; Transform _target; TrailRenderer _trail; ParticleSystem _dust, _spark; Vector3 _spin; double _last = -1; Light _spot;
 
         public static readonly Color Us = new Color(1f, 0.76f, 0.12f), Them = new Color(0.88f, 0.17f, 0.22f);
         static MatchView.Kit[] Kits()
@@ -163,10 +163,22 @@ namespace Hadaf.Street
 
         void BuildMarks()
         {
-            _ring = Mark("Ring", Ring(0.48f, 0.62f), new Color(1.5f, 1.5f, 1.4f, 0.95f)); _target = Mark("Target", Ring(0.36f, 0.44f), new Color(1.3f, 1.1f, 0.5f, 0.8f));
-            var tri = new Mesh { vertices = new[] { new Vector3(-0.16f, 0.24f, 0f), new Vector3(0.16f, 0.24f, 0f), Vector3.zero }, triangles = new[] { 0, 1, 2 } }; tri.RecalculateBounds(); _arrow = Mark("Arrow", tri, new Color(1.5f, 1.4f, 1.1f, 1f));
+            _target = Mark("Target", Ring(0.36f, 0.44f), new Color(1.3f, 1.1f, 0.5f, 0.8f));
             var quad = new Mesh { vertices = new[] { new Vector3(0f, 0f), new Vector3(1f, 0f), new Vector3(1f, 1f), new Vector3(0f, 1f) }, triangles = new[] { 0, 2, 1, 0, 3, 2 } }; quad.RecalculateBounds();
-            _bar = Mark("Bar", quad, new Color(0f, 0f, 0f, 0.6f)); _barSweet = Mark("Sweet", quad, new Color(0.25f, 1.5f, 0.45f, 0.75f)); _barFill = Mark("Fill", quad, new Color(1.4f, 1.1f, 0.3f, 1f));
+            for (int h = 0; h < 2; h++)
+            {
+                // The second person's man has two arrow heads, one over the other: told apart without colours too.
+                var v = new System.Collections.Generic.List<Vector3>(); for (int k = 0; k <= h; k++) { float y = k * 0.2f; v.Add(new Vector3(-0.16f, 0.24f + y, 0f)); v.Add(new Vector3(0.16f, 0.24f + y, 0f)); v.Add(new Vector3(0f, y + k * 0.06f, 0f)); }
+                var tri = new Mesh(); tri.SetVertices(v); tri.triangles = System.Linq.Enumerable.Range(0, v.Count).ToArray(); tri.RecalculateBounds();
+                _marks[h] = new Marks { Ring = Mark("Ring", Ring(0.48f, 0.62f), new Color(1.5f, 1.5f, 1.4f, 0.95f)), Arrow = Mark("Arrow", tri, new Color(1.5f, 1.4f, 1.1f, 1f)), Bar = Mark("Bar", quad, new Color(0f, 0f, 0f, 0.6f)), Sweet = Mark("Sweet", quad, new Color(0.25f, 1.5f, 0.45f, 0.75f)), Fill = Mark("Fill", quad, new Color(1.4f, 1.1f, 0.3f, 1f)) };
+            }
+        }
+
+        /// The colour a person's man is marked in; null: the light one of a match of one.
+        public void Paint(int hand, Color? c)
+        {
+            var arrow = c ?? new Color(1.5f, 1.4f, 1.1f); var ring = c ?? new Color(1.5f, 1.5f, 1.4f); arrow.a = 1f; ring.a = 0.95f;
+            _marks[hand].Arrow.GetComponent<Renderer>().sharedMaterial.SetColor("_BaseColor", arrow); _marks[hand].Ring.GetComponent<Renderer>().sharedMaterial.SetColor("_BaseColor", ring);
         }
 
         public void Capture()
@@ -181,8 +193,8 @@ namespace Hadaf.Street
             int b = StreetMatch.Count; _prev[b] = _cur[b]; _cur[b] = U(_m.Ball.Pos); if ((_cur[b] - _prev[b]).sqrMagnitude > 4f) { _prev[b] = _cur[b]; if (_trail) _trail.Clear(); }
         }
 
-        /// alpha: how far between the last two ticks; side: whose controlled player is marked (-1: none).
-        public void Render(float alpha, int side, Camera cam, float lit)
+        /// alpha: how far between the last two ticks; hands: how many people's men are marked.
+        public void Render(float alpha, int hands, Camera cam, float lit)
         {
             int b = StreetMatch.Count; var ball = Vector3.LerpUnclamped(_prev[b], _cur[b], alpha) + Vector3.up * (_m.Ball.Radius * 0.3f); double now = _m.Tick - 1 + alpha; float dt = _last < 0 ? 0f : Mathf.Max(0f, (float)(now - _last) / StreetMatch.Hz); _last = now;
             for (int i = 0; i < StreetMatch.Count; i++)
@@ -219,17 +231,20 @@ namespace Hadaf.Street
             _trail.sharedMaterial.SetColor("_BaseColor", Hot || lit > 0f ? new Color(2.6f, 1.1f, 0.25f, 0.85f) : new Color(1f, 1f, 1f, 0.45f));
             _spot.transform.localPosition = Vector3.Lerp(_spot.transform.localPosition, new Vector3(Ball.position.x, 13f, Ball.position.z), 1f - Mathf.Exp(-dt * 6f)); _spot.intensity = lit * 300f; _spot.enabled = lit > 0.001f; _spot.color = _m.LitSide == 1 ? new Color(1f, 0.55f, 0.5f) : new Color(1f, 0.88f, 0.55f);
 
-            int me = side >= 0 ? _m.Controlled[side] : -1; bool on = me >= 0 && _m.Phase != StreetPhase.Goal && _m.Phase != StreetPhase.Over;
-            _ring.gameObject.SetActive(on); _arrow.gameObject.SetActive(on); float charge = on ? _m.Charge(side) : 0f; _bar.gameObject.SetActive(charge > 0f); _barFill.gameObject.SetActive(charge > 0f); _barSweet.gameObject.SetActive(charge > 0f);
-            if (on)
+            for (int h = 0; h < 2; h++)
             {
-                var at = _p[me].localPosition; _ring.localPosition = at + Vector3.up * 0.02f; float bob = Mathf.Sin(Time.time * 6f) * 0.04f; var face = Quaternion.LookRotation(cam.transform.forward);
-                _arrow.SetPositionAndRotation(at + Vector3.up * (2.05f + bob), face);
-                _bar.SetPositionAndRotation(at + Vector3.up * 2.42f - cam.transform.right * 0.5f, face); _bar.localScale = new Vector3(1f, 0.12f, 1f); _barFill.SetPositionAndRotation(_bar.position - cam.transform.forward * 0.02f, face); _barFill.localScale = new Vector3(charge, 0.12f, 1f);
-                _barSweet.SetPositionAndRotation(_bar.position + cam.transform.right * _m.T.SweetFrom - cam.transform.forward * 0.01f, face); _barSweet.localScale = new Vector3(_m.T.SweetTo - _m.T.SweetFrom, 0.12f, 1f);
-                _barFill.GetComponent<Renderer>().sharedMaterial.SetColor("_BaseColor", charge > _m.T.SweetTo ? new Color(1.8f, 0.4f, 0.2f, 1f) : charge >= _m.T.SweetFrom ? new Color(0.4f, 2.4f, 0.6f, 1f) : new Color(1.4f, 1.1f, 0.3f, 1f));
+                var k = _marks[h]; int me = h < hands ? _m.Controlled[h] : -1; bool on = me >= 0 && _m.Phase != StreetPhase.Goal && _m.Phase != StreetPhase.Over;
+                k.Ring.gameObject.SetActive(on); k.Arrow.gameObject.SetActive(on); float charge = on ? _m.Charge(h) : 0f; k.Bar.gameObject.SetActive(charge > 0f); k.Fill.gameObject.SetActive(charge > 0f); k.Sweet.gameObject.SetActive(charge > 0f);
+                if (on)
+                {
+                    var at = _p[me].localPosition; k.Ring.localPosition = at + Vector3.up * 0.02f; float bob = Mathf.Sin(Time.time * 6f) * 0.04f; var face = Quaternion.LookRotation(cam.transform.forward);
+                    k.Arrow.SetPositionAndRotation(at + Vector3.up * (2.05f + bob), face);
+                    k.Bar.SetPositionAndRotation(at + Vector3.up * 2.42f - cam.transform.right * 0.5f, face); k.Bar.localScale = new Vector3(1f, 0.12f, 1f); k.Fill.SetPositionAndRotation(k.Bar.position - cam.transform.forward * 0.02f, face); k.Fill.localScale = new Vector3(charge, 0.12f, 1f);
+                    k.Sweet.SetPositionAndRotation(k.Bar.position + cam.transform.right * _m.T.SweetFrom - cam.transform.forward * 0.01f, face); k.Sweet.localScale = new Vector3(_m.T.SweetTo - _m.T.SweetFrom, 0.12f, 1f);
+                    k.Fill.GetComponent<Renderer>().sharedMaterial.SetColor("_BaseColor", charge > _m.T.SweetTo ? new Color(1.8f, 0.4f, 0.2f, 1f) : charge >= _m.T.SweetFrom ? new Color(0.4f, 2.4f, 0.6f, 1f) : new Color(1.4f, 1.1f, 0.3f, 1f));
+                }
             }
-            bool to = side >= 0 && _m.PassTo >= 0 && _m.Players[_m.PassTo].Side == side; _target.gameObject.SetActive(to && !on); if (to) _target.localPosition = _p[_m.PassTo].localPosition + Vector3.up * 0.02f;
+            bool to = hands > 0 && _m.PassTo >= 0 && _m.Players[_m.PassTo].Side == 0 && _m.HandOf(_m.Players[_m.PassTo]) < 0 && _m.Phase == StreetPhase.Play; _target.gameObject.SetActive(to); if (to) _target.localPosition = _p[_m.PassTo].localPosition + Vector3.up * 0.02f;
         }
 
         /// Shoulder to shoulder he puts his weight against the other man.

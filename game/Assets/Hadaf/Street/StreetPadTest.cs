@@ -31,8 +31,11 @@ namespace Hadaf.Street
     {
         public StreetGame Game; public string Report; StreetTestPad _pad; Vector2 _stick; int _down, _fails; string _log = "";
 
-        void Check(string what, bool ok) { _log += (ok ? "PASS " : "FAIL ") + what + "\n"; if (!ok) _fails++; }
-        void Send() { ushort b = 0; for (int i = 1; i <= 12; i++) if ((_down & 1 << i) != 0) b |= (ushort)(1 << i - 1); InputSystem.QueueStateEvent(_pad, new StreetTestPadState { stick = _stick, buttons = b }); }
+        void Check(string what, bool ok) { _log += (ok ? "PASS " : "FAIL ") + what + "\n"; Debug.Log($"HADAF_CHECK {Time.realtimeSinceStartup:0.0} {(ok ? "pass" : "FAIL")} {what} [{Game.Where} {Game.Row}]"); if (!ok) _fails++; }
+        void Send() { ushort b = 0; for (int i = 1; i <= 12; i++) if ((_down & 1 << i) != 0) b |= (ushort)(1 << i - 1); InputSystem.QueueStateEvent(_pad, new StreetTestPadState { stick = _stick, buttons = b }); Send2(); }
+        /// The other person's: a second pad of the same make, and the keyboard.
+        StreetTestPad _pad2; Vector2 _stick2; int _down2; Key[] _keys; Keyboard _board;
+        void Send2() { if (_pad2 != null) { ushort b = 0; for (int i = 1; i <= 12; i++) if ((_down2 & 1 << i) != 0) b |= (ushort)(1 << i - 1); InputSystem.QueueStateEvent(_pad2, new StreetTestPadState { stick = _stick2, buttons = b }); } if (_board != null) InputSystem.QueueStateEvent(_board, new KeyboardState(_keys ?? new Key[0])); }
         IEnumerator For(float s) { for (float t = 0f; t < s; t += Time.unscaledDeltaTime) { Send(); yield return null; } }
         IEnumerator Press(int button, float s = 0.08f) { _down |= 1 << button; yield return For(s); _down &= ~(1 << button); yield return For(0.12f); }
 
@@ -70,16 +73,44 @@ namespace Hadaf.Street
             yield return Press(2); Check("back to the title, out of the story", Game.Where == "Title" && Game.Chapter < 0);
             if (before < 0) PlayerPrefs.DeleteKey(StreetStory.Kept); else PlayerPrefs.SetInt(StreetStory.Kept, before); PlayerPrefs.Save(); File.WriteAllText(Report, _log + (_fails == 0 ? "ALL PASS\n" : _fails + " FAILED\n")); Application.Quit();
         }
+        /// -padtest FILE -two -seconds 14: two pads against each other, then a pad and the keyboard together, all by real input events.
+        IEnumerator Two()
+        {
+            _pad2 = InputSystem.AddDevice<StreetTestPad>("StreetTestPad2"); yield return For(0.3f); yield return Press(9);
+            for (int i = 0; i < 3; i++) yield return Push(0f, -1f); yield return Press(3); Check("the page of two opens", Game.Where == "Two"); Vel v;
+            IEnumerator Give(int who, InputDevice d) { while (Game.Row != 3 + who) yield return Push(0f, Game.Row < 3 + who ? -1f : 1f); for (int i = 0; i < 8 && Game.OwnOf(who) != d; i++) yield return Push(1f, 0f); }
+            IEnumerator Start(int row) { while (Game.Row != row) yield return Push(0f, 1f); yield return Press(3); yield return For(1.0f); }
+            yield return Give(0, _pad); yield return Give(1, _pad2); Check("each has his own pad", Game.OwnOf(0) == _pad && Game.OwnOf(1) == _pad2); yield return For(0.2f); ScreenCapture.CaptureScreenshot(Report + ".page.png"); yield return For(0.4f);
+            bool kept = true; for (int i = 0; i < 5; i++) { yield return Push(1f, 0f); kept &= Game.OwnOf(0) == _pad && Game.OwnOf(1) != _pad; } Check("choosing leaves the other's pad alone", kept); yield return Give(1, _pad2);
+            yield return Start(0); var m = Game.Match; Check("against each other: a person on each side", Game.Where == "Play" && m.Human(0) && m.Human(1) && !m.Together); ScreenCapture.CaptureScreenshot(Report + ".versus.png");
+            bool apart = false; for (int i = 0; i < 4 && !apart; i++) { _stick = new Vector2(0f, 1f); _stick2 = new Vector2(0f, -1f); yield return For(0.35f); v = new Vel(m); apart = v.A.Z > 1.5f && v.B.Z < -1.5f; } Check("one runs up while the other runs down", apart);
+            apart = false; for (int i = 0; i < 4 && !apart; i++) { _stick = new Vector2(-1f, 0f); _stick2 = new Vector2(1f, 0f); yield return For(0.35f); v = new Vel(m); apart = v.A.X < -1.5f && v.B.X > 1.5f; } Check("one left, the other right", apart); _stick = _stick2 = Vector2.zero;
+            _down2 = 1 << 6; bool his = false, mine = false; for (int i = 0; i < 12; i++) { Send(); yield return null; his |= (Game.HandsOf(1).Buttons() & StreetButtons.Sprint) != 0; mine |= Game.HandsOf(0).Buttons() != 0; } Check("a button of the second is his alone", his && !mine); _down2 = 0; yield return For(0.1f);
+            if (Game.Where == "Replay") { yield return For(0.4f); yield return Press(3); }
+            _down2 = 1 << 10; yield return For(0.08f); _down2 = 0; yield return For(0.15f); Check("the second can pause", Game.Where == "Pause"); yield return Press(10); yield return For(0.2f); Check("the first goes on", Game.Where == "Play" && Game.Match == m);
+            yield return End(1, 3); Check("the second wins", Game.Where == "Result" && m.Winner == 1); ScreenCapture.CaptureScreenshot(Report + ".won.png"); yield return For(0.4f);
+            yield return Push(0f, -1f); yield return Press(3); Check("home, one person again", Game.Where == "Title"); for (int i = 0; i < 3; i++) yield return Push(0f, -1f); yield return Press(3);
+            _board = Keyboard.current ?? InputSystem.AddDevice<Keyboard>(); yield return Give(0, _pad); yield return Give(1, null); Check("a pad and the keyboard", Game.OwnOf(0) == _pad && Game.OwnOf(1) == null);
+            yield return Start(2); m = Game.Match; Check("together: two people on one side", Game.Where == "Play" && m.Together && m.Human(0) && !m.Human(1) && m.Controlled[0] != m.Controlled[1]); ScreenCapture.CaptureScreenshot(Report + ".together.png");
+            apart = false; for (int i = 0; i < 4 && !apart; i++) { _stick = new Vector2(0f, 1f); _keys = new[] { Key.DownArrow }; yield return For(0.35f); v = new Vel(m); apart = v.A.Z > 1.5f && v.B.Z < -1.5f; } Check("the pad's man runs up, the keyboard's down", apart); _stick = Vector2.zero; _keys = null; yield return For(0.1f);
+            if (Game.Where == "Replay") { yield return For(0.4f); yield return Press(3); }
+            InputSystem.RemoveDevice(_pad2); _pad2 = null; yield return For(0.2f); Check("a pad nobody holds is pulled out: play goes on", Game.Where == "Play"); yield return End(2, 0); Check("won together", Game.Where == "Result" && m.Winner == 0); ScreenCapture.CaptureScreenshot(Report + ".both.png"); yield return For(0.4f);
+            yield return Press(3); yield return For(0.5f); Check("again, still together", Game.Where == "Play" && Game.Match != m && Game.Match.Together); InputSystem.RemoveDevice(_pad); _pad = null; for (int i = 0; i < 6; i++) { Send2(); yield return null; } Check("his pad pulled out: the match waits", Game.Where == "Pause");
+            File.WriteAllText(Report, _log + (_fails == 0 ? "ALL PASS\n" : _fails + " FAILED\n")); Application.Quit();
+        }
+        struct Vel { public Hadaf.Sim.Vec3 A, B; public Vel(StreetMatch m) { A = m.Players[m.Controlled[0]].Vel; B = m.Players[m.Controlled[1]].Vel; } }
+        IEnumerator End(int us, int them) { for (float t = 0f; t < 40f && Game.Where != "Result"; t += Time.unscaledDeltaTime) { if (Game.Where == "Replay") yield return Press(3); Game.Match.Score[0] = us; Game.Match.Score[1] = them; yield return null; } yield return For(0.4f); }
+
         IEnumerator Push(float x, float y) { _stick = new Vector2(x, y); yield return For(0.08f); _stick = Vector2.zero; yield return For(0.12f); }
 
         IEnumerator Start()
         {
-            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.RegisterLayout<StreetTestPad>(); _pad = InputSystem.AddDevice<StreetTestPad>("StreetTestPad"); yield return For(0.5f); var h = Game.Hands; if (Hadaf.Platform.CommandLine.Current.Has("story")) { yield return Story(); yield break; } yield return Real(h); int Count(StreetMatch m, StreetEventType t) => m.Events.Count(e => e.Type == t && e.Side == 0);
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.RegisterLayout<StreetTestPad>(); _pad = InputSystem.AddDevice<StreetTestPad>("StreetTestPad"); yield return For(0.5f); var h = Game.Hands; if (Hadaf.Platform.CommandLine.Current.Has("story")) { yield return Story(); yield break; } if (Hadaf.Platform.CommandLine.Current.Has("two")) { yield return Two(); yield break; } yield return Real(h); int Count(StreetMatch m, StreetEventType t) => m.Events.Count(e => e.Type == t && e.Side == 0);
             yield return Press(9); /* another pad may be plugged in: a button says this is the one now */ yield return Push(0f, -1f); Check("stick down moves the menu", Game.Row == 1); Check("the pad is in use, and named in the prompts", h.Pad == _pad && h.OnPad && h.Name("pass") == "3"); yield return Push(0f, 1f); Check("stick up moves it back", Game.Row == 0);
             yield return Push(0f, -1f); yield return Press(3); Check("the story opens", Game.Where == "Story"); yield return Press(2); Check("and closes", Game.Where == "Title");
-            for (int i = 0; i < 3; i++) yield return Push(0f, -1f); yield return Press(3); Check("the settings open", Game.Where == "Settings"); for (int i = 0; i < 5; i++) yield return Push(0f, -1f);
+            for (int i = 0; i < 4; i++) yield return Push(0f, -1f); yield return Press(3); Check("the settings open", Game.Where == "Settings"); for (int i = 0; i < 5; i++) yield return Push(0f, -1f);
             { bool had = PlayerPrefs.HasKey("street.sound"); int loud = StreetSound.Loud; float less = (Game.Hud.Locale == "ar" ? 1f : -1f) * (loud > 0 ? 1f : -1f); yield return Push(less, 0f); Check("the sound goes one step", Mathf.Abs(StreetSound.Loud - loud) == 1); yield return Push(-less, 0f); Check("and back", StreetSound.Loud == loud); if (!had) PlayerPrefs.DeleteKey("street.sound"); }
-            for (int i = 0; i < 2; i++) yield return Push(0f, -1f); yield return Press(3); Check("the buttons page opens from the settings", Game.Where == "Controls"); yield return Press(2); Check("and goes back to its row", Game.Where == "Settings" && Game.Row == 7); yield return Press(2); Check("the first page again, on the settings", Game.Where == "Title" && Game.Row == 3);
+            for (int i = 0; i < 2; i++) yield return Push(0f, -1f); yield return Press(3); Check("the buttons page opens from the settings", Game.Where == "Controls"); yield return Press(2); Check("and goes back to its row", Game.Where == "Settings" && Game.Row == 7); yield return Press(2); Check("the first page again, on the settings", Game.Where == "Title" && Game.Row == 4);
             {
                 // A mouse over a row lights it, wherever the page stands.
                 var mouse = InputSystem.AddDevice<Mouse>(); Vector2 at = Vector2.zero; for (int x = 40; x < UnityEngine.Screen.width && at == Vector2.zero; x += 40) for (int y = 0; y < UnityEngine.Screen.height; y += 6) if (Game.Hud.Under(new Vector2(x, y), out int r, out _) && r == 1) { at = new Vector2(x, UnityEngine.Screen.height - y); break; }
@@ -92,7 +123,7 @@ namespace Hadaf.Street
                 // Someone may knock him about: three tries.
                 bool ok = false; for (int i = 0; i < 3 && !ok; i++) { _stick = new Vector2(x, y); yield return For(0.35f); var v = Game.Match.Players[Game.Match.Controlled[0]].Vel; ok = v.X * x + v.Z * y > 1.5f && Mathf.Abs(v.X * y - v.Z * x) < 0.45f * v.Length; } Check("stick " + name + " runs that way", ok); _stick = Vector2.zero;
             }
-            _down = 1 << 6; _stick = Vector2.left; float best = 0f; for (int i = 0; i < 90; i++) { Send(); yield return null; best = Mathf.Max(best, Game.Match.Players[Game.Match.Controlled[0]].Vel.Length); } Check($"button 6 sprints ({best:0.0} m/s)", best > Game.Match.T.Run + 0.3f); _down = 0; _stick = Vector2.zero;
+            _down = 1 << 6; _stick = Vector2.left; float best = 0f; /* with the ball in the hands of his keeper he only walks: not counted */ for (int i = 0, all = 0; i < 90 && all < 600; i += Game.Match.Held ? 0 : 1, all++) { Send(); yield return null; best = Mathf.Max(best, Game.Match.Players[Game.Match.Controlled[0]].Vel.Length); } Check($"button 6 sprints ({best:0.0} m/s)", best > Game.Match.T.Run + 0.3f); _down = 0; _stick = Vector2.zero;
             yield return Until(3, () => Game.Pressed & StreetButtons.Pass); Check("button 3 passes", _seen); yield return Until(4, () => Game.Pressed & StreetButtons.Shoot); Check("button 4 shoots", _seen); yield return Until(1, () => Game.Pressed & StreetButtons.Lob); Check("button 1 lifts it", _seen); yield return Until(2, () => Game.Pressed & StreetButtons.Skill); Check("button 2 dodges or tackles", _seen); yield return Until(7, () => Game.Pressed & StreetButtons.Switch); Check("button 7 switches", _seen); yield return Until(8, () => Game.Pressed & StreetButtons.Ignite); Check("button 8 lights the haiba", _seen);
             if (Game.Where == "Replay") yield return Press(3); yield return For(0.2f);
             // A button still held from the panel before does not deafen the others.

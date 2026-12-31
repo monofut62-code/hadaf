@@ -41,11 +41,18 @@ namespace Hadaf.Sim.Street
         /// The side that lit it, or -1; while lit, every goal counts double for either side.
         public int LitSide { get; private set; } = -1;
         public int LitTicks { get; private set; }
-        /// How full the shot is (0..1) for a side's controlled player.
-        public float Charge(int side) => _charge[side] <= 0 ? 0f : Math.Min(1f, _charge[side] / (float)T.ShotChargeTicks);
+        /// How full the shot is (0..1) for the man in a person's hands.
+        public float Charge(int hand) => _charge[hand] <= 0 ? 0f : Math.Min(1f, _charge[hand] / (float)T.ShotChargeTicks);
 
-        /// Which player each side's human controls (-1: the AI plays the whole side).
+        // Two pairs of hands at most. The first plays side 0; the second side 1 against it, or side 0 beside it (Together).
+        /// Which player each pair of hands controls (-1: nobody is there). One person a side: the hand's number is the side's.
         public readonly int[] Controlled = { -1, -1 };
+        /// Two people on side 0 against the computer.
+        public readonly bool Together;
+        readonly bool[] _on = new bool[2];
+        public int SideOf(int hand) => Together ? 0 : hand;
+        /// Whose hands a man is in, or -1.
+        public int HandOf(StreetPlayer p) { for (int h = 0; h < 2; h++) if (_on[h] && Controlled[h] == p.Id) return h; return -1; }
         public readonly StreetSkill[] Ai = { StreetSkill.Normal, StreetSkill.Normal };
         /// The player a pass is on its way to, or -1.
         public int PassTo { get; private set; } = -1;
@@ -68,7 +75,7 @@ namespace Hadaf.Sim.Street
         // the keepers' reading of the ball in flight
         int _readTick = -1, _crossTick, _shotBy = -1, _shotTick; float _crossZ, _crossY; bool _onTarget, _held;
 
-        public StreetMatch(ulong seed, StreetTuning tuning = null, bool human0 = false, bool human1 = false)
+        public StreetMatch(ulong seed, StreetTuning tuning = null, bool human0 = false, bool human1 = false, bool together = false)
         {
             T = tuning ?? new StreetTuning();
             _rng = new DetRng(seed);
@@ -76,7 +83,7 @@ namespace Hadaf.Sim.Street
             for (int i = 0; i < Count; i++) Players[i] = new StreetPlayer { Id = i, Side = i / PerSide, Keeper = i % PerSide == 0, Off = T.Grow && i % PerSide != 0 && i % PerSide != 4 };
             Men = Array.FindAll(Players, p => !p.Off);
             ClockTicks = T.MatchSeconds * Hz;
-            _human[0] = human0; _human[1] = human1;
+            Together = human0 && human1 && together; _on[0] = human0; _on[1] = human1; _human[0] = human0; _human[1] = human1 && !Together;
             Haiba = Clamp(T.StartHaiba, -1f, 1f);
             for (int s = 0; s < 2; s++) if (_human[s]) Ai[s] = StreetSkill.Mate;
             _kickOffSide = _rng.Range(0, 2);
@@ -126,14 +133,15 @@ namespace Hadaf.Sim.Street
             _pendTick = -1; PassTo = -1; _readTick = -1; _lastKicker = -1; _fromMate = -1; _wasteTicks = 0; _safeUntil = 0; _shotBy = -1;
             _charge[0] = _charge[1] = 0; _bufferTick[0] = _bufferTick[1] = _bufferSkill[0] = _bufferSkill[1] = -1000; _rushUntil[0] = _rushUntil[1] = -1;
             Take(_kickOffSide * PerSide + 4, false);
-            for (int s = 0; s < 2; s++) Controlled[s] = _human[s] ? s * PerSide + 4 : -1;
+            for (int h = 0; h < 2; h++) Controlled[h] = !_on[h] ? -1 : Together && h == 1 ? 3 : h * PerSide + 4;
             Say(StreetEventType.KickOff, _kickOffSide, Owner);
         }
 
-        public void Step(StreetInput side0, StreetInput side1)
+        /// What each pair of hands does this tick.
+        public void Step(StreetInput hand0, StreetInput hand1)
         {
             Tick++; PhaseTicks++;
-            _in[0] = side0; _in[1] = side1;
+            _in[0] = hand0; _in[1] = hand1;
             foreach (var p in Men) { p.Move = Vec3.Zero; p.Sprint = false; if (p.Act != StreetAct.None && Tick >= p.ActUntil) EndAct(p); }
             switch (Phase)
             {
@@ -141,21 +149,21 @@ namespace Hadaf.Sim.Street
                     if (PhaseTicks >= T.KickOffTicks) { Phase = StreetPhase.Play; PhaseTicks = 0; }
                     break;
                 case StreetPhase.Play:
-                    for (int s = 0; s < 2; s++) if (_human[s]) { int c = Controlled[s]; HumanSide(s); if (Controlled[s] != c) _takenOver[s] = Tick + 14; }
-                    foreach (var p in Men) if (p.Id != Controlled[p.Side]) { Think(p); if (p.Id != PassTo) Steer(p); else p.Sway = p.Move; } else { Assist(p); p.Sway = p.Move; }
+                    for (int h = 0; h < 2; h++) if (_on[h]) { int c = Controlled[h]; Hands(h); if (Controlled[h] != c) _takenOver[h] = Tick + 14; }
+                    foreach (var p in Men) if (HandOf(p) < 0) { Think(p); if (p.Id != PassTo) Steer(p); else p.Sway = p.Move; } else { Assist(p); p.Sway = p.Move; }
                     Meter(); Grow(); Clock();
                     break;
                 case StreetPhase.Goal:
                     foreach (var p in Men) { Celebrate(p); Steer(p); }
                     // Whoever has seen enough presses, and they kick off.
-                    for (int s = 0; s < 2; s++) if (_human[s] && PhaseTicks > T.SkipTicks && (_in[s].Held & ~_prev[s] & (StreetButtons.Pass | StreetButtons.Shoot | StreetButtons.Skill)) != 0) PhaseTicks = T.GoalTicks;
+                    for (int h = 0; h < 2; h++) if (_on[h] && PhaseTicks > T.SkipTicks && (_in[h].Held & ~_prev[h] & (StreetButtons.Pass | StreetButtons.Shoot | StreetButtons.Skill)) != 0) PhaseTicks = T.GoalTicks;
                     if (PhaseTicks >= (Scorer < 0 ? T.OwnGoalTicks : T.GoalTicks)) { if (Golden) Finish(Score[0] > Score[1] ? 0 : 1); else SetKickOff(); }
                     break;
                 case StreetPhase.Over:
                     if (Winner < 2) foreach (var p in Men) if (p.Side == Winner && !p.Keeper && p.Act == StreetAct.None && PhaseTicks < 150) { if (p.Id == Hero) Show(p); else Gather(p, Players[Hero]); }
                     break;
             }
-            _prev[0] = side0.Held; _prev[1] = side1.Held;
+            _prev[0] = hand0.Held; _prev[1] = hand1.Held;
             if (Phase == StreetPhase.KickOff) return;
             foreach (var p in Men) MovePlayer(p);
             Separate();
@@ -219,14 +227,15 @@ namespace Hadaf.Sim.Street
         }
 
         // ------------------------------------------------------------------ the human's hands
-        void HumanSide(int s)
+        void Hands(int h)
         {
-            var held = _in[s].Held; var press = held & ~_prev[s]; var release = _prev[s] & ~held;
-            var stick = _in[s].Move;
+            int s = SideOf(h);
+            var held = _in[h].Held; var press = held & ~_prev[h]; var release = _prev[h] & ~held;
+            var stick = _in[h].Move;
             // Held already when the meter fills, it counts too.
             if ((held & StreetButtons.Ignite) != 0) Ignite(s);
-            AutoSwitch(s, (press & StreetButtons.Switch) != 0);
-            var p = Players[Controlled[s]];
+            AutoSwitch(h, (press & StreetButtons.Switch) != 0);
+            var p = Players[Controlled[h]];
             p.Move = stick; p.Sprint = (held & StreetButtons.Sprint) != 0;
             bool mine = Owner == p.Id && _pendTick < 0, ours = Owner >= 0 ? Players[Owner].Side == s : PassTo >= 0 && Players[PassTo].Side == s;
             // Without the ball the lifted pass calls the keeper out: as long as it is held, and a moment for a tap.
@@ -246,22 +255,22 @@ namespace Hadaf.Sim.Street
             }
             bool ready = mine && Free(p) && (!_held || Tick >= _holdUntil);
 
-            if ((held & StreetButtons.Shoot) != 0 && ((press & StreetButtons.Shoot) != 0 && !theirs || _charge[s] > 0)) _charge[s]++;
-            bool shoot = (release & StreetButtons.Shoot) != 0 && _charge[s] > 0;
-            float power = Math.Min(1f, _charge[s] / (float)T.ShotChargeTicks);
-            if (shoot || (held & StreetButtons.Shoot) == 0) _charge[s] = 0;
+            if ((held & StreetButtons.Shoot) != 0 && ((press & StreetButtons.Shoot) != 0 && !theirs || _charge[h] > 0)) _charge[h]++;
+            bool shoot = (release & StreetButtons.Shoot) != 0 && _charge[h] > 0;
+            float power = Math.Min(1f, _charge[h] / (float)T.ShotChargeTicks);
+            if (shoot || (held & StreetButtons.Shoot) == 0) _charge[h] = 0;
             bool lob = (press & StreetButtons.Lob) != 0, pass = lob || (press & StreetButtons.Pass) != 0;
             // A press a little before the ball arrives is kept and played first time.
             // One pressed while the rival has it is not kept: he would give away the ball he has just won.
-            if ((pass || shoot) && !ready && (Owner < 0 || ours) && (!lob || ours)) { _bufferTick[s] = Tick; _bufferShot[s] = shoot; _bufferPower[s] = power; _bufferLob[s] = lob; }
-            if ((press & StreetButtons.Skill) != 0 && ours) _bufferSkill[s] = Tick;
+            if ((pass || shoot) && !ready && (Owner < 0 || ours) && (!lob || ours)) { _bufferTick[h] = Tick; _bufferShot[h] = shoot; _bufferPower[h] = power; _bufferLob[h] = lob; }
+            if ((press & StreetButtons.Skill) != 0 && ours) _bufferSkill[h] = Tick;
             if (ready)
             {
-                if (!pass && !shoot && Tick - _bufferTick[s] <= T.BufferTicks) { shoot = _bufferShot[s]; pass = !shoot; power = _bufferPower[s]; lob = _bufferLob[s]; }
-                if (_held) { if (pass || shoot) { _bufferTick[s] = -1000; KeeperGives(p, stick, lob || shoot); } }
-                else if (shoot) { _bufferTick[s] = -1000; HumanShot(p, stick, power); }
-                else if (pass) { _bufferTick[s] = -1000; HumanPass(p, stick, lob); }
-                else if (Tick - _bufferSkill[s] <= T.SkillBuffer && Tick >= p.SkillReady) { _bufferSkill[s] = -1000; StartSkill(p, stick); }
+                if (!pass && !shoot && Tick - _bufferTick[h] <= T.BufferTicks) { shoot = _bufferShot[h]; pass = !shoot; power = _bufferPower[h]; lob = _bufferLob[h]; }
+                if (_held) { if (pass || shoot) { _bufferTick[h] = -1000; KeeperGives(p, stick, lob || shoot); } }
+                else if (shoot) { _bufferTick[h] = -1000; HumanShot(p, stick, power); }
+                else if (pass) { _bufferTick[h] = -1000; HumanPass(p, stick, lob); }
+                else if (Tick - _bufferSkill[h] <= T.SkillBuffer && Tick >= p.SkillReady) { _bufferSkill[h] = -1000; StartSkill(p, stick); }
             }
             else if (!ours && (press & StreetButtons.Skill) != 0 || theirs && (press & StreetButtons.Shoot) != 0) StartTackle(p);
         }
@@ -281,34 +290,42 @@ namespace Hadaf.Sim.Street
             k.Act = StreetAct.None; Pass(k, to, false, Vec3.Zero); k.Kind = far || Vec3.Distance(Players[to].Pos, k.Pos) > 10f ? 1 : 0;
         }
 
-        void AutoSwitch(int s, bool asked)
+        /// Which of the hands on a side a man falls to: whose he is already, else whoever played the ball to him, else whoever is nearer.
+        int Taker(int side, int id)
         {
-            if (_held && Owner == s * PerSide) { Controlled[s] = Owner; return; }
-            if (_switchLock[s] > 0) _switchLock[s]--;
-            int now = Controlled[s];
-            if (Owner >= 0 && Players[Owner].Side == s && !Players[Owner].Keeper) { Controlled[s] = Owner; return; }
-            if (PassTo >= 0 && Players[PassTo].Side == s) { Controlled[s] = PassTo; return; }
+            if (!Together) return side; int h = HandOf(Players[id]); if (h >= 0) return h; if (_lastKicker >= 0 && (h = HandOf(Players[_lastKicker])) >= 0) return h;
+            return Vec3.Distance(Players[Controlled[0]].Pos, Players[id].Pos) <= Vec3.Distance(Players[Controlled[1]].Pos, Players[id].Pos) ? 0 : 1;
+        }
+
+        void AutoSwitch(int h, bool asked)
+        {
+            int s = SideOf(h), other = Together ? Controlled[1 - h] : -1;
+            if (_held && Owner == s * PerSide) { if (Taker(s, Owner) == h) { Controlled[h] = Owner; return; } if (!asked) return; }
+            if (_switchLock[h] > 0) _switchLock[h]--;
+            int now = Controlled[h];
+            if (Owner >= 0 && Players[Owner].Side == s && !Players[Owner].Keeper) { if (Taker(s, Owner) == h) { Controlled[h] = Owner; return; } if (!asked) return; }
+            if (PassTo >= 0 && Players[PassTo].Side == s) { if (Taker(s, PassTo) == h) { Controlled[h] = PassTo; return; } if (!asked) return; }
             int best = -1; float bd = float.MaxValue;
             for (int i = s * PerSide + 1; i < (s + 1) * PerSide; i++)
             {
-                if (Players[i].Off) continue;
+                if (Players[i].Off || i == other) continue;
                 // Asked again at once: neither this one nor the one before, but a third.
-                if (asked && (i == now || i == _left[s] && _switchLock[s] > 20)) continue;
+                if (asked && (i == now || i == _left[h] && _switchLock[h] > 20)) continue;
                 var p = Players[i];
                 // Prefer a player on the goal side of the ball: one who has been passed has to turn first.
                 float d = Vec3.Distance(p.Pos, LooseSpot(p)) + ((p.Pos.X - Ball.Pos.X) * Dir(s) > 0.5f ? 1.5f : 0f);
                 if (d < bd) { bd = d; best = i; }
             }
             if (best < 0) return;                                 // he is alone out there
-            if (asked) { _left[s] = now; Controlled[s] = best; _switchLock[s] = 60; return; }
-            if (Players[now].Keeper) { Controlled[s] = best; return; }
-            if (_switchLock[s] > 0 || best == now) return;
+            if (asked) { _left[h] = now; Controlled[h] = best; _switchLock[h] = 60; return; }
+            if (Players[now].Keeper) { Controlled[h] = best; return; }
+            if (_switchLock[h] > 0 || best == now) return;
             if (Players[now].Act == StreetAct.Tackle) return;
             float mine = Vec3.Distance(Players[now].Pos, LooseSpot(Players[now]));
             if ((Players[now].Pos.X - Ball.Pos.X) * Dir(s) > 0.5f) mine += 1.5f;
             // While the person is steering he keeps his man, unless that one is out of it altogether: a man changed under a pushed stick runs off the wrong way.
-            if (_in[s].Move.LengthSq > 0.04f && !(mine > 9f && mine > bd + 5f)) return;
-            if (mine > bd + T.SwitchLead) { Controlled[s] = best; _switchLock[s] = 40; }
+            if (_in[h].Move.LengthSq > 0.04f && !(mine > 9f && mine > bd + 5f)) return;
+            if (mine > bd + T.SwitchLead) { Controlled[h] = best; _switchLock[h] = 40; }
         }
 
         Vec3 LooseSpot(StreetPlayer p) => Owner >= 0 ? Ball.Pos.Flat : Meet(p);
@@ -438,7 +455,7 @@ namespace Hadaf.Sim.Street
         void Shoot(StreetPlayer p, float z, float power, float error)
         {
             // The bar let go at the right moment, or for the others now and then: struck sweetly.
-            bool sweet = _human[p.Side] && p.Id == Controlled[p.Side] ? power >= T.SweetFrom && power <= T.SweetTo : _rng.NextFloat() < Ai[p.Side].Sweet + p.Gift.Sweet;
+            bool sweet = HandOf(p) >= 0 ? power >= T.SweetFrom && power <= T.SweetTo : _rng.NextFloat() < Ai[p.Side].Sweet + p.Gift.Sweet;
             // Met in the air as it comes down.
             bool volley = Tick - _gainTick <= T.OneTouchTicks && _gainHigh > 0.4f; if (sweet) error *= T.SweetAim;
             var ball = Ball.Pos; float gx = Dir(p.Side) * HalfLength, dist = Math.Abs(gx - ball.X);
@@ -707,10 +724,10 @@ namespace Hadaf.Sim.Street
                     if (Tick < p.JoltUntil) grip = T.JoltGrip;
                     want = p.Move * ((p.Sprint ? T.SprintSpeed : T.Run) * (Tick - p.LeanTick < 3 ? Owner == p.Id ? T.LeanCarrier : T.LeanOther : 1f) * (Owner == p.Id ? T.WithBall : 1f) * (p.Keeper ? 0.92f : Ai[p.Side].Pace + p.Gift.Pace));
                     // Off the ball he gathers and sheds speed like a man, not like a button.
-                    if (p.Id != Controlled[p.Side] && !p.Keeper && Owner != p.Id && p.Id != PassTo && Vec3.Distance(p.Pos, Ball.Pos.Flat) > 2.5f) grip = T.OffBallGrip;
+                    if (HandOf(p) < 0 && !p.Keeper && Owner != p.Id && p.Id != PassTo && Vec3.Distance(p.Pos, Ball.Pos.Flat) > 2.5f) grip = T.OffBallGrip;
                     break;
             }
-            var dv = want - p.Vel; float max = (Vec3.Dot(want, p.Vel) < 0f || want.LengthSq < 0.01f ? T.Brake : T.Accel) * grip * Dt; if (Tick < _takenOver[p.Side] && p.Id == Controlled[p.Side] && p.Act == StreetAct.None) max *= 2f;
+            var dv = want - p.Vel; float max = (Vec3.Dot(want, p.Vel) < 0f || want.LengthSq < 0.01f ? T.Brake : T.Accel) * grip * Dt; int hand = HandOf(p); if (hand >= 0 && Tick < _takenOver[hand] && p.Act == StreetAct.None) max *= 2f;
             p.Vel = dv.Length <= max ? want : p.Vel + dv.Normalized * max;
             p.Pos += p.Vel * Dt;
             float m = 0.4f;
@@ -723,9 +740,9 @@ namespace Hadaf.Sim.Street
             // In the air and on the floor a diving man cannot turn after the ball that has passed him.
             if (p.Act == StreetAct.Dive && (p.Kind == 1 || Tick - p.ActTick > 3) && p.ActUntil - Tick > 10) return;
             // A defender near the ball does not turn his back on it: he backs off and shuffles with his eyes on it.
-            bool steered = _human[p.Side] && p.Id == Controlled[p.Side] && _in[p.Side].Move.LengthSq > 0.04f, watch = !steered && !p.Keeper && p.Act == StreetAct.None && !p.Sprint && Owner >= 0 && Players[Owner].Side != p.Side && Vec3.Distance(p.Pos, Ball.Pos.Flat) < 6f;
+            bool steered = hand >= 0 && _in[hand].Move.LengthSq > 0.04f, watch = !steered && !p.Keeper && p.Act == StreetAct.None && !p.Sprint && Owner >= 0 && Players[Owner].Side != p.Side && Vec3.Distance(p.Pos, Ball.Pos.Flat) < 6f;
             Vec3 look = watch || p.Act == StreetAct.Stumble || p.Act == StreetAct.Dive || p.Act == StreetAct.Save || p.Keeper && Owner != p.Id ? Ball.Pos - p.Pos : p.Act != StreetAct.None ? p.ActDir
-                      : p.Move.LengthSq > 0.03f && (steered || Owner == p.Id || p.Vel.Length > 2.2f) ? steered && p.Id != PassTo ? _in[p.Side].Move : p.Move : Owner == p.Id ? p.Forward : Ball.Pos - p.Pos;
+                      : p.Move.LengthSq > 0.03f && (steered || Owner == p.Id || p.Vel.Length > 2.2f) ? steered && p.Id != PassTo ? _in[hand].Move : p.Move : Owner == p.Id ? p.Forward : Ball.Pos - p.Pos;
             if (Phase == StreetPhase.Over && p.Side == Winner && p.Vel.Length < 1f) look = new Vec3(0f, 0f, -1f);
             if (look.Flat.LengthSq < 1e-4f) return;
             float to = MathF.Atan2(look.Z, look.X), d = Wrap(to - p.Heading), step = T.TurnRate * Dt;
