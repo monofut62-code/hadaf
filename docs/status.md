@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-29
+Last updated 2026-12-31
 
 **Current work:** the **Haiba prototype** (branch `haiba-prototype`), approved by the user on 2026-12-22: a short five-a-side rooftop match with one shared "haiba" meter. The 11-a-side game (M0 to M5, closed and tagged) stays as it is and becomes the "classic mode" later. M6 Career is on hold.
 
@@ -132,7 +132,7 @@ Last updated 2026-12-29
   - The striped shadow on necks was the ambient occlusion drawn at a third of the size: it is left out when the camera is within 1.6 m of a head (`StreetPace.Near`).
   - Checked: pad script ALL PASS in the match (with the settings, the sound and a mouse) and in the story; every page looked at in both languages; full check 2026-12-29: .NET 321 passed, 28 skipped, Unity EditMode 31 passed, 1 skipped. Full screen or window was not switched in a run, because test runs stay out of sight.
   - Before going public: the licence of the three face pictures (they are not in the shared build), the name (a known television series is called the same; no game found in a quick search), Mixamo's full terms (its FAQ allows games), the itch.io page.
-- **Part 20, ten techniques the user asked for** (2026-12-29): instancing, PBR materials, subdivision surface, inverse kinematics, cloth simulation, subsurface scattering, Rayleigh scattering, volumetric light, motion blur, ACES.
+- **Part 20 (taken out again in part 21), ten techniques the user asked for** (2026-12-29): instancing, PBR materials, subdivision surface, inverse kinematics, cloth simulation, subsurface scattering, Rayleigh scattering, volumetric light, motion blur, ACES.
   - Already there, checked in the code and left as they were: instancing (`HaibaMany`, `HaibaCrowd`), PBR materials, light under the skin (`HaibaPlayer.shader`), volumetric light (`HaibaFog.shader`), ACES, and the simulated goal net.
   - Rayleigh scattering (`Look/HaibaAir.cs`): the colour of the sky is worked out from air, dust and ozone for the place of the sun (14 steps along each ray, 6 towards the sun, one small table an hour). Clouds, stars and the classic mode's sky stay painted. Distant houses fade towards the same horizon, and `HaibaFog.shader` adds the blue of the air itself. Sunset is exaggerated on purpose: more ozone and dust than in nature, for the violet.
   - Subdivision (`tools/people/smooth.py`): an edge of a man is cut in two, twice over, where the curve through it is more than 0.45 mm off the straight line; the new points lie on the curve and the old ones stay, so faces and pictures fit as before. Body 18,234 to 42,968 triangles, head 8,018 to 10,180; far men still use the simpler shapes. It is an interpolating scheme of our own, not Catmull-Clark.
@@ -143,6 +143,9 @@ Last updated 2026-12-29
   - Presentation only: nothing in the simulation, the AI, the physics or the controls was changed.
   - Checked 2026-12-29: .NET 321 passed, 28 skipped on purpose; Unity EditMode 31 passed, 1 skipped; pad script ALL PASS in the match (not rerun in the story). Seen by eye: men from four sides, sunset, midday, the first pages, strips of three shots, a match on the red court.
   - Speed at 1600x900, full graphics: 17.2 ms a frame (16.7 to 16.9 before). Later runs gave 18.0 and 19.1 ms while other programs kept the computer at 85 to 100%, so a clean measurement is still to be made. Motion blur by itself made no measurable difference.
+- **Part 21, part 20 taken out at the user's request** (2026-12-31): the worked-out sky, cloth, foot to the ball, rounder men and motion blur are gone; `game/` and `tools/` are as in part 19 (`c84880c`). The work stays in git: `640fa33` and `569475a`.
+  - Still in, because they are older than part 20: instancing, PBR materials, light under the skin, volumetric light, ACES. The user named them too; asked whether to take them out as well.
+  - Checked: .NET 321 passed, 28 skipped on purpose; Unity EditMode 31 passed, 1 skipped; pad script ALL PASS in the match; a match looked at. 12.2 ms a frame at 1600x900 on a quiet computer (part 20 was only measured on a busy one, so the two do not compare).
 
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.

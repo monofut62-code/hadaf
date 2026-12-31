@@ -154,21 +154,6 @@ namespace Hadaf.Animation
             upper.rotation = Quaternion.FromToRotation(hand.position - a, to - a) * upper.rotation;
         }
 
-        // ---- the foot that meets the ball
-        readonly Vector3[] _stepAt = new Vector3[2]; readonly float[] _step = new float[2];
-        /// Puts the front of a foot (0 left, 1 right) at a point, by weight; the knee keeps the way it points.
-        public void SetStep(int foot, Vector3 at, float weight) { _stepAt[foot] = at; _step[foot] = weight; }
-        public Vector3 Toe(int foot) => _contactJoints[foot + 2].position;
-
-        void Stride2(int s)
-        {
-            if (_step[s] <= 0.001f || !_limb[s * 6 + 3]) return; Transform upper = _limb[s * 6 + 3], lower = _limb[s * 6 + 4], foot = _limb[s * 6 + 5]; var flat = foot.rotation;
-            Vector3 a = upper.position, b = lower.position, c = foot.position, to = c + (_stepAt[s] - Toe(s)) * _step[s]; to.y = Mathf.Max(to.y, transform.position.y + 0.07f);
-            float l1 = Vector3.Distance(a, b), l2 = Vector3.Distance(b, c), d = Mathf.Clamp(Vector3.Distance(a, to), Mathf.Abs(l1 - l2) + 0.05f, (l1 + l2) * 0.995f); var axis = Vector3.Cross(b - a, c - b); if (axis.sqrMagnitude < 1e-5f || Vector3.Dot(axis, transform.right) < 0f) axis = transform.right;
-            float now = Vector3.Angle(a - b, c - b), want = Mathf.Acos(Mathf.Clamp((l1 * l1 + l2 * l2 - d * d) / (2f * l1 * l2), -1f, 1f)) * Mathf.Rad2Deg;
-            lower.rotation = Quaternion.AngleAxis(now - want, axis.normalized) * lower.rotation; upper.rotation = Quaternion.FromToRotation(foot.position - a, to - a) * upper.rotation; foot.rotation = flat;
-        }
-
         // ---- the street match's fuller movement; the classic match leaves it off
         /// Legs that follow the way he goes while the chest stays where he faces, eased speeds, and eyes on something (SetLook).
         public bool Fluid;
@@ -315,7 +300,7 @@ namespace Hadaf.Animation
             }
             _graph.Evaluate(0f);
             if (Fluid) { Posture(dt, 1f - _actionWeight); Lengthen(1f - _actionWeight); Twist(_twist * (1f - _actionWeight)); Swing(dt, 1f - _actionWeight); Puppet(); Look(dt); Settle(dt); }
-            Reach(0, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand); Reach(1, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand); Stride2(0); Stride2(1);
+            Reach(0, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand); Reach(1, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
             if (!UseFootLock || _footLock == null) return;
             if (_actionWeight > 0f || Pose.Legs > 0f) _footLock.Reset(); else _footLock.Step(dt, Rate);
         }
