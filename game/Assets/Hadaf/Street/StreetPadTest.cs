@@ -104,7 +104,7 @@ namespace Hadaf.Street
         /// -tricks: he has the ball with a man in front of him; the stick in four directions with the dodge button gives four dodges, a picture of each.
         IEnumerator Tricks()
         {
-            yield return Press(9); yield return Press(3); yield return For(1f); var m = Game.Match; var V = new System.Func<float, float, Hadaf.Sim.Vec3>((x, z) => new Hadaf.Sim.Vec3(x, 0f, z));
+            yield return Press(9); yield return Press(3); yield return Press(3); yield return For(1f); var m = Game.Match; var V = new System.Func<float, float, Hadaf.Sim.Vec3>((x, z) => new Hadaf.Sim.Vec3(x, 0f, z));
             foreach (var (name, way, meant, z) in new[] { ("toward him", Vector2.right, StreetTrick.Through, 0f), ("beside him", new Vector2(0.707f, 0.707f), StreetTrick.Past, 0f), ("across", Vector2.up, StreetTrick.Side, 0f), ("away", Vector2.left, StreetTrick.Back, 0f) })
             {
                 bool ok = false; for (int again = 0; again < 3 && !ok; again++)
@@ -136,7 +136,8 @@ namespace Hadaf.Street
                 for (int i = 0; i < 3; i++) { InputSystem.QueueStateEvent(mouse, new MouseState { position = at, delta = new Vector2(3f, 0f) }); yield return null; } Check($"the mouse lights the row under it {at}", at != Vector2.zero && Game.Row == 1);
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = at, delta = new Vector2(1f, 0f) }.WithButton(MouseButton.Left)); yield return null; yield return null; Check("a click opens it", Game.Where == "Story"); InputSystem.RemoveDevice(mouse); yield return Press(2); Check("closed again", Game.Where == "Title" && Game.Row == 0);
             }
-            yield return Press(3); Check("button 3 starts the match", Game.Where == "Play"); yield return For(1f); _down = 1 << 8; yield return For(0.3f); ScreenCapture.CaptureScreenshot(Report + ".early.png"); yield return For(0.3f); _down = 0; yield return For(0.1f);
+            yield return Press(3); Check("the line-up is chosen first", Game.Where == "Team" && Game.Row == 0); { int was = Game.LineUp; yield return Push(0f, -1f); bool good = true; for (int i = 0; i < 8; i++) { yield return Push(1f, 0f); good &= StreetMen.Good(Game.LineUp) && (i == 7) == (Game.LineUp == was); } Check("all eight come by, and then it is as it was", good); yield return Push(1f, 0f); }
+            yield return Push(0f, 1f); int line = Game.LineUp; yield return Press(3); Check("button 3 starts the match", Game.Where == "Play"); bool right = true; for (int s = 0; s < 4; s++) right &= Game.Match.Players[1 + s].Gift.Equals(StreetMen.Gift(StreetMen.Of(StreetMen.At(line, s)))); Check("with the men he chose", right); yield return For(1f); _down = 1 << 8; yield return For(0.3f); ScreenCapture.CaptureScreenshot(Report + ".early.png"); yield return For(0.3f); _down = 0; yield return For(0.1f);
             foreach (var (name, x, y) in new[] { ("right", 1f, 0f), ("left", -1f, 0f), ("up", 0f, 1f), ("down", 0f, -1f), ("up right", 0.707f, 0.707f), ("down left", -0.707f, -0.707f), ("up left", -0.707f, 0.707f), ("down right", 0.707f, -0.707f) })
             {
                 // Someone may knock him about: three tries.

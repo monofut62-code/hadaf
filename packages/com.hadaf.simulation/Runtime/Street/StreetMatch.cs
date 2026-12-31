@@ -455,7 +455,7 @@ namespace Hadaf.Sim.Street
         void Shoot(StreetPlayer p, float z, float power, float error)
         {
             // The bar let go at the right moment, or for the others now and then: struck sweetly.
-            bool sweet = HandOf(p) >= 0 ? power >= T.SweetFrom && power <= T.SweetTo : _rng.NextFloat() < Ai[p.Side].Sweet + p.Gift.Sweet;
+            bool sweet = HandOf(p) >= 0 ? power >= T.SweetFrom - p.Gift.Touch && power <= T.SweetTo : _rng.NextFloat() < Ai[p.Side].Sweet + p.Gift.Sweet;
             // Met in the air as it comes down.
             bool volley = Tick - _gainTick <= T.OneTouchTicks && _gainHigh > 0.4f; if (sweet) error *= T.SweetAim;
             var ball = Ball.Pos; float gx = Dir(p.Side) * HalfLength, dist = Math.Abs(gx - ball.X);
@@ -557,7 +557,7 @@ namespace Hadaf.Sim.Street
             var trick = off < T.ThroughTo ? him && !Players[by].Keeper ? StreetTrick.Through : StreetTrick.Past : off < T.PastTo ? StreetTrick.Past : off < T.SideTo ? StreetTrick.Side : StreetTrick.Back;
             if (trick == StreetTrick.Through) dir = way;
             Begin(p, StreetAct.Skill, T.TrickTicks[(int)trick], dir);
-            p.Trick = trick; p.TrickTick = Tick; p.SkillReady = Tick + T.TrickAgain[(int)trick];
+            p.Trick = trick; p.TrickTick = Tick; p.SkillReady = Tick + (int)(T.TrickAgain[(int)trick] * (1f - p.Gift.Feet));
             if (him && trick <= StreetTrick.Through) Read(Players[by], p, trick, dir);
             for (int i = 0; i < 4; i++) _habit[p.Side, i] += ((i == (int)trick ? 1f : 0f) - _habit[p.Side, i]) * T.Learn;
             _faced.Clear();
@@ -585,7 +585,7 @@ namespace Hadaf.Sim.Street
 
         /// In a dodge, while a tackle still misses it; and just out of one, the ball a little too far from him.
         bool Safe(StreetPlayer c) => c.Act == StreetAct.Skill && Tick - c.TrickTick < T.TrickSafe[(int)c.Trick];
-        bool Open(StreetPlayer c) { int k = (int)c.Trick, since = Tick - c.TrickTick; return !Safe(c) && since < T.TrickTicks[k] + T.TrickOpen[k]; }
+        bool Open(StreetPlayer c) { int k = (int)c.Trick, since = Tick - c.TrickTick; return !Safe(c) && since < T.TrickTicks[k] + (int)(T.TrickOpen[k] * (1f - c.Gift.Feet)); }
         /// Whether this tackle goes by the ball in this dodge.
         static bool Misses(StreetTrick t, bool slide) => t <= StreetTrick.Through || t == StreetTrick.Side != slide;
         void Fool(StreetPlayer d, StreetPlayer c) { if (d.TackleFooled) return; d.TackleFooled = true; Give(c.Side, T.HFooled); Say(StreetEventType.Fooled, c.Side, c.Id, (float)c.Trick); }
@@ -642,10 +642,10 @@ namespace Hadaf.Sim.Street
                 if (d.Act == StreetAct.Tackle)
                 {
                     // Gone in for a ball that a dodge takes away from this very tackle: the end of it does not win it after all.
-                    if (d.TackleFooled || d.Misled && r > T.TackleReach) continue; bool misses = d.Misled || safe && Misses(c.Trick, d.Kind == 1); d.Misled = misses;
+                    if (d.TackleFooled || d.Misled && r > T.TackleReach + d.Gift.Leg) continue; bool misses = d.Misled || safe && Misses(c.Trick, d.Kind == 1); d.Misled = misses;
                     // A slide after a ball rolled across follows it round.
                     if (!misses && d.Kind == 1 && c.Trick == StreetTrick.Side && Tick - c.TrickTick < 26) d.ActDir = (d.ActDir + (Ball.Pos - d.Pos).Flat.Normalized * T.SlideHook).Normalized;
-                    if (r > (open ? T.ExposedReach : T.TackleReach) - (d.Kind == 0 && !open && Covered(c, d) ? T.Cover : 0f)) continue;
+                    if (r > (open ? T.ExposedReach : T.TackleReach) + d.Gift.Leg - (d.Kind == 0 && !open && Covered(c, d) ? T.Cover : 0f)) continue;
                     if (misses) { Fool(d, c); continue; }
                     WinBall(d, c); Bold(d, StreetEventType.TackleWon, T.HTackle);
                     return;

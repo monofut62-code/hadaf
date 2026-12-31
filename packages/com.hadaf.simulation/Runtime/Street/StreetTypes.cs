@@ -82,7 +82,8 @@ namespace Hadaf.Sim.Street
     }
 
     /// One man's own strengths, added to what his side can do; nothing by default. Pace: share of running speed; Shot: m/s; Sweet, Dodge: how often; Tackle: share more often; Reach: keeper's, m.
-    public struct StreetGift { public float Pace, Shot, Sweet, Dodge, Tackle, Reach; }
+    /// Leg: how much further his tackle reaches, m. Feet: share by which his dodges come again sooner and leave him open for less. Touch: how much earlier a person's sweet shot begins.
+    public struct StreetGift { public float Pace, Shot, Sweet, Dodge, Tackle, Reach, Leg, Feet, Touch; }
 
     /// Everything that shapes the feel of a street match, in one place. Metres, seconds, ticks at 60 Hz.
     public sealed class StreetTuning

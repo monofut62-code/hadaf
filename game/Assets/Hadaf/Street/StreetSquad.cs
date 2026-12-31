@@ -1,8 +1,9 @@
+using Hadaf.Sim.Street;
 using UnityEngine;
 
 namespace Hadaf.Street
 {
-    /// Who plays for whom: thirty invented men, five to a neighbourhood, keeper first. Ten heads and ten heads of hair were modelled; each man is one of each, reshaped and
+    /// Who plays for whom: thirty-four invented men, five to a neighbourhood and four more on our bench, keeper first. Ten heads and ten heads of hair were modelled; each man is one of each, reshaped and
     /// painted over by the numbers written here (StreetFace moves the points, HaibaPlayer.shader does the painting).
     public static class StreetSquad
     {
@@ -57,6 +58,11 @@ namespace Hadaf.Street
                 M(3, 2, 0.96f, 0.98f, Tan, Black, Hazel, V(), V(0, 0.2f, 0, 0),                                       -0.4f, -0.6f, -0.4f, -0.4f, -0.1f, -0.3f, -0.4f, 0.3f, -0.2f, 0.5f, -0.6f, 0.7f, 0.2f, 0.6f),
                 M(3, 3, 0.99f, 0.98f, Dark, Black, Umber, V(0, 0.5f, 0, 0.4f), V(),                                   -0.2f, -0.2f, 0.4f, 0, 0.6f, 0.1f, -0.3f, 0.7f, 0.6f, -0.5f, 0, 0.1f, 0.3f, 0),
                 M(4, 4, 1.00f, 1.00f, Olive, Black, Green, V(0.35f, 0.3f, 0.5f, 0.35f), V(0, 0, 0, 0.3f),             -0.1f, 0.1f, 0.1f, 0.2f, -0.3f, 0.1f, 0.2f, 0, 0.6f, -0.5f, 0.2f, 0.2f, 0.3f, -0.2f),
+                // the four who wait on the bench
+                M(5, 0, 1.03f, 1.07f, Tan, Coal, Umber, V(0.7f, 0.5f, 0.8f, 0.7f), V(0.3f, 0, 0, 0.5f),               0.4f, 0.7f, 0, 0.4f, 0.4f, 0.2f, 0.4f, -0.1f, 0.1f, 0.3f, 0.7f, -0.4f, -0.2f, 0.2f),
+                M(9, 7, 0.95f, 0.96f, Fair, Chestnut, Green, V(), V(0, 0.6f, 0, 0),                                   -0.4f, -0.5f, -0.2f, -0.1f, -0.2f, 0.2f, 0, 0.2f, 0.3f, 0.1f, -0.4f, 0.5f, 0.3f, 0.4f),
+                M(7, 5, 1.01f, 0.95f, Dark, Black, Umber, V(0, 0.3f, 0.5f, 0.5f), V(0.1f, 0, 0, 0),                   -0.3f, 0, 0.3f, 0.2f, 0.5f, 0, -0.2f, 0.5f, 0.7f, -0.7f, 0.1f, 0, 0.2f, 0),
+                M(2, 9, 1.02f, 1.02f, Olive, Black, Hazel, V(0.2f, 0.9f, 0.3f, 0.6f), V(0.2f, 0, 0.6f, 0.4f),         0, 0.3f, 0.2f, 0.1f, 0.1f, 0.6f, 0.6f, -0.1f, 0.4f, -0.3f, 0.3f, -0.1f, 0, 0.1f),
             },
             new[] {   // the Sea: sun, salt and bleached hair
                 M(9, 1, 1.05f, 1.06f, Tan, Bleached, Hazel, V(0, 0.9f, 0, 0.8f), V(0.5f, 0, 0, 0.3f),                 0.3f, 0.3f, 0.1f, 0.1f, 0.3f, 0.5f, 0.3f, -0.1f, 0, 0.4f, 0.4f, -0.3f, -0.2f, 0.5f),
@@ -97,10 +103,12 @@ namespace Hadaf.Street
 
         /// Whom we meet outside the story: one from each of them, in the red.
         static readonly (int, int)[] Any = { (5, 0), (3, 2), (1, 2), (2, 1), (4, 4) };
+        /// Which of ours a player 0-4 is, by the line-up (StreetMen).
+        static int Ours(int player, int line) => player == 0 ? 0 : 1 + StreetMen.At(line, player - 1);
         /// Player 0-9 of a match against a chapter (-1: outside the story).
-        public static Man Of(int player, int chapter) => player < 5 ? Teams[0][player] : chapter < 0 ? Teams[Any[player - 5].Item1][Any[player - 5].Item2] : Teams[chapter + 1][player - 5];
+        public static Man Of(int player, int chapter, int line) => player < 5 ? Teams[0][Ours(player, line)] : chapter < 0 ? Teams[Any[player - 5].Item1][Any[player - 5].Item2] : Teams[chapter + 1][player - 5];
         /// The key of his name in the tables of words.
-        public static string Name(int player, int chapter) { var (t, n) = player < 5 ? (0, player) : chapter < 0 ? Any[player - 5] : (chapter + 1, player - 5); return $"street.man.{t}.{n}"; }
+        public static string Name(int player, int chapter, int line) { var (t, n) = player < 5 ? (0, Ours(player, line)) : chapter < 0 ? Any[player - 5] : (chapter + 1, player - 5); return $"street.man.{t}.{n}"; }
 
         // ------------------------------------------------------------------ the shape of a head
         static float Sq(float a) => a * a;

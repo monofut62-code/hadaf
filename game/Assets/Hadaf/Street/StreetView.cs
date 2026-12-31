@@ -58,15 +58,17 @@ namespace Hadaf.Street
 
         /// Those we play against in a chapter (-1: outside the story). Before Bind.
         public void Against(int chapter) { if (Roof != null && chapter != _against) Men(5, chapter); _start = chapter; }
-        int _start = -1;
+        int _start = -1, _line = StreetMen.First;
+        /// The four of ours who play. Before Bind.
+        public void Ours(int line) { int was = _line; _line = line; if (Roof != null) for (int s = 0; s < StreetMen.Slots; s++) if (StreetMen.At(was, s) != StreetMen.At(line, s)) Men(1 + s, _against, 2 + s); }
 
-        void Men(int from, int chapter)
+        void Men(int from, int chapter, int to = StreetMatch.Count)
         {
             if (from == 0) chapter = _start; _against = chapter;
-            for (int i = from; i < StreetMatch.Count; i++)
+            for (int i = from; i < to; i++)
             {
                 if (_p[i]) { foreach (var r in _skin[i]) { if (r.name != "Body") Destroy(r.sharedMesh); Destroy(r.sharedMaterial); } _p[i].gameObject.SetActive(false); Destroy(_p[i].gameObject); }
-                var who = StreetSquad.Of(i, chapter); string key = StreetSquad.Name(i, chapter).Substring(11); _new = Men_; var photo = Faces?.FirstOrDefault(x => x && x.name == key); var points = Shapes?.FirstOrDefault(x => x && x.name == key); if (photo && points) who = who.With(photo, points.text); var c = Man(i, who); var skull = c.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Head); _level[i] = Quaternion.Inverse(c.transform.rotation) * skull.rotation; _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Fluid = true; _a[i].Init(Fitted(c)); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform; _shown[i] = true;
+                var who = StreetSquad.Of(i, chapter, _line); string key = StreetSquad.Name(i, chapter, _line).Substring(11); _new = Men_; var photo = Faces?.FirstOrDefault(x => x && x.name == key); var points = Shapes?.FirstOrDefault(x => x && x.name == key); if (photo && points) who = who.With(photo, points.text); var c = Man(i, who); var skull = c.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Head); _level[i] = Quaternion.Inverse(c.transform.rotation) * skull.rotation; _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Fluid = true; _a[i].Init(Fitted(c)); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform; _shown[i] = true;
                 var cap = _skin[i].FirstOrDefault(r => r.name.StartsWith("Hair_")); if (cap) StreetFace.Hair(cap, c.transform, who); _face[i] = new StreetFace(_skin[i].First(r => r.name.StartsWith("Head_")), c.transform, i, who, _new && cap);
             }
             Kit(_kit); Limbs = new StreetLimbs(_a);
@@ -240,8 +242,8 @@ namespace Hadaf.Street
                     var at = _p[me].localPosition; k.Ring.localPosition = at + Vector3.up * 0.02f; float bob = Mathf.Sin(Time.time * 6f) * 0.04f; var face = Quaternion.LookRotation(cam.transform.forward);
                     k.Arrow.SetPositionAndRotation(at + Vector3.up * (2.05f + bob), face);
                     k.Bar.SetPositionAndRotation(at + Vector3.up * 2.42f - cam.transform.right * 0.5f, face); k.Bar.localScale = new Vector3(1f, 0.12f, 1f); k.Fill.SetPositionAndRotation(k.Bar.position - cam.transform.forward * 0.02f, face); k.Fill.localScale = new Vector3(charge, 0.12f, 1f);
-                    k.Sweet.SetPositionAndRotation(k.Bar.position + cam.transform.right * _m.T.SweetFrom - cam.transform.forward * 0.01f, face); k.Sweet.localScale = new Vector3(_m.T.SweetTo - _m.T.SweetFrom, 0.12f, 1f);
-                    k.Fill.GetComponent<Renderer>().sharedMaterial.SetColor("_BaseColor", charge > _m.T.SweetTo ? new Color(1.8f, 0.4f, 0.2f, 1f) : charge >= _m.T.SweetFrom ? new Color(0.4f, 2.4f, 0.6f, 1f) : new Color(1.4f, 1.1f, 0.3f, 1f));
+                    float sweet = _m.T.SweetFrom - _m.Players[me].Gift.Touch; k.Sweet.SetPositionAndRotation(k.Bar.position + cam.transform.right * sweet - cam.transform.forward * 0.01f, face); k.Sweet.localScale = new Vector3(_m.T.SweetTo - sweet, 0.12f, 1f);
+                    k.Fill.GetComponent<Renderer>().sharedMaterial.SetColor("_BaseColor", charge > _m.T.SweetTo ? new Color(1.8f, 0.4f, 0.2f, 1f) : charge >= sweet ? new Color(0.4f, 2.4f, 0.6f, 1f) : new Color(1.4f, 1.1f, 0.3f, 1f));
                 }
             }
             bool to = hands > 0 && _m.PassTo >= 0 && _m.Players[_m.PassTo].Side == 0 && _m.HandOf(_m.Players[_m.PassTo]) < 0 && _m.Phase == StreetPhase.Play; _target.gameObject.SetActive(to); if (to) _target.localPosition = _p[_m.PassTo].localPosition + Vector3.up * 0.02f;

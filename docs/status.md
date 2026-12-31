@@ -162,6 +162,13 @@ Last updated 2026-12-31
   - Shown by a pose for the roll and the drag back, calls ("Rolled it!", "Dragged back!", "Legs shut!"), one more line of the first-match lessons (also for those who had finished them) and one in the pause help.
   - Checks: `StreetTrickTests` (a marker's five answers to each dodge; a scripted person who only ever uses one wins 25, 14, 11 and 10 of 40 against normal, one who mixes them 22); `-padtest FILE -tricks`, with `-film -close -shots DIR` for strips two ticks apart.
   - Checked 2026-12-31: .NET 330 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; pad scripts ALL PASS for the dodges, one, two and the story; all four looked at in strips. No real person has played it yet.
+- **Part 24, each man his own strength, and a line-up before the match** (2026-12-31), the third step of the plan the user approved:
+  - Four kinds (`StreetMen.cs`), each better at one thing and worse at another, in a person's hands too: runner (legs +5%), shooter (harder shot, wider green zone), dribbler (dodges again 35% sooner, open for less), defender (reaches 15 cm further for the ball). Four new men on the bench: Hamza, Tamim, Idris, Zaki; two of each kind in all.
+  - The line-up page opens before a quick match and the growing one, and from the story's page before a match and the result; the four places are chosen from eight, nobody twice. It is kept on this computer (`street.line`). In a match the corner says whom he holds and what that man is.
+  - The computer's side has no kinds of its own, only its way of playing and its star: with them too, an ordinary person won 19 of 100 at hard instead of 28 (400 matches each). Two people against each other get the same four kinds.
+  - Balance over 240 matches a line-up at normal: from 54 of 100 won (dribblers and shooters) to 72 (defenders and shooters), 62 when all are alike. The scripted person dodges little, so dribblers may be worth more to a real one.
+  - The line-up is part of the level number, so kept matches and replays stay true; older kept matches still play.
+  - Checks: `StreetMenTests`; `-line N` for pictures. Checked 2026-12-31: .NET 334 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; pad scripts ALL PASS for one, two, the story and the dodges; pages, the four new men and a match looked at. No real person has played it yet.
 
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.

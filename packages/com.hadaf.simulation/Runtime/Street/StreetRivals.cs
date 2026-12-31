@@ -25,8 +25,10 @@ namespace Hadaf.Sim.Street
         /// Gives side 1 the level's way of playing and its star his gift.
         public static void Dress(StreetMatch m, int code)
         {
-            int level = code & 63, guest = level >= Story ? level - Story : (code >> 8) - 1; m.Ai[1] = Of(level); if (guest >= 0) m.Players[StreetMatch.PerSide + Star[guest]].Gift = Gift[guest];
+            int level = code & 63, guest = level >= Story ? level - Story : (code >> 8 & 7) - 1; m.Ai[1] = Of(level); if ((code & Men) != 0) StreetMen.Dress(m, code >> 12 & 4095); if (guest >= 0) m.Players[StreetMatch.PerSide + Star[guest]].Gift = Gift[guest];
         }
+        /// The level with a line-up of ours in it (StreetMen); without one ours are all alike, as in matches kept before there were line-ups.
+        const int Men = 1 << 24; public static int With(int code, int line) => code & ~(4095 << 12) | line << 12 | Men;
         /// The match that grows, as one number with its level: played against a neighbourhood, 0 to 4, and its star. Tune before the match is made, Dress after.
         public static int Growing(int level, int guest) => level | 64 | guest + 1 << 8;
         public static StreetTuning Tune(StreetTuning t, int code) { t.Grow = (code & 64) != 0; return t; }
