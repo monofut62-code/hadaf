@@ -77,7 +77,7 @@ namespace Hadaf.Street
         IEnumerator Two()
         {
             _pad2 = InputSystem.AddDevice<StreetTestPad>("StreetTestPad2"); yield return For(0.3f); yield return Press(9);
-            for (int i = 0; i < 4; i++) yield return Push(0f, -1f); yield return Press(3); Check("the page of two opens", Game.Where == "Two"); Vel v;
+            for (int i = 0; i < 5; i++) yield return Push(0f, -1f); yield return Press(3); Check("the page of two opens", Game.Where == "Two"); Vel v;
             IEnumerator Give(int who, InputDevice d) { while (Game.Row != 3 + who) yield return Push(0f, Game.Row < 3 + who ? -1f : 1f); for (int i = 0; i < 8 && Game.OwnOf(who) != d; i++) yield return Push(1f, 0f); }
             IEnumerator Start(int row) { while (Game.Row != row) yield return Push(0f, 1f); yield return Press(3); yield return For(1.0f); }
             yield return Give(0, _pad); yield return Give(1, _pad2); Check("each has his own pad", Game.OwnOf(0) == _pad && Game.OwnOf(1) == _pad2); yield return For(0.2f); ScreenCapture.CaptureScreenshot(Report + ".page.png"); yield return For(0.4f);
@@ -89,7 +89,7 @@ namespace Hadaf.Street
             if (Game.Where == "Replay") { yield return For(0.4f); yield return Press(3); }
             _down2 = 1 << 10; yield return For(0.08f); _down2 = 0; yield return For(0.15f); Check("the second can pause", Game.Where == "Pause"); yield return Press(10); yield return For(0.2f); Check("the first goes on", Game.Where == "Play" && Game.Match == m);
             yield return End(1, 3); Check("the second wins", Game.Where == "Result" && m.Winner == 1); ScreenCapture.CaptureScreenshot(Report + ".won.png"); yield return For(0.4f);
-            yield return Push(0f, -1f); yield return Press(3); Check("home, one person again", Game.Where == "Title"); for (int i = 0; i < 4; i++) yield return Push(0f, -1f); yield return Press(3);
+            yield return Push(0f, -1f); yield return Press(3); Check("home, one person again", Game.Where == "Title"); for (int i = 0; i < 5; i++) yield return Push(0f, -1f); yield return Press(3);
             _board = Keyboard.current ?? InputSystem.AddDevice<Keyboard>(); yield return Give(0, _pad); yield return Give(1, null); Check("a pad and the keyboard", Game.OwnOf(0) == _pad && Game.OwnOf(1) == null);
             yield return Start(2); m = Game.Match; Check("together: two people on one side", Game.Where == "Play" && m.Together && m.Human(0) && !m.Human(1) && m.Controlled[0] != m.Controlled[1]); ScreenCapture.CaptureScreenshot(Report + ".together.png");
             apart = false; for (int i = 0; i < 4 && !apart; i++) { _stick = new Vector2(0f, 1f); _keys = new[] { Key.DownArrow }; yield return For(0.35f); v = new Vel(m); apart = v.A.Z > 1.5f && v.B.Z < -1.5f; } Check("the pad's man runs up, the keyboard's down", apart); _stick = Vector2.zero; _keys = null; yield return For(0.1f);
@@ -100,6 +100,16 @@ namespace Hadaf.Street
         }
         struct Vel { public Hadaf.Sim.Vec3 A, B; public Vel(StreetMatch m) { A = m.Players[m.Controlled[0]].Vel; B = m.Players[m.Controlled[1]].Vel; } }
         IEnumerator End(int us, int them) { for (float t = 0f; t < 40f && Game.Where != "Result"; t += Time.unscaledDeltaTime) { if (Game.Where == "Replay") yield return Press(3); Game.Match.Score[0] = us; Game.Match.Score[1] = them; yield return null; } yield return For(0.4f); }
+
+        /// -daily -day 0 -seconds 6: the day's challenge (two goals) not done, then done, by the pad; done again it counts no more.
+        IEnumerator Daily()
+        {
+            IEnumerator Shot(string n) { yield return For(0.3f); ScreenCapture.CaptureScreenshot(Report + "." + n + ".png"); yield return For(0.4f); } IEnumerator Page() { for (float t = 0f; t < 12f && Game.Where != "Result"; t += Time.unscaledDeltaTime) { if (Game.Where == "Replay") yield return Press(3); yield return null; } }
+            yield return Press(9); for (int i = 0; i < 3; i++) yield return Push(0f, -1f); yield return Press(3); Check("the day's page opens", Game.Where == "Day"); yield return Shot("page"); yield return Press(3); yield return Press(3); Check("it plays, short", Game.Where == "Play" && Game.Daily.Need == 2);
+            yield return For(1f); Game.Match.Score[0] = 1; yield return Shot("half"); Check("one is not enough", Game.Where == "Play"); while (Game.Where == "Play" && !Game.Match.Golden) { Game.Match.Score[0] = Game.Match.Score[1] = 1; yield return null; } yield return Page(); Check("time is up: not done", Game.Where == "Result" && StreetPrizes.Days == 0); yield return Shot("lost");
+            for (int i = 1; i <= 2; i++) { yield return Press(3); yield return For(0.6f); Check("again", Game.Where == "Play" && Game.Match.Score[0] == 0); Game.Match.Score[0] = 2; yield return Page(); Check($"done, counted once ({i})", Game.Where == "Result" && StreetPrizes.Days == 1 && StreetPrizes.Streak == 1 && StreetPrizes.DayDone); if (i == 1) yield return Shot("won"); }
+            yield return Push(0f, -1f); yield return Press(3); Check("home, and no challenge any more", Game.Where == "Title" && Game.Daily == null); yield return Shot("title"); File.WriteAllText(Report, _log + (_fails == 0 ? "ALL PASS\n" : _fails + " FAILED\n")); Application.Quit();
+        }
 
         /// -cup -seconds 4: a cup won, by the pad, with what it brings; then one left in the middle.
         IEnumerator Cup()
@@ -143,12 +153,12 @@ namespace Hadaf.Street
 
         IEnumerator Start()
         {
-            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.RegisterLayout<StreetTestPad>(); _pad = InputSystem.AddDevice<StreetTestPad>("StreetTestPad"); yield return For(0.5f); var h = Game.Hands; if (Hadaf.Platform.CommandLine.Current.Has("story")) { yield return Story(); yield break; } if (Hadaf.Platform.CommandLine.Current.Has("cup")) { yield return Cup(); yield break; } if (Hadaf.Platform.CommandLine.Current.Has("tricks")) { yield return Tricks(); yield break; } if (Hadaf.Platform.CommandLine.Current.Has("two")) { yield return Two(); yield break; } yield return Real(h); int Count(StreetMatch m, StreetEventType t) => m.Events.Count(e => e.Type == t && e.Side == 0);
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.RegisterLayout<StreetTestPad>(); _pad = InputSystem.AddDevice<StreetTestPad>("StreetTestPad"); yield return For(0.5f); var h = Game.Hands; if (Hadaf.Platform.CommandLine.Current.Has("story")) { yield return Story(); yield break; } if (Hadaf.Platform.CommandLine.Current.Has("daily")) { yield return Daily(); yield break; } if (Hadaf.Platform.CommandLine.Current.Has("cup")) { yield return Cup(); yield break; } if (Hadaf.Platform.CommandLine.Current.Has("tricks")) { yield return Tricks(); yield break; } if (Hadaf.Platform.CommandLine.Current.Has("two")) { yield return Two(); yield break; } yield return Real(h); int Count(StreetMatch m, StreetEventType t) => m.Events.Count(e => e.Type == t && e.Side == 0);
             yield return Press(9); /* another pad may be plugged in: a button says this is the one now */ yield return Push(0f, -1f); Check("stick down moves the menu", Game.Row == 1); Check("the pad is in use, and named in the prompts", h.Pad == _pad && h.OnPad && h.Name("pass") == "3"); yield return Push(0f, 1f); Check("stick up moves it back", Game.Row == 0);
             yield return Push(0f, -1f); yield return Press(3); Check("the story opens", Game.Where == "Story"); yield return Press(2); Check("and closes", Game.Where == "Title");
-            for (int i = 0; i < 5; i++) yield return Push(0f, -1f); yield return Press(3); Check("the settings open", Game.Where == "Settings"); for (int i = 0; i < 5; i++) yield return Push(0f, -1f);
+            for (int i = 0; i < 6; i++) yield return Push(0f, -1f); yield return Press(3); Check("the settings open", Game.Where == "Settings"); for (int i = 0; i < 5; i++) yield return Push(0f, -1f);
             { bool had = PlayerPrefs.HasKey("street.sound"); int loud = StreetSound.Loud; float less = (Game.Hud.Locale == "ar" ? 1f : -1f) * (loud > 0 ? 1f : -1f); yield return Push(less, 0f); Check("the sound goes one step", Mathf.Abs(StreetSound.Loud - loud) == 1); yield return Push(-less, 0f); Check("and back", StreetSound.Loud == loud); if (!had) PlayerPrefs.DeleteKey("street.sound"); }
-            for (int i = 0; i < 2; i++) yield return Push(0f, -1f); yield return Press(3); Check("the buttons page opens from the settings", Game.Where == "Controls"); yield return Press(2); Check("and goes back to its row", Game.Where == "Settings" && Game.Row == 7); yield return Press(2); Check("the first page again, on the settings", Game.Where == "Title" && Game.Row == 5);
+            for (int i = 0; i < 2; i++) yield return Push(0f, -1f); yield return Press(3); Check("the buttons page opens from the settings", Game.Where == "Controls"); yield return Press(2); Check("and goes back to its row", Game.Where == "Settings" && Game.Row == 7); yield return Press(2); Check("the first page again, on the settings", Game.Where == "Title" && Game.Row == 6);
             {
                 // A mouse over a row lights it, wherever the page stands.
                 var mouse = InputSystem.AddDevice<Mouse>(); Vector2 at = Vector2.zero; for (int x = 40; x < UnityEngine.Screen.width && at == Vector2.zero; x += 40) for (int y = 0; y < UnityEngine.Screen.height; y += 6) if (Game.Hud.Under(new Vector2(x, y), out int r, out _) && r == 1) { at = new Vector2(x, UnityEngine.Screen.height - y); break; }

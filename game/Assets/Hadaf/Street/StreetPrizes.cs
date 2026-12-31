@@ -9,7 +9,7 @@ namespace Hadaf.Street
     public static class StreetPrizes
     {
         /// Pictures, demos and tests win things too, but nothing of theirs is kept. (-stars 0..31, -cups N: from there.)
-        static readonly bool _keep = !(CommandLine.Current.Has("stars") || CommandLine.Current.Has("cups") || CommandLine.Current.Has("demo") || CommandLine.Current.Has("padtest") || CommandLine.Current.Has("ui") || CommandLine.Current.Has("bench") || CommandLine.Current.Has("shots"));
+        static readonly bool _keep = !(CommandLine.Current.Has("day") || CommandLine.Current.Has("stars") || CommandLine.Current.Has("cups") || CommandLine.Current.Has("demo") || CommandLine.Current.Has("padtest") || CommandLine.Current.Has("ui") || CommandLine.Current.Has("bench") || CommandLine.Current.Has("shots"));
         static readonly Dictionary<string, int> _n = new Dictionary<string, int>();
         static int Get(string key) { if (!_n.TryGetValue(key, out int v)) _n[key] = v = _keep ? PlayerPrefs.GetInt("street." + key, 0) : (int)CommandLine.Current.Get(key, 0f); return v; }
         static void Set(string key, int v) { _n[key] = v; if (_keep) { PlayerPrefs.SetInt("street." + key, v); PlayerPrefs.Save(); } }
@@ -19,9 +19,23 @@ namespace Hadaf.Street
         public static int Cups { get => Get("cups"); set => Set("cups", value); }
 
         /// The balls: the first is everybody's, each cup won brings another.
-        public static readonly Color[] Paint = { new Color(1.2f, 1.2f, 1.2f), new Color(1.7f, 1.12f, 0.22f), new Color(1.8f, 0.42f, 0.12f), new Color(0.22f, 1.35f, 1.05f), new Color(1.6f, 0.45f, 1.15f) };
-        public static int Balls => Mathf.Min(Cups + 1, Paint.Length);
-        public static int Ball { get => Mathf.Clamp(Get("ball"), 0, Balls - 1); set => Set("ball", value); }
+        public static readonly Color[] Paint = { new Color(1.2f, 1.2f, 1.2f), new Color(1.7f, 1.12f, 0.22f), new Color(1.8f, 0.42f, 0.12f), new Color(0.22f, 1.35f, 1.05f), new Color(1.6f, 0.45f, 1.15f), new Color(0.75f, 0.55f, 1.9f) };
+        /// The last one is not the cup's: it comes with this many days' challenges done.
+        public const int DaysForBall = 5;
+        static bool Has(int ball) => ball == Paint.Length - 1 ? Days >= DaysForBall : ball <= Cups;
+        public static int Balls { get { int n = 0; for (int i = 0; i < Paint.Length; i++) if (Has(i)) n++; return n; } }
+        public static int Ball { get { int b = Mathf.Clamp(Get("ball"), 0, Paint.Length - 1); return Has(b) ? b : 0; } set => Set("ball", value); }
+        public static int NextBall(int turn) { int b = Ball; do b = (b + turn + Paint.Length) % Paint.Length; while (!Has(b)); return b; }
+
+        // ------------------------------------------------------------------ the day's challenge
+        /// Today, as this computer has it, in days since 2026 began. (-day N: that one.)
+        public static int Today => (int)CommandLine.Current.Get("day", (float)(System.DateTime.Today - new System.DateTime(2026, 1, 1)).TotalDays);
+        /// How many days' challenges were done in all, and how many of them one day after another up to now.
+        public static int Days => Get("days");
+        public static bool DayDone => Get("day.last") == Today + 1;
+        public static int Streak { get { int last = Get("day.last") - 1; return last == Today || last == Today - 1 ? Get("day.streak") : 0; } }
+        /// False when it was done already.
+        public static bool DayWon() { if (DayDone) return false; int run = Streak + 1; Set("day.streak", run); Set("day.last", Today + 1); Set("days", Days + 1); return true; }
 
         static StreetCup _cup; static bool _read;
         public static StreetCup Cup { get { if (!_read) { _read = true; _cup = _keep ? StreetCup.Load(PlayerPrefs.GetString("street.cup", "")) : null; } return _cup; } }

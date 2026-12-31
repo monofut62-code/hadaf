@@ -176,6 +176,12 @@ Last updated 2026-12-31
   - A gold cup made in code stands beside the winners after a final.
   - Balance: the scripted ordinary person won 30 of 60 cups at easy and 11 of 60 at normal with our first four; 36 and 12 with every star, so the stars help little in its hands.
   - Checks: `StreetCupTests`; `-padtest FILE -cup -seconds 4` (a cup won, a new one left in the middle); `-stars 0..31 -cups N` for pictures. Checked 2026-12-31: .NET 338 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; pad scripts ALL PASS for the cup, one, two, the story and the dodges; pages and the cup looked at. No real person has played it yet.
+- **Part 26, the day's challenge** (2026-12-31), the fifth step of the plan the user approved:
+  - One short task a day (`StreetDaily.cs`), worked out from the date: nine kinds (goals, a quick goal, green-zone strikes, dodges, a nutmeg, a clean goal, a comeback, tackles, a goal while the haiba burns), each once in nine days, larger every other round. 35 to 90 seconds, at the chosen level, over as soon as it is done. As many tries as one likes; a day counts once.
+  - Days in a row and in all are kept (`street.day.last`, `street.day.streak`, `street.days`); five days in all bring a violet ball. The date is the computer's own: changing it is possible and not guarded against.
+  - How often the scripted ordinary person does each, of 40: at normal from 5 to 28, at hard from 3 to 25. It never strikes a volley, so a volley task was left out: it could not be measured.
+  - Known: a kept match of the comeback task starts at 0-1, which the kept file does not say, so its replayed score is one goal off.
+  - Checks: `StreetDailyTests`; `-padtest FILE -daily -day 0 -seconds 6`; `-day N`. Checked 2026-12-31: .NET 340 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; pad scripts ALL PASS for the challenge, the cup, two, the story and the dodges; the one-person script failed once on "button 6 sprints" (5.5 m/s) and passed the next two runs (8.2, 8.6), cause not found; pages looked at. No real person has played it yet.
 
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.

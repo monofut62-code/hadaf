@@ -59,6 +59,7 @@ namespace Hadaf.Street
             _pop = L(root, 84, Paper, true); At(_pop, 146, null, 0, 0); _call = L(root, 34, Paper, true); At(_call, null, 60, 0, 0);
             foreach (var l in new[] { _lit, _pop, _call }) { l.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f); l.style.unityTextOutlineWidth = l == _pop ? 2.5f : 1.2f; }
             _mine = L(root, 28, Paper, true); _mine.style.position = Position.Absolute; _mine.style.left = 34; _mine.style.bottom = 30; _mine.style.backgroundColor = Ink; Round(_mine, 10); _mine.style.paddingLeft = _mine.style.paddingRight = 18; _mine.style.paddingTop = _mine.style.paddingBottom = 6; _mine.style.display = DisplayStyle.None; _mineKey = null;
+            _task = L(root, 28, StreetView.Us, true); _task.style.position = Position.Absolute; _task.style.right = 34; _task.style.bottom = 30; _task.style.backgroundColor = Ink; Round(_task, 10); _task.style.paddingLeft = _task.style.paddingRight = 18; _task.style.paddingTop = _task.style.paddingBottom = 6; _task.style.display = DisplayStyle.None; _taskText = null;
             var under = new VisualElement { pickingMode = PickingMode.Ignore }; At(under, null, 120, 0, 0); under.style.alignItems = Align.Center; root.Add(under);
             _teach = L(under, 34, Paper, true); _teach.style.backgroundColor = Ink; Round(_teach, 14); _teach.style.paddingLeft = _teach.style.paddingRight = 30; _teach.style.paddingTop = _teach.style.paddingBottom = 12; _teach.style.maxWidth = 1300; _teach.style.display = DisplayStyle.None;
             _dark = new VisualElement { pickingMode = PickingMode.Ignore }; At(_dark, 0, 0, 0, 0); _dark.style.backgroundColor = Color.black; root.Add(_dark); Dip(0f);
@@ -103,6 +104,12 @@ namespace Hadaf.Street
         public void NotYet(int side = 0) { _early = 1.3f; _earlySide = side; Flash(side); } float _early; int _earlySide;
         public void Flash(int side) { _flash = side; _flashT = 0.35f; }
 
+        Label _task; string _taskText;
+        /// In the other corner: the day's challenge and how far he is with it. Null: nothing.
+        public void Task(string text, bool well) { _task.style.color = well ? new Color(0.55f, 1f, 0.6f) : StreetView.Us; if (text == _taskText) return; _taskText = text; _task.style.display = text == null ? DisplayStyle.None : DisplayStyle.Flex; if (text != null) _task.text = text; }
+        /// The challenge in words.
+        public string Task(StreetDaily d) => _loc.Format("street.day.task." + (int)d.Task, ("need", d.Need), ("seconds", d.Seconds));
+        public string Days(int streak, int days) => _loc.Format("street.day.run", ("streak", streak), ("days", days));
         Label _mine; string _mineKey;
         /// In the corner: the man he holds, and what that man is good at. Null: nothing.
         public void Mine(string name, string kind) { string k = name == null ? null : name + kind + Locale; if (k == _mineKey) return; _mineKey = k; _mine.style.display = k == null ? DisplayStyle.None : DisplayStyle.Flex; if (k != null) _mine.text = Man(name, kind); }
