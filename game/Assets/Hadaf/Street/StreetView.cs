@@ -202,7 +202,7 @@ namespace Hadaf.Street
                 var t = _p[i]; var v = Vector3.LerpUnclamped(_vp[i], _vc[i], alpha); t.localPosition = Vector3.LerpUnclamped(_prev[i], _cur[i], alpha);
                 // He leans into what he does: starts, stops and turns are read from the body before the feet.
                 var acc = (_vc[i] - _vp[i]) * StreetMatch.Hz; var s = _m.Players[i]; bool down = s.Act == StreetAct.Dive || s.Act == StreetAct.Catch || s.Act == StreetAct.Tackle;
-                var want = down ? Vector3.zero : Vector3.ClampMagnitude(acc * 0.0075f, 0.21f); if (s.Act == StreetAct.Skill) want = U(s.ActDir) * 0.30f; else if (!down && _m.Tick - s.LeanTick < 5) want += Against(i, s);
+                var want = down ? Vector3.zero : Vector3.ClampMagnitude(acc * 0.0075f, 0.21f); if (s.Act == StreetAct.Skill) want = U(s.ActDir) * (s.Trick == StreetTrick.Back ? 0.16f : 0.30f); else if (!down && _m.Tick - s.LeanTick < 5) want += Against(i, s);
                 _lean[i] = Vector3.Lerp(_lean[i], want, 1f - Mathf.Exp(-dt * 14f));
                 float h = Mathf.LerpAngle(_hp[i] * Mathf.Rad2Deg, _hc[i] * Mathf.Rad2Deg, alpha); if (dt <= 0f && _reach[i] == 0f) _turn[i] = h; h = _turn[i] = Mathf.LerpAngle(_turn[i], h, 1f - Mathf.Exp(-dt * 22f));
                 t.localPosition += Vector3.up * Leap(s, (float)now); float fall = ((float)now - s.In) / 34f; if (fall < 1f) t.localPosition += new Vector3(0f, 1.45f * (1f - fall * fall), 1.5f * (1f - fall));     // down from the stands
@@ -299,7 +299,8 @@ namespace Hadaf.Street
             var a = _a[i]; int kind = StreetParty.Of(_m, p, out float t); bool legs = kind >= 0 && StreetParty.Show(a.Pose, kind, t, i);
             _rue[i] -= dt; bool rue = kind < 0 && _rue[i] > 0f && p.Act == StreetAct.None && _m.Phase == StreetPhase.Play && _m.Owner != i && _m.PassTo != i; if (rue) { StreetParty.Show(a.Pose, StreetParty.Sad, 1.1f - _rue[i], i); kind = StreetParty.Sad; }
             _face[i].Frame(_m, p, kind, t, dt);
-            a.Pose.Legs = Mathf.MoveTowards(a.Pose.Legs, legs ? 1f : 0f, dt * 6.5f); a.Pose.Arms = Mathf.MoveTowards(a.Pose.Arms, kind >= 0 ? 1f : 0f, dt * 6.5f);
+            bool feet = p.Act == StreetAct.Skill && p.Trick >= StreetTrick.Side; if (feet) StreetParty.Trick(a.Pose, p.Trick == StreetTrick.Back, p.Trick == StreetTrick.Back ? (p.TrickTick & 1) == 0 : Vector3.Dot(U(p.ActDir), _p[i].right) > 0f, (_m.Tick - p.TrickTick) / (float)_m.T.TrickTicks[(int)p.Trick]);
+            a.Pose.Legs = Mathf.MoveTowards(a.Pose.Legs, legs || feet ? 1f : 0f, dt * (feet || p.Act == StreetAct.None && _m.Tick - p.TrickTick < 40 ? 18f : 6.5f)); a.Pose.Arms = Mathf.MoveTowards(a.Pose.Arms, kind >= 0 ? 1f : 0f, dt * 6.5f);
             float l = 0f, r = 0f; var right = _p[i].right;
             if (p.Act == StreetAct.Skill) l = r = 0.75f;
             else if (!p.Keeper && p.Act == StreetAct.None && _m.Phase == StreetPhase.Play)

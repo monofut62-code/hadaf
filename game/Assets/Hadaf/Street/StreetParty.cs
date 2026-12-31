@@ -67,6 +67,14 @@ namespace Hadaf.Street
             }
         }
 
+        /// The two dodges that are all feet. u: how far through it, 0 to 1. Across: the far foot pushes it, the near one opens and lands. Back: the sole on the ball, drawn in under him.
+        public static void Trick(BodyPose p, bool back, bool right, float u)
+        {
+            p.Clear(); float e = Mathf.Sin(Mathf.Clamp01(u) * Mathf.PI); int near = right ? 1 : 0;
+            if (back) { p.Leg(near, Mathf.Lerp(44f, -10f, Ease(u, 0.1f, 1f)), 5f, Mathf.Lerp(16f, 34f, u)); p.Leg(1 - near, Mathf.Lerp(8f, 26f, u), 9f, 34f + 30f * e); p.Bend = new Vector3(14f + 12f * e, 0f, 0f); p.Toe = 0.35f; return; }
+            p.Leg(near, 10f, 10f + 42f * e, 26f + 26f * e); p.Leg(1 - near, 20f + 14f * e, Mathf.Lerp(34f, -14f, u), 36f + 10f * e); p.Bend = new Vector3(16f, 0f, (right ? 1f : -1f) * 10f * e);
+        }
+
         /// Who does what in this tick of the match; -1: nothing.
         public static int Of(StreetMatch m, StreetPlayer p, out float t)
         {

@@ -155,6 +155,13 @@ Last updated 2026-12-31
   - Checks: `StreetTwoTests`; `-padtest FILE -two -seconds 14` (two made-up pads, then a pad and the keyboard).
   - Found by that script and mended: a start button still held when the pads changed hands counted as pressed again, so a pause ended or began by itself.
   - Checked 2026-12-31: .NET 328 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; pad script ALL PASS for one, for two and in the story; pages and matches looked at. Two real people have not played it yet.
+- **Part 23, four dodges by the stick, each with its answer** (2026-12-31), the second step of the plan the user approved. Same button; what counts is where the stick points, seen from the rival nearest him (`StreetTrick`, all numbers in `StreetTuning`):
+  - At him: between his legs. Both tackles miss it; a man standing still shuts his legs. Beside him: past him, as before; whoever waits for the end of it wins. Across: rolled; a foot misses it, a slide hooks round after it. Back: dragged away; a slide misses it, a foot does not.
+  - A tackle that a dodge has taken the ball from does not win it with its last ticks any more.
+  - The computer uses all four, answers each with what stops it, and reads habits: the more one side repeats a dodge, the more often the man in front shuts his legs or goes along with it.
+  - Shown by a pose for the roll and the drag back, calls ("Rolled it!", "Dragged back!", "Legs shut!"), one more line of the first-match lessons (also for those who had finished them) and one in the pause help.
+  - Checks: `StreetTrickTests` (a marker's five answers to each dodge; a scripted person who only ever uses one wins 25, 14, 11 and 10 of 40 against normal, one who mixes them 22); `-padtest FILE -tricks`, with `-film -close -shots DIR` for strips two ticks apart.
+  - Checked 2026-12-31: .NET 330 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; pad scripts ALL PASS for the dodges, one, two and the story; all four looked at in strips. No real person has played it yet.
 
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.

@@ -9,8 +9,8 @@ namespace Hadaf.Street
     ///   -teach N   from the beginning, N seconds a line, nothing kept: for checking
     public sealed class StreetLesson
     {
-        const string Kept = "street.taught"; const int Move = 0, Sprint = 1, Pass = 2, Shoot = 3, Dodge = 4, Tackle = 5, Haiba = 6, Count = 7;
-        static readonly string[] Key = { "move", "sprint", "pass", "shoot", "skill", "tackle", "haiba" };
+        const string Kept = "street.taught"; const int Move = 0, Sprint = 1, Pass = 2, Shoot = 3, Dodge = 4, Tackle = 5, Haiba = 6, Trick = 7, Count = 8;
+        static readonly string[] Key = { "move", "sprint", "pass", "shoot", "skill", "tackle", "haiba", "trick" };
         readonly float[] _shown = new float[Count]; readonly bool _keep; readonly float _long; int _done, _now = -1; float _held, _well;
 
         public StreetLesson(bool real)
@@ -29,7 +29,7 @@ namespace Hadaf.Street
         public void On(StreetEvent e)
         {
             if (e.Side != 0) return;
-            switch (e.Type) { case StreetEventType.Kick: Learnt(Pass); break; case StreetEventType.Shot: Learnt(Shoot); break; case StreetEventType.SkillStart: Learnt(Dodge); break; case StreetEventType.TackleWon: Learnt(Tackle); break; }
+            switch (e.Type) { case StreetEventType.Kick: Learnt(Pass); break; case StreetEventType.Shot: Learnt(Shoot); break; case StreetEventType.SkillStart: Learnt(e.Value >= (float)StreetTrick.Side && _now == Trick ? Trick : Dodge); break; case StreetEventType.TackleWon: Learnt(Tackle); break; }
         }
 
         public void Frame(StreetMatch m, Vector2 stick, StreetButtons held, float dt)
@@ -37,7 +37,7 @@ namespace Hadaf.Street
             if (Over) { _now = -1; return; } if (m.Phase != StreetPhase.Play) return;
             if (_well > 0f) { if ((_well -= dt) <= 0f) _now = -1; return; }
             bool ours = m.Owner >= 0 && m.Players[m.Owner].Side == 0, theirs = m.Owner >= 0 && !ours;
-            if (_now < 0 || (_now >= Pass && _now <= Dodge && theirs) || (_now == Tackle && ours)) { int was = _now; _now = Next(ours, theirs); if (_now != was) _held = 0f; }
+            if (_now < 0 || ((_now >= Pass && _now <= Dodge || _now == Trick) && theirs) || (_now == Tackle && ours)) { int was = _now; _now = Next(ours, theirs); if (_now != was) _held = 0f; }
             if (_now < 0) return; _shown[_now] += dt;
             if (_now == Move && stick.magnitude > 0.5f || _now == Sprint && stick.magnitude > 0.5f && (held & StreetButtons.Sprint) != 0) { if ((_held += dt) > 0.7f) Learnt(_now); }
             else if (_shown[_now] > (_now == Haiba ? _long * 0.6f : _long)) { int i = _now; Learnt(i); _well = 0f; _now = -1; }
@@ -45,7 +45,7 @@ namespace Hadaf.Street
 
         int Next(bool ours, bool theirs)
         {
-            for (int i = 0; i < Count; i++) { if ((_done & 1 << i) != 0) continue; if (i >= Pass && i <= Dodge ? ours : i != Tackle || theirs) if (i != Haiba || _done == (1 << Haiba) - 1) return i; if (i < Pass) return -1; }
+            for (int i = 0; i < Count; i++) { if ((_done & 1 << i) != 0) continue; if (i >= Pass && i <= Dodge || i == Trick ? ours : i != Tackle || theirs) if (i != Haiba || (_done & (1 << Haiba) - 1) == (1 << Haiba) - 1) return i; if (i < Pass) return -1; }
             return -1;
         }
     }

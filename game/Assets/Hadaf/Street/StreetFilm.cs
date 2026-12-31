@@ -9,8 +9,9 @@ namespace Hadaf.Street
     /// and a strip of fifteen saved round each event, four ticks apart: the act before, at and after the instant that matters.
     public sealed class StreetFilm : MonoBehaviour
     {
-        const int W = 400, H = 300, Keep = 96, Tiles = 15, Step = 4, Before = 5, Each = 4;
-        public string Dir; Camera _cam; RenderTexture _rt; readonly Texture2D[] _ring = new Texture2D[Keep]; int _n; Vector3 _at; int _who = -1, _until;
+        const int W = 400, H = 300, Keep = 96, Tiles = 15, Before = 5, Each = 4;
+        /// Ticks between two pictures of a strip; -close: 2, for the dodges.
+        readonly int Step = Hadaf.Platform.CommandLine.Current.Has("close") ? 2 : 4; public string Dir; Camera _cam; RenderTexture _rt; readonly Texture2D[] _ring = new Texture2D[Keep]; int _n; Vector3 _at; int _who = -1, _until;
         readonly List<(int at, string name)> _due = new List<(int, string)>(); readonly Dictionary<string, int> _count = new Dictionary<string, int>();
 
         void Awake()
@@ -21,7 +22,7 @@ namespace Hadaf.Street
 
         public void On(StreetEvent e)
         {
-            string s = e.Type.ToString(); if (e.Type != StreetEventType.Save && e.Type != StreetEventType.Catch && e.Type != StreetEventType.Block && e.Type != StreetEventType.TackleWon && e.Type != StreetEventType.TackleMissed && e.Type != StreetEventType.Shot && e.Type != StreetEventType.SkillStart && e.Type != StreetEventType.Goal && !(e.Type == StreetEventType.Kick && e.Player % 5 == 0)) return;
+            string s = e.Type.ToString(); if (e.Type == StreetEventType.SkillStart) s += (StreetTrick)e.Value; if (e.Type != StreetEventType.Save && e.Type != StreetEventType.Catch && e.Type != StreetEventType.Block && e.Type != StreetEventType.TackleWon && e.Type != StreetEventType.TackleMissed && e.Type != StreetEventType.Shot && e.Type != StreetEventType.SkillStart && e.Type != StreetEventType.Goal && !(e.Type == StreetEventType.Kick && e.Player % 5 == 0)) return;
             if (e.Type == StreetEventType.Block && e.Value < 9f) return;
             _count.TryGetValue(s, out int n); if (n >= Each || _n < 30 || _due.Count > 0) return; _count[s] = n + 1; _due.Add((_n, s + n)); _who = e.Player; _until = _n + 40;
         }

@@ -58,6 +58,10 @@ namespace Hadaf.Street
                     else Show(a, (k & 2) == 0 ? "goalkeeper catch (4)" : "goalkeeper catch (3)", (k & 2) == 0 ? Reach(p, tick, 0.25f, 0.68f, 1.5f) : Reach(p, tick, 0.95f, 1.42f, 1.5f), left);
                     return;
                 case StreetAct.Catch: Show(a, "goalkeeper scoop", 0.68f + t * 1.7f, left); return;
+                // The roll and the drag back are poses by angle (StreetParty.Trick).
+                case StreetAct.Skill when p.Trick >= StreetTrick.Side: a.SetAction(null); return;
+                // Through the legs: a touch of the toe, and round him.
+                case StreetAct.Skill when p.Trick == StreetTrick.Through: if (t < 0.17f) Show(a, "Soccer Pass", 0.40f + t, left); else a.SetAction(null); return;
                 case StreetAct.Skill:
                     // Away to the side or back: he rolls it round with his body. Past a man in front: a drop of the shoulder (the lean).
                     if (Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(p.ActDir.Z, p.ActDir.X) * Mathf.Rad2Deg, _heading[i])) > 40f || k % 3 == 0) Show(a, "Soccer Spin", 0.22f + t * 2.2f, left); else a.SetAction(null); return;

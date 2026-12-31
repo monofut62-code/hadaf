@@ -13,6 +13,8 @@ namespace Hadaf.Sim.Tests
     {
         readonly Random _r; readonly Queue<(Vec3 me, Vec3 ball, int owner, Vec3 rival, bool open)> _seen = new Queue<(Vec3, Vec3, int, Vec3, bool)>();
         int _shoot, _busy; Vec3 _dir;
+        /// He knows one dodge only and uses it every time: the stick this far from the rival (rad).
+        public float? Only;
         readonly int _hand; public OrdinaryPerson(int seed, int hand = 0) { _r = new Random(seed); _hand = hand; }
 
         public StreetInput Play(StreetMatch m)
@@ -30,6 +32,7 @@ namespace Hadaf.Sim.Tests
                 if (have && s.open && s.me.X * way > m.HalfLength - 12f && _r.Next(2) == 0) { b = StreetButtons.Lob; _busy = 25; }
                 else if (!have && s.owner >= 0 && s.owner % 5 != 0 && s.ball.X * way < 8f - m.HalfLength && s.me.X * way > s.ball.X * way) { b = StreetButtons.Lob; _busy = 20; }
                 else if (have && s.me.X * way > m.HalfLength - 9f) { _shoot = (6 + _r.Next(14)) * 9 / 10;   /* as the pad of a real person showed: 0.1 to 0.33 s */ _busy = 40; }
+                else if (have && near < 2.2f && Only is { } o) { var d = (s.rival - s.me).Flat.Normalized; if (way * d.X < 0f && o < 2f) { _busy = 6; } else { if (d.Z * s.me.Z < 0f) o = -o; _busy = 25; return StreetInput.From(d.X * MathF.Cos(o) - d.Z * MathF.Sin(o), d.X * MathF.Sin(o) + d.Z * MathF.Cos(o), StreetButtons.Skill); } }
                 else if (have && near < 2.2f) { b = _r.Next(3) == 0 ? StreetButtons.Skill : StreetButtons.Pass; _busy = 25; }
                 else if (!have && s.owner >= 0 && Vec3.Distance(s.ball, s.me) < 1.5f) { b = StreetButtons.Skill; _busy = 45; }
                 else if (m.ReadySide == side) b = StreetButtons.Ignite;

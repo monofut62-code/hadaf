@@ -127,7 +127,7 @@ namespace Hadaf.Sim.Street
                 var s = Shape[p.Id % PerSide];
                 p.Pos = new Vec3(Dir(p.Side) * s.X * HalfLength, 0f, s.Z * HalfWidth);
                 if (p.Id % PerSide == 4) p.Pos = new Vec3(p.Side == _kickOffSide ? -Dir(p.Side) * 0.45f : -Dir(p.Side) * 3.2f, 0f, 0f);
-                p.Vel = Vec3.Zero; p.Heading = p.Side == 0 ? 0f : MathF.PI; p.Act = StreetAct.None; p.SkillReady = 0; p.StealTicks = 0; p.SpotTick = -100; p.RunUntil = 0;
+                p.Vel = Vec3.Zero; p.Heading = p.Side == 0 ? 0f : MathF.PI; p.Act = StreetAct.None; p.SkillReady = 0; p.TrickTick = -1000; p.Still = p.SetUntil = 0; p.StealTicks = 0; p.SpotTick = -100; p.RunUntil = 0;
             }
             Ball.Place(new Vec3(0f, Ball.Radius, 0f));
             _pendTick = -1; PassTo = -1; _readTick = -1; _lastKicker = -1; _fromMate = -1; _wasteTicks = 0; _safeUntil = 0; _shotBy = -1;
@@ -553,26 +553,59 @@ namespace Hadaf.Sim.Street
         {
             if (Tick < p.SkillReady || Owner != p.Id || _pendTick >= 0) return;
             var dir = stick.LengthSq > 0.04f ? stick.Normalized : p.Forward;
-            Begin(p, StreetAct.Skill, T.SkillTicks, dir);
-            p.SkillReady = Tick + T.SkillCooldown;
+            float near = NearestRival(p.Pos, p.Side, out int by); bool him = by >= 0 && near < T.TrickFrom; var way = him ? (Players[by].Pos - p.Pos).Flat.Normalized : p.Forward; float off = Angle(way, dir);
+            var trick = off < T.ThroughTo ? him && !Players[by].Keeper ? StreetTrick.Through : StreetTrick.Past : off < T.PastTo ? StreetTrick.Past : off < T.SideTo ? StreetTrick.Side : StreetTrick.Back;
+            if (trick == StreetTrick.Through) dir = way;
+            Begin(p, StreetAct.Skill, T.TrickTicks[(int)trick], dir);
+            p.Trick = trick; p.TrickTick = Tick; p.SkillReady = Tick + T.TrickAgain[(int)trick];
+            if (him && trick <= StreetTrick.Through) Read(Players[by], p, trick, dir);
+            for (int i = 0; i < 4; i++) _habit[p.Side, i] += ((i == (int)trick ? 1f : 0f) - _habit[p.Side, i]) * T.Learn;
             _faced.Clear();
-            foreach (var q in Men)
-            {
-                if (q.Side == p.Side || q.Keeper) continue;
-                var to = (q.Pos - p.Pos).Flat;
-                if (to.Length < 2.6f && Vec3.Dot(to.Normalized, dir) > 0.45f) _faced.Add((q.Id, Angle(to, dir) < 0.24f));
-            }
-            Say(StreetEventType.SkillStart, p.Side, p.Id);
+            if (trick <= StreetTrick.Through)
+                foreach (var q in Men)
+                {
+                    if (q.Side == p.Side || q.Keeper) continue;
+                    var to = (q.Pos - p.Pos).Flat;
+                    if (to.Length < 2.6f && Vec3.Dot(to.Normalized, dir) > 0.45f) _faced.Add((q.Id, trick == StreetTrick.Through && q.Id == by));
+                }
+            Say(StreetEventType.SkillStart, p.Side, p.Id, (float)trick);
         }
 
-        void StartTackle(StreetPlayer p)
+        /// How much of a side's dodging has lately been this one (0-1): what the other side has learnt to wait for.
+        readonly float[,] _habit = new float[2, 4];
+
+        /// Now and then the man in front sees it coming, the more often the more this side has done the same: he shuts his legs, or goes along with him.
+        void Read(StreetPlayer d, StreetPlayer c, StreetTrick trick, Vec3 dir)
+        {
+            if (HandOf(d) >= 0 || d.Keeper || d.Act != StreetAct.None) return; bool wise = Ai[d.Side].Wise;
+            if (_rng.NextFloat() >= (wise ? 0.10f : 0.05f) + (wise ? 0.85f : 0.55f) * _habit[c.Side, (int)trick]) return;
+            d.SetUntil = Tick + (trick == StreetTrick.Through ? 14 : 24); d.SetWay = trick == StreetTrick.Through ? Vec3.Zero : dir;
+            if (trick == StreetTrick.Through) { d.Still = T.StillTicks; d.Vel *= 0.15f; }
+        }
+
+        /// In a dodge, while a tackle still misses it; and just out of one, the ball a little too far from him.
+        bool Safe(StreetPlayer c) => c.Act == StreetAct.Skill && Tick - c.TrickTick < T.TrickSafe[(int)c.Trick];
+        bool Open(StreetPlayer c) { int k = (int)c.Trick, since = Tick - c.TrickTick; return !Safe(c) && since < T.TrickTicks[k] + T.TrickOpen[k]; }
+        /// Whether this tackle goes by the ball in this dodge.
+        static bool Misses(StreetTrick t, bool slide) => t <= StreetTrick.Through || t == StreetTrick.Side != slide;
+        void Fool(StreetPlayer d, StreetPlayer c) { if (d.TackleFooled) return; d.TackleFooled = true; Give(c.Side, T.HFooled); Say(StreetEventType.Fooled, c.Side, c.Id, (float)c.Trick); }
+
+        /// He stood where he was and shut his legs: it comes back off his shins, and the man who tried it runs on to him.
+        void ShutLegs(StreetPlayer d, StreetPlayer c)
+        {
+            var a = -c.ActDir; var side = new Vec3(-a.Z, 0f, a.X) * _rng.Range(-0.6f, 0.6f); Begin(c, StreetAct.Stumble, T.KnockTicks, c.ActDir); c.Kind = 2; _pendTick = -1;
+            Owner = -1; PassTo = -1; LastTouch = d.Id; _lastKicker = d.Id; _kickTick = Tick - 8; _kickWasShot = _kickOneTouch = _wallHit = false; _readTick = -1;
+            Ball.Kick((a + side) * _rng.Range(1.5f, 3f), Vec3.Zero, _rng); Bold(d, StreetEventType.Shut, T.HTackle);
+        }
+
+        void StartTackle(StreetPlayer p, bool down = false)
         {
             if (p.Act != StreetAct.None) return;
             var to = (Ball.Pos - p.Pos).Flat;
             // Near enough: a foot in. Further off: he goes to ground for it, and stays there if he misses.
-            bool slide = to.Length > T.SlideFrom;
+            bool slide = down || to.Length > T.SlideFrom;
             Begin(p, StreetAct.Tackle, slide ? T.SlideTicks : T.TackleTicks, to.Length < 2.8f ? to.Normalized : p.Move.LengthSq > 0.04f ? p.Move.Normalized : p.Forward);
-            p.TackleFooled = false; p.Kind = slide ? 1 : 0;
+            p.TackleFooled = p.Misled = false; p.Kind = slide ? 1 : 0;
         }
 
         void EndAct(StreetPlayer p)
@@ -593,32 +626,32 @@ namespace Hadaf.Sim.Street
         {
             if (Owner < 0) return;
             var c = Players[Owner];
-            bool immune = c.Act == StreetAct.Skill && Tick - c.ActTick < T.SkillImmune;
-            bool exposed = Tick < c.SkillReady && !immune && Tick - (c.SkillReady - T.SkillCooldown) < T.SkillTicks + T.SkillExposed;
+            bool safe = Safe(c), open = Open(c);
             foreach (var d in Men)
             {
                 if (d.Side == c.Side || c.Keeper || Tick < _safeUntil) continue;
                 float r = Vec3.Distance(d.Pos, Ball.Pos.Flat);
+                if (safe && c.Trick == StreetTrick.Through && d.Still >= T.StillTicks && r < 0.5f) { ShutLegs(d, c); return; }
                 if (d.Keeper && d.Act == StreetAct.Dive && d.Kind == 1)
                 {
                     // Down at his feet: he has it, unless it has just been taken round him.
                     if (r > T.SmotherReach || Tick - d.ActTick < 4 || Tick > d.ActHit + 8) continue;
-                    if (immune) { if (!d.TackleFooled) { d.TackleFooled = true; Give(c.Side, T.HFooled); } continue; }
+                    if (safe && c.Trick != StreetTrick.Back) { Fool(d, c); continue; }
                     int since = d.ActTick; var way = d.ActDir; WinBall(d, c); d.Act = StreetAct.Dive; d.ActTick = since; d.ActHit = Tick; d.ActDir = way; d.ActAt = Ball.Pos; Catch(d); Bold(d, StreetEventType.Save, T.HSave); return;
                 }
                 if (d.Act == StreetAct.Tackle)
                 {
-                    if (r > (exposed ? T.ExposedReach : T.TackleReach) - (d.Kind == 0 && !exposed && Covered(c, d) ? T.Cover : 0f)) continue;
-                    if (immune)
-                    {
-                        if (!d.TackleFooled) { d.TackleFooled = true; Give(c.Side, T.HFooled); }
-                        continue;
-                    }
+                    // Gone in for a ball that a dodge takes away from this very tackle: the end of it does not win it after all.
+                    if (d.TackleFooled || d.Misled && r > T.TackleReach) continue; bool misses = d.Misled || safe && Misses(c.Trick, d.Kind == 1); d.Misled = misses;
+                    // A slide after a ball rolled across follows it round.
+                    if (!misses && d.Kind == 1 && c.Trick == StreetTrick.Side && Tick - c.TrickTick < 26) d.ActDir = (d.ActDir + (Ball.Pos - d.Pos).Flat.Normalized * T.SlideHook).Normalized;
+                    if (r > (open ? T.ExposedReach : T.TackleReach) - (d.Kind == 0 && !open && Covered(c, d) ? T.Cover : 0f)) continue;
+                    if (misses) { Fool(d, c); continue; }
                     WinBall(d, c); Bold(d, StreetEventType.TackleWon, T.HTackle);
                     return;
                 }
                 // Running the ball into a man who is set simply gives it to him.
-                bool blocks = d.Act == StreetAct.None && !immune && r < (d.Keeper ? 0.95f : 0.36f);
+                bool blocks = d.Act == StreetAct.None && !safe && r < (d.Keeper ? 0.95f : 0.36f);
                 d.StealTicks = blocks ? d.StealTicks + 1 : 0;
                 if (d.StealTicks >= (d.Keeper ? 3 : 30)) { WinBall(d, c); if (d.Keeper) Catch(d); return; }
             }
@@ -700,7 +733,7 @@ namespace Hadaf.Sim.Street
             Vec3 want; float grip = 1f;
             switch (p.Act)
             {
-                case StreetAct.Skill: want = p.ActDir * T.SkillSpeed; grip = 3f; break;
+                case StreetAct.Skill: want = p.ActDir * T.TrickSpeed[(int)p.Trick]; grip = 3f; break;
                 case StreetAct.Tackle: want = p.ActDir * (p.Kind == 1 ? T.SlideSpeed : T.TackleSpeed); grip = 3f; break;
                 case StreetAct.Stumble: want = p.Kind == 2 ? p.ActDir * 1.5f : Vec3.Zero; grip = p.Kind == 1 ? 0.25f : p.Kind == 3 ? 0.2f : 0.5f; break;
                 case StreetAct.Dive when p.Kind == 1:
@@ -721,7 +754,7 @@ namespace Hadaf.Sim.Street
                 case StreetAct.Shoot: want = p.Move * (T.Run * 0.45f); break;
                 case StreetAct.Pass: want = _held ? Vec3.Zero : p.Move * (T.Run * 0.85f); break;
                 default:
-                    if (Tick < p.JoltUntil) grip = T.JoltGrip;
+                    if (Tick < p.JoltUntil) grip = T.JoltGrip; else if (Tick < p.SetUntil) grip = 1.6f;
                     want = p.Move * ((p.Sprint ? T.SprintSpeed : T.Run) * (Tick - p.LeanTick < 3 ? Owner == p.Id ? T.LeanCarrier : T.LeanOther : 1f) * (Owner == p.Id ? T.WithBall : 1f) * (p.Keeper ? 0.92f : Ai[p.Side].Pace + p.Gift.Pace));
                     // Off the ball he gathers and sheds speed like a man, not like a button.
                     if (HandOf(p) < 0 && !p.Keeper && Owner != p.Id && p.Id != PassTo && Vec3.Distance(p.Pos, Ball.Pos.Flat) > 2.5f) grip = T.OffBallGrip;
@@ -730,11 +763,14 @@ namespace Hadaf.Sim.Street
             var dv = want - p.Vel; float max = (Vec3.Dot(want, p.Vel) < 0f || want.LengthSq < 0.01f ? T.Brake : T.Accel) * grip * Dt; int hand = HandOf(p); if (hand >= 0 && Tick < _takenOver[hand] && p.Act == StreetAct.None) max *= 2f;
             p.Vel = dv.Length <= max ? want : p.Vel + dv.Normalized * max;
             p.Pos += p.Vel * Dt;
+            p.Still = p.Act == StreetAct.None && p.Vel.Length < 1.2f ? p.Still + 1 : 0; if (Tick < p.SetUntil && p.SetWay.LengthSq < 0.1f && p.Act == StreetAct.None) p.Still = Math.Max(p.Still, T.StillTicks);
             float m = 0.4f;
             p.Pos = new Vec3(Clamp(p.Pos.X, m - HalfLength, HalfLength - m), 0f, Clamp(p.Pos.Z, m - HalfWidth, HalfWidth - m));
 
             // Facing: where he runs; off the ball at low speed, the ball. A keeper always watches it.
             if (p.Act == StreetAct.Pass || p.Act == StreetAct.Shoot || p.Act == StreetAct.Stumble && p.Kind != 0 && p.ActUntil - Tick > 14) return;
+            // Rolled across or dragged back, he keeps his face to the man.
+            if (p.Act == StreetAct.Skill && p.Trick >= StreetTrick.Side) return;
             // Beaten, he is already turning after it while he finds his feet.
             if (p.Act == StreetAct.Catch) return;
             // In the air and on the floor a diving man cannot turn after the ball that has passed him.
@@ -873,8 +909,9 @@ namespace Hadaf.Sim.Street
             var from = Ball.Pos; Vec3 at;
             if (_held) { at = p.Pos + p.Forward * 0.35f; at.Y = p.Act == StreetAct.Catch && p.Kind == 1 ? 0.45f : 1.05f; Ball.Pos += (at - Ball.Pos) * 0.35f; Ball.Vel = Vec3.Zero; return; }
             float v = p.Vel.Length, stride = (Tick - _gainTick) % 26 / 26f;
-            float ahead = p.Act == StreetAct.Skill ? 0.75f : 0.42f + v * (0.035f + 0.05f * MathF.Sin(stride * MathF.PI));
-            var dir = p.Act == StreetAct.Skill ? p.ActDir : p.Forward;
+            bool dodge = p.Act == StreetAct.Skill;
+            float ahead = dodge ? p.Trick == StreetTrick.Side ? 0.5f : p.Trick == StreetTrick.Back ? 0.32f : 0.75f : 0.42f + v * (0.035f + 0.05f * MathF.Sin(stride * MathF.PI));
+            var dir = dodge && p.Trick != StreetTrick.Back ? p.ActDir : p.Forward;
             if (v < 2.2f && p.Act == StreetAct.None && NearestRival(p.Pos, p.Side, out int by) < 1.9f)
             {
                 // Standing with a man on him he keeps the ball on the foot further from him.

@@ -26,13 +26,18 @@ namespace Hadaf.Sim.Street
     public enum StreetPhase : byte { KickOff, Play, Goal, Over }
     public enum StreetAct : byte { None, Pass, Shoot, Tackle, Skill, Stumble, Dive, Catch, Celebrate, Save }
 
+    /// Which way he takes it, seen from the rival nearest him. Past: by him at an angle; both tackles miss it, whoever waits for the end of it wins.
+    /// Through: between his legs; both tackles miss it, a man standing still shuts them. Side: rolled across; a foot misses it, a slide does not. Back: dragged away; a slide misses it, a foot does not.
+    public enum StreetTrick : byte { Past, Through, Side, Back }
+
     public enum StreetEventType : byte
     {
         Kick, Shot, Receive, WallBounce, Post, TackleWon, TackleMissed, SkillStart, Beaten, Nutmeg, WallPass, OneTouch,
-        Save, Catch, Goal, HaibaReady, Ignite, IgniteEnd, LastMinute, GoldenGoal, KickOff, FullTime, Block, Sweet, Volley, Lob, Bump, Joins,
+        Save, Catch, Goal, HaibaReady, Ignite, IgniteEnd, LastMinute, GoldenGoal, KickOff, FullTime, Block, Sweet, Volley, Lob, Bump, Joins, Fooled, Shut,
     }
 
     /// Bump: two opponents run into each other; Player gives way more, Value is the speed they met at.
+    /// SkillStart, Fooled (a tackle went by the ball): Value is the StreetTrick. Shut: Player stood still and closed his legs.
     /// Value: ball speed for kicks and bounces, goal worth for Goal, haiba gained for the bold moves.
     public struct StreetEvent
     {
@@ -53,6 +58,12 @@ namespace Hadaf.Sim.Street
         /// Unit direction of the running action (dodge, lunge, dive).
         public Vec3 ActDir;
         public int SkillReady;
+        /// The last dodge: which, and the tick it began.
+        public StreetTrick Trick { get; internal set; } public int TrickTick { get; internal set; } = -1000;
+        /// Ticks he has stood still on his feet.
+        internal int Still;
+        /// AI: he has read the dodge: until when he answers it, and which way he goes with it (nowhere: he shuts his legs).
+        internal int SetUntil; internal Vec3 SetWay;
         /// Which one of the act. Tackle: 0 a foot in, 1 a slide. Stumble: 0 a foot that missed, 1 a slide that missed, 2 knocked off the ball, 3 brought down.
         /// Catch: 0 picked up, 1 out of a dive, 2 standing. Pass by a keeper: 0 rolled, 1 thrown. Dive: 0 across the goal, 1 down at the feet of a man.
         public int Kind;
@@ -62,7 +73,7 @@ namespace Hadaf.Sim.Street
 
         internal Vec3 Move, Sway; internal bool Sprint;          // this tick's intent
         internal Vec3 Spot; internal int SpotTick;         // where the AI is heading off the ball
-        internal bool TackleFooled;
+        internal bool TackleFooled, Misled;
         /// Until when a knock keeps him from his full stride, and an opponent is leaning on him; the last tick he was run into.
         public int JoltUntil { get; internal set; } = -1000; public int LeanTick { get; internal set; } = -1000; internal int BumpTick = -1000;
         internal int StealTicks;
@@ -95,8 +106,11 @@ namespace Hadaf.Sim.Street
         public int BufferTicks = 18, ShotChargeTicks = 20, PassDelay = 3, ShotDelay = 6, ThrowDelay = 12, OneTouchTicks = 14;
         public float SwitchLead = 1.8f;
         // duel
-        public int SkillTicks = 20, SkillImmune = 16, SkillExposed = 12, SkillCooldown = 48;
-        public float SkillSpeed = 10f;
+        /// One number for each StreetTrick: how long it lasts, how much of it a tackle misses, how long he is open afterwards, when the next may start, m/s.
+        public int[] TrickTicks = { 20, 20, 13, 14 }, TrickSafe = { 16, 16, 13, 14 }, TrickOpen = { 12, 12, 5, 6 }, TrickAgain = { 48, 48, 34, 34 };
+        public float[] TrickSpeed = { 10f, 10f, 8.5f, 6.5f };
+        /// Up to what angle from the rival (rad) it is Through, Past, Side; beyond, Back. TrickFrom: how near he must be for the angle to count (m). StillTicks: how long a man must have stood to have his legs shut. Learn: how quickly the other side reads a dodge done again and again.
+        public float ThroughTo = 0.40f, PastTo = 1.2f, SideTo = 2.1f, TrickFrom = 3f, SlideHook = 0.22f, Learn = 0.22f; public int StillTicks = 8;
         public int TackleTicks = 13, SlideTicks = 20, MissTicks = 13, FloorTicks = 32, KnockTicks = 15, FallTicks = 44, SafeTicks = 26;
         public float TackleSpeed = 7f, SlideSpeed = 9.4f, SlideFrom = 1.55f, TackleReach = 0.95f, ExposedReach = 1.35f, LooseTackle = 0.18f, LooseSlide = 0.5f;
         // bodies: how much of a push the man on the ball takes, how near a defender stands off, how lively the ball comes off a leg and a chest

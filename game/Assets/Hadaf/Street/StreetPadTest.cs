@@ -101,11 +101,30 @@ namespace Hadaf.Street
         struct Vel { public Hadaf.Sim.Vec3 A, B; public Vel(StreetMatch m) { A = m.Players[m.Controlled[0]].Vel; B = m.Players[m.Controlled[1]].Vel; } }
         IEnumerator End(int us, int them) { for (float t = 0f; t < 40f && Game.Where != "Result"; t += Time.unscaledDeltaTime) { if (Game.Where == "Replay") yield return Press(3); Game.Match.Score[0] = us; Game.Match.Score[1] = them; yield return null; } yield return For(0.4f); }
 
+        /// -tricks: he has the ball with a man in front of him; the stick in four directions with the dodge button gives four dodges, a picture of each.
+        IEnumerator Tricks()
+        {
+            yield return Press(9); yield return Press(3); yield return For(1f); var m = Game.Match; var V = new System.Func<float, float, Hadaf.Sim.Vec3>((x, z) => new Hadaf.Sim.Vec3(x, 0f, z));
+            foreach (var (name, way, meant, z) in new[] { ("toward him", Vector2.right, StreetTrick.Through, 0f), ("beside him", new Vector2(0.707f, 0.707f), StreetTrick.Past, 0f), ("across", Vector2.up, StreetTrick.Side, 0f), ("away", Vector2.left, StreetTrick.Back, 0f) })
+            {
+                bool ok = false; for (int again = 0; again < 3 && !ok; again++)
+                {
+                    foreach (var p in m.Players) { if (p.Keeper) continue; p.Act = StreetAct.None; p.Vel = default; p.Pos = V(p.Side == 0 ? -10f - p.Id : 12f, (p.Id % 5 - 2.5f) * 3f); }
+                    var me = m.Players[3]; me.Pos = V(0f, z); me.Heading = 0f; m.Loose(4, V(0.5f, z) + new Hadaf.Sim.Vec3(0f, 0.11f, 0f), default, false); for (int i = 0; i < 90 && m.Owner != 3; i++) yield return null; yield return For(0.65f);
+                    m.Players[6].Pos = me.Pos + V(1.7f, 0f); m.Players[6].Vel = V(-1.5f, 0f); int from = m.Events.Count; _stick = way; _down = 1 << 2; yield return For(0.05f); _down = 0; yield return For(0.07f); if (!ok) ScreenCapture.CaptureScreenshot(Report + "." + meant + ".png");
+                    yield return For(0.25f); _stick = Vector2.zero; ok = m.Events.Skip(from).Any(e => e.Type == StreetEventType.SkillStart && e.Player == 3 && (StreetTrick)e.Value == meant); yield return For(0.2f);
+                }
+                Check($"the stick {name}: {meant}", ok);
+            }
+            yield return For(1f);      // the last strip of -film is still being taken
+            File.WriteAllText(Report, _log + (_fails == 0 ? "ALL PASS\n" : _fails + " FAILED\n")); Application.Quit();
+        }
+
         IEnumerator Push(float x, float y) { _stick = new Vector2(x, y); yield return For(0.08f); _stick = Vector2.zero; yield return For(0.12f); }
 
         IEnumerator Start()
         {
-            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.RegisterLayout<StreetTestPad>(); _pad = InputSystem.AddDevice<StreetTestPad>("StreetTestPad"); yield return For(0.5f); var h = Game.Hands; if (Hadaf.Platform.CommandLine.Current.Has("story")) { yield return Story(); yield break; } if (Hadaf.Platform.CommandLine.Current.Has("two")) { yield return Two(); yield break; } yield return Real(h); int Count(StreetMatch m, StreetEventType t) => m.Events.Count(e => e.Type == t && e.Side == 0);
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.RegisterLayout<StreetTestPad>(); _pad = InputSystem.AddDevice<StreetTestPad>("StreetTestPad"); yield return For(0.5f); var h = Game.Hands; if (Hadaf.Platform.CommandLine.Current.Has("story")) { yield return Story(); yield break; } if (Hadaf.Platform.CommandLine.Current.Has("tricks")) { yield return Tricks(); yield break; } if (Hadaf.Platform.CommandLine.Current.Has("two")) { yield return Two(); yield break; } yield return Real(h); int Count(StreetMatch m, StreetEventType t) => m.Events.Count(e => e.Type == t && e.Side == 0);
             yield return Press(9); /* another pad may be plugged in: a button says this is the one now */ yield return Push(0f, -1f); Check("stick down moves the menu", Game.Row == 1); Check("the pad is in use, and named in the prompts", h.Pad == _pad && h.OnPad && h.Name("pass") == "3"); yield return Push(0f, 1f); Check("stick up moves it back", Game.Row == 0);
             yield return Push(0f, -1f); yield return Press(3); Check("the story opens", Game.Where == "Story"); yield return Press(2); Check("and closes", Game.Where == "Title");
             for (int i = 0; i < 4; i++) yield return Push(0f, -1f); yield return Press(3); Check("the settings open", Game.Where == "Settings"); for (int i = 0; i < 5; i++) yield return Push(0f, -1f);

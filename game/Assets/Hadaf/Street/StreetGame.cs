@@ -388,6 +388,9 @@ namespace Hadaf.Street
                 case StreetEventType.Goal: Hud.Pop(e.Value > 1f ? "street.pop.double" : e.Player >= 0 ? "street.pop.goal.by" : "street.pop.goal", c, 2.2f, e.Player >= 0 ? StreetSquad.Name(e.Player, Place) : null); _slow = 0.5f; _shake = 0.35f; _goalAt = at; View.Roof.Net(at, StreetView.U(_m.Ball.Vel)); View.Sparks(at, 60); View.Paper(StreetView.U(_m.Players[e.Player >= 0 ? e.Player : 0].Pos) + Vector3.up * 4f, e.Side == 0 ? StreetView.Us : StreetStory.SignOf(Place), 160); View.Roof.Crowd?.Cheer(e.Side, 4f); Snap("goal"); break;
                 case StreetEventType.Nutmeg: Hud.Flash(e.Side); Hud.Pop("street.pop.nutmeg", c, 1.2f); _slow = 0.18f; View.Sparks(at, 14); Snap("nutmeg"); break;
                 case StreetEventType.Beaten: Hud.Flash(e.Side); if (us) Hud.Pop("street.pop.beaten", c, 0.8f); Snap("beaten"); break;
+                // Beaten and Nutmeg speak for the first two; the roll and the drag back when a tackle goes by them.
+                case StreetEventType.Fooled: Hud.Flash(e.Side); View.Dust(new Vector3(at.x, 0.05f, at.z), 4); if (us && e.Value >= (float)StreetTrick.Side) Hud.Pop(e.Value > (float)StreetTrick.Side ? "street.pop.drag" : "street.pop.roll", c, 0.8f); Snap("fooled"); break;
+                case StreetEventType.Shut: Hud.Flash(e.Side); Hud.Pop("street.pop.shut", c, 0.8f); View.Dust(new Vector3(at.x, 0.05f, at.z), 5); Snap("shut"); break;
                 case StreetEventType.WallPass: Hud.Flash(e.Side); if (us) Hud.Pop("street.pop.wall", c, 0.8f); Snap("wall"); break;
                 case StreetEventType.OneTouch: Hud.Flash(e.Side); break;
                 case StreetEventType.TackleWon: Hud.Flash(e.Side); View.Dust(at, 8); if (us && !_demo) Hud.Pop("street.pop.tackle", c, 0.6f); Snap("tackle"); break;

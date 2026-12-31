@@ -55,7 +55,8 @@ namespace Hadaf.Sim.Street
             {
                 var a = (Players[rival].Pos - p.Pos).Flat.Normalized; var q = new Vec3(-a.Z, 0f, a.X);
                 if (Vec3.Dot(q, (goal - p.Pos).Flat) < 0f) q = -q;
-                StartSkill(p, (a * 0.5f + q).Normalized);
+                // A foot he rolls it away from, a slide he drags it back from; or by him, which beats both.
+                StartSkill(p, _rng.NextFloat() < 0.5f ? (a * 0.5f + q).Normalized : Players[rival].Kind == 1 ? -a : q);
                 return;
             }
             // Their keeper is coming out at him: over him, past him along the floor, or round him when he is near.
@@ -109,7 +110,8 @@ namespace Hadaf.Sim.Street
                 // Round him on the side with more room, or straight through his legs when he has committed.
                 var a = (Players[rival].Pos - p.Pos).Flat.Normalized; var side = new Vec3(-a.Z, 0f, a.X);
                 if (side.Z * p.Pos.Z > 0f) side = -side;
-                StartSkill(p, _rng.NextFloat() < 0.3f ? a : (a * 0.75f + side * 0.66f).Normalized);
+                // Legs that stand still are shut: not through those.
+                StartSkill(p, _rng.NextFloat() < 0.35f ? Players[rival].Still >= T.StillTicks || Players[rival].Keeper ? side : a : (a * 0.75f + side * 0.66f).Normalized);
                 return;
             }
             if (to >= 0 && bestPass > carry) { if (lob) Lob(p, to); else Pass(p, to, wall, bounce); return; }
@@ -225,6 +227,10 @@ namespace Hadaf.Sim.Street
         void Defend(StreetPlayer p)
         {
             var skill = Ai[p.Side]; var own = GoalOf(p.Side); var ball = Ball.Pos.Flat;
+            if (Tick < p.SetUntil && p.Act == StreetAct.None && Owner >= 0 && Players[Owner].Side != p.Side)
+            {
+                p.Move = p.SetWay; p.Sprint = true; if (p.SetWay.LengthSq > 0.1f && Open(Players[Owner]) && Vec3.Distance(p.Pos, ball) < 1.5f) StartTackle(p); return;
+            }
             int first = Presser(p.Side);
             // Nothing to win from a keeper with the ball in his hands: leave him room and wait for the throw.
             if (p.Id == first && _held) { RunTo(p, Inside(ball + (own - ball).Flat.Normalized * 5f, 0.8f), false, 0.8f); return; }
@@ -237,8 +243,9 @@ namespace Hadaf.Sim.Street
                 p.Move *= skill.Press;
                 if (!rivalHas || Players[Owner].Keeper || p.Act != StreetAct.None || d > 1.95f) return;
                 var c = Players[Owner];
-                bool skilling = c.Act == StreetAct.Skill, justDone = !skilling && Tick < c.SkillReady && c.SkillReady - Tick > T.SkillCooldown - T.SkillTicks - T.SkillExposed;
-                if (_rng.NextFloat() < skill.Tackle * (1f + p.Gift.Tackle) * (justDone ? 4f : skilling ? 0.3f : _pendTick >= 0 ? 0.3f : c.Vel.Length < 1.5f ? 2.5f : 1f)) StartTackle(p);
+                // What stops each dodge: a slide the roll, a foot the drag back, patience the other two.
+                bool dodging = Safe(c), slide = dodging && c.Trick == StreetTrick.Side; float known = 4f + 10f * _habit[c.Side, (int)c.Trick], eager = dodging ? c.Trick >= StreetTrick.Side ? known : 0.3f : Open(c) ? known : _pendTick >= 0 ? 0.3f : c.Vel.Length < 1.5f ? 2.5f : 1f;
+                if (_rng.NextFloat() < skill.Tackle * (1f + p.Gift.Tackle) * eager) StartTackle(p, slide);
                 return;
             }
             // The others take a man each, goal side and inside him, nearest to goal first; one spare man covers the middle.

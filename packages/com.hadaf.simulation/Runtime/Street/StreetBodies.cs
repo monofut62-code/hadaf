@@ -61,6 +61,7 @@ namespace Hadaf.Sim.Street
         void Steer(StreetPlayer p)
         {
             if (p.Act != StreetAct.None || p.Keeper || Owner == p.Id) return;
+            if (Tick < p.SetUntil) { p.Sway = p.Move; return; }          // he answers a dodge he has read
             bool duel = Owner >= 0 && p.Id == Presser(p.Side); float want = p.Move.Length; var push = Vec3.Zero; var way = want > 0.05f ? p.Move / want : Vec3.Zero;
             foreach (var q in Men)
             {

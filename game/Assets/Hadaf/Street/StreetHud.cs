@@ -128,7 +128,7 @@ namespace Hadaf.Street
         const int Rows = 14; readonly VisualElement[] _row = new VisualElement[Rows], _bars = new VisualElement[2]; readonly Label[,] _cell = new Label[Rows, 3]; Label _head, _sub, _foot, _again; VisualElement _list; float _bar;
         static readonly Color On = new Color(1f, 0.76f, 0.12f, 1f), Dark = new Color(0.08f, 0.06f, 0.10f, 1f), Off = new Color(1f, 1f, 1f, 0.07f);
         public string Text(string key) => _loc.Get(key);
-        public string Help() => string.Join("\n", _loc.Format("street.help.1", Named("pass", "shoot", "lob", "sprint")), _loc.Format("street.help.2", Named("skill", "switch", "ignite")), _loc.Get("street.help.3"));
+        public string Help() => string.Join("\n", _loc.Format("street.help.1", Named("pass", "shoot", "lob", "sprint")), _loc.Format("street.help.2", Named("skill", "switch", "ignite")), _loc.Format("street.help.4", Named("skill")), _loc.Get("street.help.3"));
         (string, object)[] Named(params string[] a) { var r = new (string, object)[a.Length]; for (int i = 0; i < a.Length; i++) r[i] = (a[i], Bidi.Isolate(Press(a[i]))); return r; }
 
         /// A list of rows with one lit; a row with a value shows it between arrows, to be changed left and right; one that starts with = is only shown.
