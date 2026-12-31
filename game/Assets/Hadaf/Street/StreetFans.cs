@@ -30,7 +30,9 @@ namespace Hadaf.Street
             float sum = 0f; foreach (var e in events) sum += (e.Side == 0 ? 1f : -1f) * (e.Type == StreetEventType.Shot ? 0.7f : e.Type == StreetEventType.Beaten ? 0.5f : e.Type == StreetEventType.Nutmeg ? 1.2f : 0f); return sum;
         }
 
-        public static void Judge(StreetMatch m) { int was = Now; float play = Play(m.Events); Now = was + Worth(m.Score[0], m.Score[1], m.Winner, play); Debug.Log($"HADAF_FANS {m.Score[0]}-{m.Score[1]} play={play:0.0} {was} -> {Now}"); }
+        /// What a match moves on top when a bold word was said before it: up when it is won, down when it is lost.
+        public const int Boast = 6;
+        public static void Judge(StreetMatch m, bool bold = false) { int was = Now; float play = Play(m.Events); Now = was + Worth(m.Score[0], m.Score[1], m.Winner, play) + (!bold ? 0 : m.Winner == 0 ? Boast : m.Winner == 1 ? -Boast : 0); Debug.Log($"HADAF_FANS {m.Score[0]}-{m.Score[1]} play={play:0.0} {was} -> {Now}"); }
 
         /// Two people play each other: the roof is nobody's.
         public static bool Even;

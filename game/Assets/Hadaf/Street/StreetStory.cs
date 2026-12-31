@@ -13,7 +13,13 @@ namespace Hadaf.Street
         public int Won { get => Mathf.Clamp((int)Hadaf.Platform.CommandLine.Current.Get("won", PlayerPrefs.GetInt(Kept, 0)), 0, StreetRivals.Count); private set { PlayerPrefs.SetInt(Kept, value); PlayerPrefs.Save(); } }
         /// True when this win was a new one.
         public bool Win(int chapter) { if (chapter != Won) return false; Won = chapter + 1; return true; }
-        public void Restart() => Won = 0;
+        public void Restart() { Won = 0; PlayerPrefs.DeleteKey(Words); PlayerPrefs.Save(); }
+
+        /// The chapters won after a bold word, one bit each. Three of the five or more: the story ends the loud way. (-words 0..31: for pictures, nothing is kept.)
+        public const string Words = "street.story.words";
+        int Bold => (int)Hadaf.Platform.CommandLine.Current.Get("words", PlayerPrefs.GetInt(Words, 0));
+        public void Said(int chapter, bool bold) { PlayerPrefs.SetInt(Words, bold ? Bold | 1 << chapter : Bold & ~(1 << chapter)); PlayerPrefs.Save(); }
+        public bool Loud { get { int n = 0; for (int i = 0; i < StreetRivals.Count; i++) n += Bold >> i & 1; return n >= 3; } }
 
         // Shirts carry white numbers, so none is light. Null: the red they are painted in.
         static readonly Color?[] Shirt = { new Color(0.03f, 0.13f, 0.62f), new Color(0.52f, 0.03f, 0.30f), null, new Color(0.20f, 0.22f, 0.25f), new Color(0.022f, 0.022f, 0.028f) };

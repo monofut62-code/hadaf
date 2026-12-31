@@ -60,6 +60,9 @@ namespace Hadaf.Street
             foreach (var l in new[] { _lit, _pop, _call }) { l.style.unityTextOutlineColor = new Color(0.05f, 0.04f, 0.08f); l.style.unityTextOutlineWidth = l == _pop ? 2.5f : 1.2f; }
             _mine = L(root, 28, Paper, true); _mine.style.position = Position.Absolute; _mine.style.left = 34; _mine.style.bottom = 30; _mine.style.backgroundColor = Ink; Round(_mine, 10); _mine.style.paddingLeft = _mine.style.paddingRight = 18; _mine.style.paddingTop = _mine.style.paddingBottom = 6; _mine.style.display = DisplayStyle.None; _mineKey = null;
             _task = L(root, 28, StreetView.Us, true); _task.style.position = Position.Absolute; _task.style.right = 34; _task.style.bottom = 30; _task.style.backgroundColor = Ink; Round(_task, 10); _task.style.paddingLeft = _task.style.paddingRight = 18; _task.style.paddingTop = _task.style.paddingBottom = 6; _task.style.display = DisplayStyle.None; _taskText = null;
+            var low = new VisualElement { pickingMode = PickingMode.Ignore }; At(low, null, 130, 0, 0); low.style.alignItems = Align.Center; root.Add(low);
+            _said = new VisualElement { pickingMode = PickingMode.Ignore }; _said.style.backgroundColor = Ink; Round(_said, 16); _said.style.paddingLeft = _said.style.paddingRight = 40; _said.style.paddingTop = 12; _said.style.paddingBottom = 18; _said.style.maxWidth = 1300; _said.style.minWidth = 520; _said.style.display = DisplayStyle.None; low.Add(_said);
+            _sayer = L(_said, 28, StreetView.Us, true); _saying = L(_said, 38, Paper); _sayKeys = L(root, 24, Dim); At(_sayKeys, null, 34, 0, 0); _sayKeys.style.display = DisplayStyle.None;
             var under = new VisualElement { pickingMode = PickingMode.Ignore }; At(under, null, 120, 0, 0); under.style.alignItems = Align.Center; root.Add(under);
             _teach = L(under, 34, Paper, true); _teach.style.backgroundColor = Ink; Round(_teach, 14); _teach.style.paddingLeft = _teach.style.paddingRight = 30; _teach.style.paddingTop = _teach.style.paddingBottom = 12; _teach.style.maxWidth = 1300; _teach.style.display = DisplayStyle.None;
             _dark = new VisualElement { pickingMode = PickingMode.Ignore }; At(_dark, 0, 0, 0, 0); _dark.style.backgroundColor = Color.black; root.Add(_dark); Dip(0f);
@@ -104,6 +107,16 @@ namespace Hadaf.Street
         public void NotYet(int side = 0) { _early = 1.3f; _earlySide = side; Flash(side); } float _early; int _earlySide;
         public void Flash(int side) { _flash = side; _flashT = 0.35f; }
 
+        VisualElement _said; Label _sayer, _saying, _sayKeys; float _saidLeft;
+        /// Somebody of the story speaks: his name in his side's colour and the line under it (null: nobody). Stays until the next one, or `seconds`.
+        public void Speak(string name, string key, Color c, float seconds = 0f)
+        {
+            _saidLeft = seconds; _said.style.display = key == null ? DisplayStyle.None : DisplayStyle.Flex; if (key == null) return;
+            _sayer.style.display = name == null ? DisplayStyle.None : DisplayStyle.Flex; if (name != null) _sayer.text = _loc.Get(name); _sayer.style.color = Color.Lerp(c, Color.white, 0.25f); _saying.text = _loc.Get(key); bool small = seconds > 0f; _saying.style.fontSize = small ? 26 : 38; _sayer.style.fontSize = small ? 20 : 28; _said.style.minWidth = small ? 0 : 520; _said.style.paddingTop = small ? 4 : 12; _said.style.paddingBottom = small ? 7 : 18; _said.style.marginBottom = small ? -100 : 0;
+        }
+        /// A scene of the story: between black bars, no page over it.
+        public bool Scene;
+        public bool Said => _said.style.display == DisplayStyle.Flex;
         Label _task; string _taskText;
         /// In the other corner: the day's challenge and how far he is with it. Null: nothing.
         public void Task(string text, bool well) { _task.style.color = well ? new Color(0.55f, 1f, 0.6f) : StreetView.Us; if (text == _taskText) return; _taskText = text; _task.style.display = text == null ? DisplayStyle.None : DisplayStyle.Flex; if (text != null) _task.text = text; }
@@ -118,9 +131,10 @@ namespace Hadaf.Street
         int _secs = -1, _goalsUs = -1, _goalsThem = -1;
         public void Show(StreetMatch m, bool playing, float dt, bool replay = false)
         {
+            _sayKeys.style.display = Scene ? DisplayStyle.Flex : DisplayStyle.None; if (Scene) { _sayKeys.BringToFront(); _sayKeys.text = _loc.Format("street.scene.keys", Named(new[] { "pass", "skill" })); }
             // Between black bars: seen again.
-            _bar = Mathf.MoveTowards(_bar, replay ? 1f : 0f, dt * 5f); foreach (var b in _bars) b.style.height = 104f * Mathf.SmoothStep(0f, 1f, _bar); _again.style.display = replay ? DisplayStyle.Flex : DisplayStyle.None; if (replay) _again.text = _loc.Get("street.replay");
-            _top.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None; _panel.style.display = playing || replay ? DisplayStyle.None : DisplayStyle.Flex;
+            if (_saidLeft > 0f && ((_saidLeft -= dt) <= 0f || !playing)) Speak(null, null, Paper); _bar = Mathf.MoveTowards(_bar, replay || Scene ? 1f : 0f, dt * 5f); foreach (var b in _bars) b.style.height = 104f * Mathf.SmoothStep(0f, 1f, _bar); _again.style.display = replay ? DisplayStyle.Flex : DisplayStyle.None; if (replay) _again.text = _loc.Get("street.replay");
+            _top.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None; _panel.style.display = playing || replay || Scene ? DisplayStyle.None : DisplayStyle.Flex;
             int s = (m.ClockTicks + StreetMatch.Hz - 1) / StreetMatch.Hz; if (s != _secs) { _secs = s; _clock.text = $"{s / 60}:{s % 60:00}"; } _clock.style.color = m.Golden || s <= m.T.LastSeconds ? new Color(1f, 0.55f, 0.35f) : Paper;
             if (m.Score[0] != _goalsUs) { _goalsUs = m.Score[0]; _sUs.text = _goalsUs.ToString(); } if (m.Score[1] != _goalsThem) { _goalsThem = m.Score[1]; _sThem.text = _goalsThem.ToString(); }   // a new text only when it changes
             // In a match that grows, how long till our next man.

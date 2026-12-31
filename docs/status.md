@@ -182,6 +182,12 @@ Last updated 2026-12-31
   - How often the scripted ordinary person does each, of 40: at normal from 5 to 28, at hard from 3 to 25. It never strikes a volley, so a volley task was left out: it could not be measured.
   - Known: a kept match of the comeback task starts at 0-1, which the kept file does not say, so its replayed score is one goal off.
   - Checks: `StreetDailyTests`; `-padtest FILE -daily -day 0 -seconds 6`; `-day N`. Checked 2026-12-31: .NET 340 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; pad scripts ALL PASS for the challenge, the cup, two, the story and the dodges; the one-person script failed once on "button 6 sprints" (5.5 m/s) and passed the next two runs (8.2, 8.6), cause not found; pages looked at. No real person has played it yet.
+- **Part 27, a deeper story** (2027-01-01), the sixth and last step of the plan the user approved:
+  - The men speak (`StreetScenes.cs`): close up, with their faces, before and after each match of the story and after a defeat; an opening the first time. One button goes on, the other skips. The words are `street.scene.*` in both tables; the pages before a match keep only the advice on how they play.
+  - Each neighbourhood asks a question, answered with a bold word or a calm one. Bold: the meter starts 0.2 to our side, and the crowd moves 6 more either way (up when won, down when lost). Three bold wins of five or more end the story the loud way, fewer the quiet way (`street.story.words`).
+  - In the last half minute one of ours says a line, by the score.
+  - Measured: the start of the meter does not change who wins (400 matches each way: 221 calm, 214 bold; also at 0.4, 0.6 and 0.8, of 500: 277, 273, 275 against 277). So the stake of a bold word is the crowd.
+  - Checks: `StreetWordTests`; `-padtest FILE -story -seconds 4` (the whole way) and `-seconds 33` (the last half minute); the `-ui` tour has the scenes; `-words 0..31`. Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; pad scripts: ALL PASS for the story, its last half minute, the challenge, the cup, one, two and the dodges; scenes looked at. No real person has played it yet.
 
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.
