@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Hadaf.Street
 {
     /// A living face on a head that was made with a still one. The jaw, the corners of the mouth and the brows are moved by shapes worked out here from where each
-    /// point of the head lies; the lids, the teeth and the inside of the mouth are painted by HaibaPlayer.shader, which is told the same place in a second set of coordinates.
+    /// point of the head lies (the jaw's share, the mouth and the eyes are told by tools/people/looks.py); the lids, the teeth and the inside of the mouth are painted by HaibaPlayer.shader, which is told the same place in a second set of coordinates.
     public sealed class StreetFace
     {
         /// How far the jaw drops at most, in metres (HaibaPlayer.shader is given it).
@@ -21,37 +21,37 @@ namespace Hadaf.Street
 
         public StreetFace(SkinnedMeshRenderer head, Transform root, int who, StreetSquad.Man man, bool capped = false)
         {
-            _head = head; _who = who; _tone = man.Skin; _next = 0.7f + who * 0.37f; var mesh = Object.Instantiate(head.sharedMesh); mesh.name = "Face " + who; var v = mesh.vertices; int n = v.Length; var bones = head.bones; var bind = mesh.bindposes; var w = mesh.boneWeights; var normals = mesh.normals; var at = new List<Vector3>(n);
+            _head = head; _who = who; _tone = man.Skin; _next = 0.7f + who * 0.37f; var mesh = Object.Instantiate(head.sharedMesh); mesh.name = "Face " + who; var v = mesh.vertices; int n = v.Length; var bones = head.bones; var bind = mesh.bindposes; var w = mesh.boneWeights; var normals = mesh.normals; var told = mesh.uv; var kind = new Color[n]; var along = new Vector4[n]; var at = new List<Vector3>(n);
             Vector3[] jaw = new Vector3[n], smile = new Vector3[n], up = new Vector3[n], angry = new Vector3[n], sad = new Vector3[n];
             for (int i = 0; i < n; i++)
             {
-                var m = root.worldToLocalMatrix * bones[w[i].boneIndex0].localToWorldMatrix * bind[w[i].boneIndex0]; Vector3 p = m.MultiplyPoint3x4(v[i]); at.Add(p); var back = m.inverse; v[i] = back.MultiplyPoint3x4(man.Shaped(capped ? Under(p) : p)); normals[i] = back.MultiplyVector(StreetSquad.Turned(p, m.MultiplyVector(normals[i]).normalized, man)).normalized; float x = Mathf.Abs(p.x), s = Mathf.Sign(p.x), front = Mathf.InverseLerp(0.035f, 0.065f, p.z);
+                var m = root.worldToLocalMatrix * bones[w[i].boneIndex0].localToWorldMatrix * bind[w[i].boneIndex0]; Vector3 p = m.MultiplyPoint3x4(v[i]); at.Add(p); var back = m.inverse; v[i] = back.MultiplyPoint3x4(Set(man.Shaped(capped ? Under(p) : p))); normals[i] = back.MultiplyVector(StreetSquad.Turned(p, m.MultiplyVector(normals[i]).normalized, man)).normalized; float x = Mathf.Abs(p.x), s = Mathf.Sign(p.x), front = Mathf.InverseLerp(0.035f, 0.065f, p.z);
                 Vector3 To(float dx, float dy, float dz) => back.MultiplyVector(new Vector3(dx * s, dy, dz));
-                float j = Jaw(p); jaw[i] = To(0f, -Drop * j, -0.005f * j);
+                float what = Mathf.Floor(told[i].x), j = told[i].y; kind[i] = new Color((told[i].x - what) / 0.9f, what == 1f ? 1f : 0f, what == 2f ? 1f : 0f, j); var t = Vector3.Cross(Vector3.up, normals[i]).normalized; along[i] = new Vector4(t.x, t.y, t.z, -1f); jaw[i] = To(0f, -Drop * j, -0.005f * j);
                 float corner = Bump(x, p.y, 0.026f, MouthY, 0.015f) * front, cheek = Bump(x, p.y, 0.043f, 1.657f, 0.017f) * front; smile[i] = To(0.0055f * corner, 0.0060f * corner + 0.0035f * cheek, 0.0035f * cheek - 0.002f * corner);
                 float inner = Bump(x, p.y, 0.013f, 1.716f, 0.012f) * front, outer = Bump(x, p.y, 0.047f, 1.717f, 0.013f) * front, whole = Mathf.Exp(-Sq((p.y - 1.719f) / 0.012f)) * Mathf.InverseLerp(0.066f, 0.050f, x) * front;
                 up[i] = To(0f, 0.0065f * whole, 0f); angry[i] = To(-0.0025f * inner, -0.0065f * inner + 0.0015f * outer, 0.0025f * inner); sad[i] = To(-0.001f * inner, 0.0060f * inner - 0.0030f * outer - 0.0050f * corner, 0f);
                 if (front > 0.5f && x < 0.03f && Mathf.Abs(p.y - MouthY) < 0.015f) Near++;
             }
-            mesh.vertices = v; mesh.normals = normals; mesh.SetUVs(1, at); int k = 0; foreach (var d in new[] { jaw, smile, up, angry, sad }) mesh.AddBlendShapeFrame("f" + k++, 100f, d, null, null); mesh.UploadMeshData(false); head.sharedMesh = mesh;
+            mesh.vertices = v; mesh.normals = normals; mesh.tangents = along; mesh.colors = kind; mesh.SetUVs(1, at); int k = 0; foreach (var d in new[] { jaw, smile, up, angry, sad }) mesh.AddBlendShapeFrame("f" + k++, 100f, d, null, null); mesh.UploadMeshData(false); head.sharedMesh = mesh;
         }
 
         /// The crown of the new head drawn in under a cap of hair made for the older ones, so that no skull shows through it.
         static Vector3 Under(Vector3 p) { var c = new Vector3(0f, 1.700f, -0.020f); return c + (p - c) * (1f - 0.045f * Mathf.SmoothStep(0f, 1f, (p.y - 1.745f) / 0.025f) * Mathf.SmoothStep(0f, 1f, (0.075f - p.z) / 0.035f)); }
 
+        /// The head sits lower on the neck than the skeleton has it: the bones were made for a longer one.
+        static Vector3 Set(Vector3 p) { p.y -= 0.020f * Mathf.SmoothStep(0f, 1f, (p.y - 1.490f) / 0.075f); return p; }
+
         /// The hair goes with the head under it.
         public static void Hair(SkinnedMeshRenderer hair, Transform root, StreetSquad.Man man)
         {
             var mesh = Object.Instantiate(hair.sharedMesh); var v = mesh.vertices; var bones = hair.bones; var bind = mesh.bindposes; var w = mesh.boneWeights; var at = new List<Vector3>(v.Length);
-            for (int i = 0; i < v.Length; i++) { var m = root.worldToLocalMatrix * bones[w[i].boneIndex0].localToWorldMatrix * bind[w[i].boneIndex0]; var p = m.MultiplyPoint3x4(v[i]); at.Add(p); v[i] = m.inverse.MultiplyPoint3x4(man.Shaped(p)); }
+            for (int i = 0; i < v.Length; i++) { var m = root.worldToLocalMatrix * bones[w[i].boneIndex0].localToWorldMatrix * bind[w[i].boneIndex0]; var p = m.MultiplyPoint3x4(v[i]); at.Add(p); v[i] = m.inverse.MultiplyPoint3x4(Set(man.Shaped(p))); }
             mesh.vertices = v; mesh.SetUVs(1, at); mesh.UploadMeshData(false); hair.sharedMesh = mesh;
         }
 
         static float Sq(float a) => a * a;
         static float Bump(float x, float y, float cx, float cy, float r) => Mathf.Exp(-(Sq(x - cx) + Sq(y - cy)) / (r * r));
-        /// How much of the jaw's drop a point takes; the shader has the same line.
-        static float Jaw(Vector3 p) => Mathf.SmoothStep(0f, 1f, (MouthY + 0.002f - p.y) / 0.012f) * Mathf.SmoothStep(0f, 1f, (0.078f - Mathf.Abs(p.x)) / 0.034f) * Mathf.SmoothStep(0f, 1f, (p.z - 0.018f) / 0.035f) * Mathf.SmoothStep(0f, 1f, (p.y - 1.545f) / 0.030f);
-
         public void Cross(float seconds) => _cross = Mathf.Max(_cross, seconds);
         public void Shout(float seconds) => _shout = Mathf.Max(_shout, seconds);
 

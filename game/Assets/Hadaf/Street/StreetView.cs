@@ -17,7 +17,7 @@ namespace Hadaf.Street
         /// Faces from pictures, named TEAM.PLACE, and their shapes; none need be there.
         public Texture2D[] Faces; public TextAsset[] Shapes; /// Whole men with an anatomy of their own (tools/people), named like the faces: a model, NAME_look, NAME_normal, NAME_face and NAME.txt.
         /// The bodies and the head with a real anatomy (tools/people), and their ten painted faces (the kits are in Looks). Without them: the older players.
-        public GameObject Men_; public Texture2D[] MenLooks; bool _new; public GameObject Body; public Material[] Looks; /// The clips alone, without the classic mode's model and kits (StreetBuild).
+        public GameObject Men_; public Texture2D[] MenLooks; public Material Hair; bool _new; public GameObject Body; public Material[] Looks; /// The clips alone, without the classic mode's model and kits (StreetBuild).
         public CharacterSet Moves;
         readonly Material[] _kits = new Material[StreetMatch.Count]; Color? _kit; int _against = -2;
         public Rooftop Roof { get; private set; }
@@ -80,21 +80,21 @@ namespace Hadaf.Street
         }
 
         /// The new body and head on the bones of the older ones, in their place.
-        void Dress(GameObject c, bool keeper)
+        void Dress(GameObject c, bool keeper, StreetSquad.Man who)
         {
             var bones = c.GetComponentsInChildren<Transform>(true).GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
-            foreach (var r in c.GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (!r.name.StartsWith("Hair_")) { r.name = "Gone"; }
+            foreach (var r in c.GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (!who.Photo || !r.name.StartsWith("Hair_")) { r.name = "Gone"; }
             foreach (var r in Men_.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                if (r.name == (keeper ? "Body_Field" : "Body_Keeper")) continue;
-                var o = new GameObject(r.name == "Head" ? "Head_New" : "Body"); o.transform.SetParent(c.transform, false); var n = o.AddComponent<SkinnedMeshRenderer>(); n.sharedMesh = r.sharedMesh; n.bones = r.bones.Select(b => bones[b.name]).ToArray(); n.rootBone = bones[r.rootBone.name]; n.localBounds = r.localBounds;
+                if (r.name == (keeper ? "Body_Field" : "Body_Keeper") || r.name.StartsWith("Hair_") && (who.Photo || r.name != "Hair_" + who.Hair)) continue;
+                var o = new GameObject(r.name == "Head" ? "Head_New" : r.name.StartsWith("Hair_") ? r.name : "Body"); o.transform.SetParent(c.transform, false); var n = o.AddComponent<SkinnedMeshRenderer>(); n.sharedMesh = r.sharedMesh; n.bones = r.bones.Select(b => bones[b.name]).ToArray(); n.rootBone = bones[r.rootBone.name]; n.localBounds = r.localBounds;
             }
         }
 
         GameObject Man(int i, StreetSquad.Man who)
         {
             var c = Instantiate(Body, transform, false); c.name = "Player" + i; c.transform.localScale = new Vector3(who.Wide, who.Tall, who.Wide); var worn = new System.Collections.Generic.List<SkinnedMeshRenderer>();
-            if (_new) Dress(c, i % 5 == 0);
+            if (_new) Dress(c, i % 5 == 0, who);
             foreach (var r in c.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 bool body = r.name == "Body", head = r.name == (_new ? "Head_New" : "Head_" + who.Head), hair = !(who.Photo && who.Shaven) && r.name == "Hair_" + who.Hair; if (!body && !head && !hair) { r.gameObject.SetActive(false); Destroy(r.gameObject); continue; }
@@ -103,7 +103,8 @@ namespace Hadaf.Street
                 m.SetVector("_Was", new Vector4(was.r, was.g, was.b, body ? 1f : head ? 2f : 3f)); m.SetVector("_HairWas", hw); m.SetVector("_SkinIs", who.Skin); m.SetVector("_HairIs", head ? who.Roots : who.HairColour); if (body) _kits[i] = m;
                 if (!body && who.Photo) { m.SetTexture("_Photo", who.Photo); m.SetFloat("_Wrapped", 1f); m.SetFloat("_BumpScale", head ? 0.25f : 0.5f); }
                 if (head && !who.Photo) { m.SetVector("_Beard", who.Beard); m.SetVector("_Marks", who.Marks); m.SetVector("_Iris", new Vector4(who.Iris.r, who.Iris.g, who.Iris.b, 1f)); }
-                if (_new && head) { m.SetTexture("_BumpMap", null); if (!who.Photo) { m.SetTexture("_Photo", MenLooks.First(x => x && x.name == "Face_" + who.Head)); m.SetFloat("_Wrapped", 2f); } }
+                if (_new && head) { m.SetTexture("_BumpMap", null); if (!who.Photo) { m.SetTexture("_Photo", MenLooks.First(x => x && x.name == "Skin")); m.SetTexture("_Hairs", MenLooks.First(x => x && x.name == "Hairs")); m.SetFloat("_Wrapped", 2f); m.SetVector("_Scalp", StreetSquad.Sides(who.Hair)); } }
+                if (_new && hair && !who.Photo) { Destroy(m); m = new Material(Hair); m.SetColor("_HairIs", who.HairColour); }
                 r.sharedMaterial = m; r.quality = SkinQuality.Bone4; r.updateWhenOffscreen = false; r.meshLodSelectionBias = -1f; r.localBounds = new Bounds(r.localBounds.center, Vector3.one * 3f); worn.Add(r);
             }
             _skin[i] = worn.ToArray(); return c;

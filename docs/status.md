@@ -202,6 +202,18 @@ Last updated 2026-12-31
   - `-turns DIR` writes every frame of the way through the pages. Memory used by the kept neighbourhoods was not measured.
   - Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; all six pad scripts ALL PASS (the one-person script had to wait for the curtain after a click: corrected in the script and run again); the changes of page looked at frame by frame in Arabic. No real person has played it yet.
 
+- **Part 30, faces and hair** (2027-01-01), asked for by the user ("make the faces yourself in Blender"; MetaHuman does not suit this computer):
+  - What was wrong, seen close: hair was one solid cap with a hard edge; brows and beards were flat shapes; a white painted line shone along the lower lid; the teeth were painted on a broken surface and looked like metal; the neck was long and the ears pointed.
+  - `tools/people/looks.py` (new, all by formulas): a picture of skin (redder nose, cheeks and ears, darker round the eyes, lips, pores), a picture of single hairs (brows, beard, scalp, hairline), locks of hair, how shut in each point of the head is, the jaw's share of each point, and eight heads of hair made of cards over a dark mass. The two shaved ones are painted hairs on the skin. `older_hair.py` gives the heights they follow; `export.py` in Blender writes them into `Men.fbx`.
+  - `HaibaHair.shader` (new): light runs along a hair in two bands. `HaibaPlayer.shader`: eyes, mouth and skin know exactly where they are, told by the mesh and no longer guessed from a place; the lips open for real, with teeth and tongue behind them.
+  - The head sits 2 cm lower, the eyes are open a little more, ears are round. The ten older painted faces (`Men/Face_n.png`) are gone from the project.
+  - The three men with faces from pictures keep their pictures and their older hair; they get the new mouth, ears and neck.
+  - Speed at 1600x900, `-bench -brief`, one run: 14.2 ms a frame (graphics 12.4). There is no run of the same kind from just before to set beside it.
+  - Looked at: the men of all five neighbourhoods and our first five from the front, four of the teams also from the side, shouting and angry, and a match from its usual camera. Not looked at: our four on the bench.
+  - The story's pad script failed (5 checks, every time): the first visit to a neighbourhood builds it in one frame of about 1.15 s, the script counted that frame as waiting, and the game leaves out a press in the first quarter second of a line on purpose. The script now counts a long frame as the game does; then three runs out of three ALL PASS. In one run of five that frame took 6.2 s, right after a build; why was not found.
+  - Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; the other five pad scripts ALL PASS. The .NET and EditMode tests were run before the correction in the script, which is the only change after them.
+  - Known: hair does not move in the wind or when running; brows look a little heavy on some; the swept-back hair shows blocks of darker locks in front; the dyed grey hair has a beard like a flat dark shape; from the match camera the difference is small, it shows in close-ups, replays and the story.
+
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.
 - Layered football AI (`FootballBrain`): team, role, action and steering layers; goalkeeper; five formations and team instructions; five difficulty levels.

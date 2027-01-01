@@ -39,6 +39,8 @@ namespace Hadaf.Street
         static readonly Color[] Skins = { C(0.86f, 0.66f, 0.53f), C(0.78f, 0.57f, 0.43f), C(0.69f, 0.48f, 0.35f), C(0.55f, 0.36f, 0.25f), C(0.38f, 0.24f, 0.17f) }, Hairs = { C(0.085f, 0.070f, 0.064f), C(0.20f, 0.125f, 0.08f), C(0.11f, 0.075f, 0.055f), C(0.47f, 0.33f, 0.18f) };
         static readonly int[] SkinOf = { 1, 3, 1, 4, 2, 2, 1, 3, 0, 2 }, HairOf = { 2, 0, 0, 0, 0, 0, 1, 0, 3, 0 };
         public static Color SkinWas(int head) => Skins[SkinOf[head]]; public static Color HairWas(int hair) => Hairs[HairOf[hair]];
+        /// How the sides are cut, by kind of hair: bare skin below the first height on the head, all there above the second, and how dark the scalp is.
+        public static Vector4 Sides(int hair) => hair == 1 || hair == 5 ? new Vector4(1.640f, 1.700f, 0.95f, 0.45f) : hair == 2 || hair == 4 ? new Vector4(1.650f, 1.735f, 1f, 0f) : hair == 0 || hair == 9 ? new Vector4(1.625f, 1.705f, 1f, 0f) : new Vector4(1.560f, 1.640f, 1f, 0f);
         static Color C(float r, float g, float b) => new Color(r, g, b);
 
         // Skins between the painted ones, hair and eyes.

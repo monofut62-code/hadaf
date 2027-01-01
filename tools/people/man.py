@@ -1,6 +1,6 @@
 """The men of the rooftop with a real anatomy: head, neck, arms, hands and legs of an MPFB (MakeHuman) body, put on the skeleton of the older players and into their kits.
-  python tools/people/man.py h1.npz ours.npz game/Assets/Hadaf/Street/Player OUT     (body.py and ours.py write the first two; then export.py in Blender writes the FBX)
-One keeper and one field player for all, and ten sheets as before: OUT/men.npz, OUT/Kit_n.png, OUT/Kit_n_normal.png, and OUT/Face_n.png, the ten painted heads wrapped round the new one.
+  python tools/people/man.py h1.npz ours.npz game/Assets/Hadaf/Street/Player OUT     (body.py and ours.py write the first two; then looks.py, then export.py in Blender writes the FBX)
+One keeper and one field player for all, and ten sheets as before: OUT/men.npz, OUT/Kit_n.png, OUT/Kit_n_normal.png. Skin, brows, beards and hair: looks.py.
 The head is bent so that its features lie where they lie on the older heads (tools/faces/bake.py MODEL): faces, expressions and hair made for those fit it as they are."""
 import sys, os, numpy as np
 from PIL import Image
@@ -48,6 +48,7 @@ while left_:
     a, _ = next(iter(left_.items())); loop = []
     while a in left_: loop.append(a); a = left_.pop(a)
     if len(loop) > 5 and near[loop].mean() > .8: loops.append(loop)
+lips = []                                                                  # which triangles they are: looks.py gives them points of their own
 print("mouth", [(len(l), H[l].mean(0).round(3).tolist()) for l in loops])
 for l in loops:
     if len(l) > 20: H[l, 1] = 1.632 + (H[l, 1] - 1.632) * .15; H[l, 2] += .005                       # lips that meet
@@ -55,7 +56,7 @@ for l in loops:
     while i < len(one) - 1 or j < len(two) - 1:
         if j == len(two) - 1 or (i < len(one) - 1 and H[one[i + 1], 0] < H[two[j + 1], 0]): new.append((one[i], one[i + 1], two[j])); i += 1
         else: new.append((one[i], two[j + 1], two[j])); j += 1
-    new = np.array([t for t in new if len(set(t)) == 3]); same = sum((a, b) in edge.items() for t in new for a, b in zip(t, np.roll(t, -1))); hf = np.vstack([hf, new if same < len(new) / 2 else new[:, ::-1]])
+    new = np.array([t for t in new if len(set(t)) == 3]); same = sum((a, b) in edge.items() for t in new for a, b in zip(t, np.roll(t, -1))); lips.append((len(hf), len(hf) + len(new), one, two)) if len(l) > 20 else None; hf = np.vstack([hf, new if same < len(new) / 2 else new[:, ::-1]])
 # The neck is cut above the shoulders and goes on as a tube, down inside the collar.
 e = np.vstack([hf[:, [0, 1]], hf[:, [1, 2]], hf[:, [2, 0]]]); have = {(a, b) for a, b in e.tolist()}; edge = {a: b for a, b in have if (b, a) not in have and H[a, 1] < 1.600 and H[b, 1] < 1.600}; best = []
 while edge:
@@ -144,27 +145,7 @@ def paint(i):
     top = int(N * .333); img[:top, :int(N * .600)] = [*(sock if i else sleeve), .3]; img[gy, gx] = col; Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype("uint8"), "RGBA").save(f"{OUT}/Kit_{i}.png")
     nm = np.asarray(Image.open(f"{PLAYER}/Normal_{i}.png").convert("RGB")).copy(); nm[:int(len(nm) * .333), :int(len(nm) * .600)] = [128, 128, 255]; Image.fromarray(nm).save(f"{OUT}/Kit_{i}_normal.png")
 
-# ------------------------------------------------------------------ the ten painted heads, wrapped round the new one as a face from pictures is
-def face(i):
-    W_, H_ = 1024, 512; hp, ht_ = O[f"Head_{i}_p"], O[f"Head_{i}_t"]; v = up(hp); az = np.arctan2(v[:, 0], v[:, 2] + .02); el = np.degrees(np.arctan2(v[:, 1] - 1.690, np.hypot(v[:, 0], v[:, 2] + .02))); far = np.linalg.norm(v - [0, 1.690, -.02], axis=1); look = load(f"Look_{i}"); out = np.zeros((H_, W_, 4)); D = np.full((H_, W_), -1.0)
-    U, V_ = (az / (2 * np.pi) + .5) * W_, (90 - el) / 165 * H_
-    for t, (tv, uv) in enumerate(zip(ht_, HUV[i])):
-        a, b = U[tv].copy(), V_[tv]
-        if a.max() - a.min() > W_ / 2: a[a < W_ / 2] += W_
-        x0, x1, y0, y1 = int(a.min()), int(a.max()) + 2, max(0, int(b.min())), min(H_, int(b.max()) + 2)
-        if y1 <= y0: continue
-        x, y = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1)); den = (b[1] - b[2]) * (a[0] - a[2]) + (a[2] - a[1]) * (b[0] - b[2])
-        if abs(den) < 1e-9: continue
-        p = ((b[1] - b[2]) * (x - a[2]) + (a[2] - a[1]) * (y - b[2])) / den; q = ((b[2] - b[0]) * (x - a[2]) + (a[0] - a[2]) * (y - b[2])) / den; w3 = np.stack([p, q, 1 - p - q], -1); d = w3 @ far[tv]; xx = x % W_; m = (w3.min(-1) > -.02) & (d > D[y, xx])
-        if m.any(): D[y[m], xx[m]] = d[m]; c = w3[m] @ uv; out[y[m], xx[m]] = look[np.clip(((1 - c[:, 1]) * N).astype(int), 0, N - 1), np.clip((c[:, 0] * N).astype(int), 0, N - 1)]
-    from scipy.ndimage import distance_transform_edt as edt
-    j = edt(D < 0, return_distances=False, return_indices=True); out = out[j[0], j[1]]
-    # The older heads had their hollows painted on: round the eyes and beside the nose the new one has them in its shape.
-    from scipy.ndimage import binary_dilation, gaussian_filter
-    y, x = np.mgrid[:H_, :W_]; lum = out[:, :, :3] @ [.3, .59, .11]; skin = np.median(lum[300:318, 440:470]); r = lum / skin; drawn = binary_dilation((r < .58) | (r > 1.25) | (out[:, :, 3] > .6), iterations=3); nose = (np.abs(x - 512) < 17) & (y > 312); zone = gaussian_filter(((y > 240) & (y < 330) & (np.abs(x - 512) < 95) & ~nose & ~drawn).astype(float), 1.0)[:, :, None]; soft = gaussian_filter(np.where(drawn, skin, lum), 1.5)[:, :, None]
-    out[:, :, :3] = out[:, :, :3] * (1 - zone) + out[:, :, :3] * np.clip(skin / soft, 1, 1.9) * zone; Image.fromarray((out * 255 + .5).astype("uint8"), "RGBA").save(f"{OUT}/Face_{i}.png")
-HUV = [O[f"Head_{i}_uv"] if f"Head_{i}_uv" in O else None for i in range(10)]
 if __name__ == "__main__":
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(3) as pool: list(pool.map(paint, range(10))); list(pool.map(lambda i: face(i) if HUV[i] is not None else None, range(10)))
+    with ThreadPoolExecutor(3) as pool: list(pool.map(paint, range(10)))
     np.savez(f"{OUT}/men.npz", head_p=down(hv), head_t=hf, head_w=hw, keeper_p=dressed(True)[lu], field_p=dressed(False)[lu], limb_t=ln[lt], limb_uv=luv, limb_w=lw[lu], kit_p=bp, kit_t=kt, kit_uv=kuv, kit_w=np.pad(O["Body_W"], ((0, 0), (0, len(G) - O["Body_W"].shape[1]))), groups=np.array(G)); print("limbs", len(lu), "points", len(lt), "triangles; kit", len(kt), "triangles")
