@@ -68,16 +68,20 @@ namespace Hadaf.Street
             new Ground { Field = C(0.09f, 0.10f, 0.24f), Inlay = C(0.15f, 0.15f, 0.33f), Area = C(0.30f, 0.16f, 0.46f), Line = C(0.96f, 0.80f, 0.42f), Mark = C(0.96f, 0.72f, 0.26f), Cap = C(0.94f, 0.72f, 0.24f), Plaster = C(0.86f, 0.88f, 1.02f), Frame = C(0.96f, 0.76f, 0.28f), Net = C(0.98f, 0.86f, 0.50f), Net2 = C(0.62f, 0.55f, 0.95f), Band = 4, Cell = 0.16f, Figure = 5 },
         };
 
+        /// A neighbourhood once built is kept, out of sight, until it is wanted again: six of them at the most, some 5 MB each.
+        sealed class Town { public GameObject City; public Texture2D Court; public List<HaibaMany.Item> Windows; public string Report; }
+        readonly Dictionary<int, Town> _towns = new Dictionary<int, Town>();
         /// The houses round the court for a chapter of the story (-1: our own), grown from its number: always the same ones for the same chapter.
         public void Quarter(int chapter)
         {
-            if (chapter == _quarter) return; _quarter = chapter; float began = Time.realtimeSinceStartup; var own = Grounds[Mathf.Clamp(chapter + 1, 0, Grounds.Length - 1)]; Paint(own); Nets(own.Cell, own.Net, own.Net2, own.Band);
+            if (chapter == _quarter) return; _quarter = chapter; float began = Time.realtimeSinceStartup; var own = Grounds[Mathf.Clamp(chapter + 1, 0, Grounds.Length - 1)]; bool kept = _towns.TryGetValue(chapter, out var town); if (!kept) _towns[chapter] = town = new Town { Court = Paint(own) }; float painted = Time.realtimeSinceStartup; _court.SetTexture("_BaseMap", town.Court); Nets(own.Cell, own.Net, own.Net2, own.Band);
             Shader.SetGlobalVector("_HaibaCap", own.Cap); Shader.SetGlobalVector("_HaibaOwnWall", own.Plaster); Shader.SetGlobalVector("_HaibaFrame", own.Frame);
-            if (_city) { foreach (var f in _city.GetComponentsInChildren<MeshFilter>()) Object.Destroy(f.sharedMesh); Object.DestroyImmediate(_city.gameObject); _many.Clear(HaibaMany.Kind.Window); _windows.Clear(); }
-            _city = new GameObject("City").transform; _city.SetParent(_root, false); var home = _put; _put = _city; _r = new System.Random(21 + 37 * (chapter + 1)); City(Manners[Mathf.Clamp(chapter + 1, 0, Manners.Length - 1)]); _put = home;
+            if (_city) { _city.gameObject.SetActive(false); _many.Clear(HaibaMany.Kind.Window); }
+            if (kept) { _city = town.City.transform; town.City.SetActive(true); StreetMasonry.Report = town.Report; _many.Add(HaibaMany.Kind.Window, town.Windows, false, 34f); Debug.Log($"HADAF_QUARTER {chapter} kept ms {(Time.realtimeSinceStartup - began) * 1000f:0}"); return; }
+            _windows.Clear(); _city = new GameObject("City").transform; _city.SetParent(_root, false); var home = _put; _put = _city; _r = new System.Random(21 + 37 * (chapter + 1)); City(Manners[Mathf.Clamp(chapter + 1, 0, Manners.Length - 1)]); _put = home; float housed = Time.realtimeSinceStartup;
             var walls = StreetMasonry.Build(_city, _lit, _masonry, _city, _near, HL, HW, Culls); StreetMasonry.Report = _nearReport + "\n" + StreetMasonry.Report; int windows = _windows.Count;
             if (Culls) { var eyes = StreetMasonry.Eyes(HL, HW); _windows.RemoveAll(w => !StreetMasonry.Seen(new[] { (Vector3)w.At + new Vector3(-0.4f, 0.55f, -0.1f), (Vector3)w.At + new Vector3(0.4f, 0.55f, -0.1f), (Vector3)w.At + new Vector3(0f, -0.55f, -0.1f) }, eyes, walls, -1)); }
-            _many.Add(HaibaMany.Kind.Window, _windows, false, 34f); Debug.Log($"HADAF_QUARTER {chapter} windows {windows}->{_windows.Count} ms {(Time.realtimeSinceStartup - began) * 1000f:0}");
+            town.City = _city.gameObject; town.Windows = new List<HaibaMany.Item>(_windows); town.Report = StreetMasonry.Report; _many.Add(HaibaMany.Kind.Window, _windows, false, 34f); Debug.Log($"HADAF_QUARTER {chapter} windows {windows}->{_windows.Count} ms {(Time.realtimeSinceStartup - began) * 1000f:0} (court {(painted - began) * 1000f:0} houses {(housed - painted) * 1000f:0})");
         }
 
         float HL => _t.Length * 0.5f; float HW => _t.Width * 0.5f;
@@ -112,7 +116,7 @@ namespace Hadaf.Street
         /// 0 sunset, 1 night under the floodlights, 2 midday.
         public void Light(int kind)
         {
-            if (kind == _kind) return; _kind = kind; if (_sky) Object.Destroy(_sky); var sun = kind == 1 ? new Vector3(0.3f, 0.5f, 0.6f) : new Vector3(-0.8f, 0.25f, 0.5f); _sky = Sky.Build(_root, kind == 1 ? "night" : kind == 2 ? "day" : "evening", sun, _unlit);
+            if (kind == _kind) return; _kind = kind; if (_sky) _sky.SetActive(false); var sun = kind == 1 ? new Vector3(0.3f, 0.5f, 0.6f) : new Vector3(-0.8f, 0.25f, 0.5f); if (_skies[kind]) { _sky = _skies[kind]; _sky.SetActive(true); } else _sky = _skies[kind] = Sky.Build(_root, kind == 1 ? "night" : kind == 2 ? "day" : "evening", sun, _unlit);
             void Set(Color c, float power, float down, float round, Color top, Color middle, Color ground, Color fog, float from, float to)
             {
                 Sun.color = c; Sun.intensity = power; Sun.transform.rotation = Quaternion.Euler(down, round, 0f); RenderSettings.ambientSkyColor = top; RenderSettings.ambientEquatorColor = middle; RenderSettings.ambientGroundColor = ground; RenderSettings.fogColor = fog; RenderSettings.fogStartDistance = from; RenderSettings.fogEndDistance = to;
@@ -123,7 +127,7 @@ namespace Hadaf.Street
             if (_lamps == null) { _lamps = new GameObject("Lamps"); _lamps.transform.SetParent(_root, false); var pole = Lit(new Color(0.22f, 0.23f, 0.26f), 0.4f); var glow = Flat(new Color(5f, 5.3f, 6f)); foreach (float s in new[] { -1f, 1f }) { Lamp(s * (HL - 5f), pole, glow, s); } }
             _lamps.SetActive(kind == 1);
         }
-        int _kind = -1; GameObject _sky, _lamps;
+        int _kind = -1; GameObject _sky, _lamps; readonly GameObject[] _skies = new GameObject[3];
 
         /// A floodlight on a mast behind the crowd, and the pool of light it throws.
         void Lamp(float x, Material pole, Material glow, float s)
@@ -159,7 +163,7 @@ namespace Hadaf.Street
             _court = new Material(_ground); Shape(PrimitiveType.Plane, Vector3.zero, new Vector3(sx / 10f, 1f, sz / 10f), _court, false, Quaternion.Euler(0f, 180f, 0f)).layer = StreetLook.NotMirrored;
         }
 
-        void Paint(Ground o)
+        Texture2D Paint(Ground o)
         {
             int W = CourtW, H = CourtH; float sx = _t.Length + 6f, sz = _t.Width + 6f, m = sx / W, hl = HL, hw = HW, gw = _t.GoalWidth * 0.5f; var px = new Color32[W * H]; var bare = new Color(0.50f, 0.44f, 0.38f); float Tri(float v) => Mathf.Abs(Mathf.Repeat(v, 1f) - 0.5f) * 2f;
             System.Threading.Tasks.Parallel.For(0, H, y =>
@@ -184,7 +188,7 @@ namespace Hadaf.Street
                     c = Color.Lerp(c, bare, inside ? _worn[at] / 255f * 0.28f : 0f); if (joint < 0.018f) c *= 0.88f; c = Color.Lerp(o.Line, c, Mathf.Clamp01((l - 0.055f) / m + 0.5f)); c *= 0.90f + 0.20f * _shade[at] / 255f; c.a = 1f; px[at] = c;
                 }
             });
-            var old = _court.GetTexture("_BaseMap"); var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { anisoLevel = 8, wrapMode = TextureWrapMode.Clamp, name = "Court" }; tex.SetPixels32(px); tex.Apply(true); tex.Compress(true); tex.Apply(false, true); _court.SetTexture("_BaseMap", tex); if (old && old.name == "Court") Object.Destroy(old);
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { anisoLevel = 8, wrapMode = TextureWrapMode.Clamp, name = "Court" }; tex.SetPixels32(px); tex.Apply(true); float t0 = Time.realtimeSinceStartup; tex.Compress(true); Debug.Log($"HADAF_COURT compress {(Time.realtimeSinceStartup - t0) * 1000f:0}"); tex.Apply(false, true); return tex;
         }
 
         void Walls()

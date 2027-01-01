@@ -11,7 +11,7 @@ namespace Hadaf.Street
     {
         /// Things the wet ground must not show: the ground itself, what is under it, the marks on it.
         public const int NotMirrored = 9;
-        readonly Camera _eye, _under; readonly RenderTexture _picture; readonly List<Object> _own = new List<Object>(); Cubemap _sky; Vector4 _fog; readonly ColorAdjustments _grade; readonly WhiteBalance _white; readonly ShadowsMidtonesHighlights _tones; readonly Vignette _edge; public readonly Bloom Bloom; float _meter, _power, _windows; public float Bulbs => _windows > 1.5f ? 2f : _windows < 0.5f ? 0.6f : 1.2f; readonly Vector4[] _at = new Vector4[3], _way = new Vector4[3], _colour = new Vector4[3]; Light[] _lamps = new Light[0]; Color _hazeTint = Color.white;
+        readonly Camera _eye, _under; readonly RenderTexture _picture; readonly List<Object> _own = new List<Object>(); Cubemap _sky; readonly Cubemap[] _skies = new Cubemap[3]; Vector4 _fog; readonly ColorAdjustments _grade; readonly WhiteBalance _white; readonly ShadowsMidtonesHighlights _tones; readonly Vignette _edge; public readonly Bloom Bloom; float _meter, _power, _windows; public float Bulbs => _windows > 1.5f ? 2f : _windows < 0.5f ? 0.6f : 1.2f; readonly Vector4[] _at = new Vector4[3], _way = new Vector4[3], _colour = new Vector4[3]; Light[] _lamps = new Light[0]; Color _hazeTint = Color.white;
         static readonly int Wet = Shader.PropertyToID("_HaibaWet"), Fog = Shader.PropertyToID("_HaibaFog"), At = Shader.PropertyToID("_HaibaBeamAt"), Way = Shader.PropertyToID("_HaibaBeamWay"), Colour = Shader.PropertyToID("_HaibaBeamColour");
 
         /// False: no second picture; the ground keeps its puddles, with only the soft sky in them.
@@ -64,7 +64,7 @@ namespace Hadaf.Street
         void Sky(int kind)
         {
             // Each softer level is worked out from the same sky, not from the one before: those are made side by side and their edges showed as lines on smooth skin.
-            const int N = 128, M = 6; if (!_sky) { _sky = new Cubemap(N, TextureFormat.RGBAHalf, M) { name = "Soft sky", filterMode = FilterMode.Trilinear }; _own.Add(_sky); } Color top = RenderSettings.ambientSkyColor, mid = RenderSettings.ambientEquatorColor, low = RenderSettings.ambientGroundColor, sun = RenderSettings.sun ? RenderSettings.sun.color * RenderSettings.sun.intensity : Color.black; var to = RenderSettings.sun ? -RenderSettings.sun.transform.forward : Vector3.up; var moon = new Vector3(0f, 0.5f, 0.86f);
+            const int N = 128, M = 6; if (_skies[kind]) { RenderSettings.customReflectionTexture = _sky = _skies[kind]; return; } { _sky = _skies[kind] = new Cubemap(N, TextureFormat.RGBAHalf, M) { name = "Soft sky", filterMode = FilterMode.Trilinear }; _own.Add(_sky); } Color top = RenderSettings.ambientSkyColor, mid = RenderSettings.ambientEquatorColor, low = RenderSettings.ambientGroundColor, sun = RenderSettings.sun ? RenderSettings.sun.color * RenderSettings.sun.intensity : Color.black; var to = RenderSettings.sun ? -RenderSettings.sun.transform.forward : Vector3.up; var moon = new Vector3(0f, 0.5f, 0.86f);
             for (int m = 0; m < M; m++)
             {
                 int n = N >> m; var px = new Color[n * n]; float w = 0.03f + 0.14f * m, blur = 0.006f * m * m, sharp = 1f / (1f / 24f + blur), moonSharp = 1f / (1f / 40f + blur); Color glow = sun * (0.35f * sharp / 24f), shine = new Color(0.9f, 0.88f, 0.8f) * (1.2f * moonSharp / 40f);

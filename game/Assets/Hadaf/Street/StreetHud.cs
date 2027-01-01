@@ -134,7 +134,7 @@ namespace Hadaf.Street
             if (_slab >= 0 && _slabAge < 0.2f) { _slabAge += dt; _row[_slab].MarkDirtyRepaint(); }
             // Between black bars: seen again.
             if (_saidLeft > 0f && ((_saidLeft -= dt) <= 0f || !playing)) Speak(null, null, Paper); _bar = Mathf.MoveTowards(_bar, replay || Scene ? 1f : 0f, dt * 5f); foreach (var b in _bars) b.style.height = 104f * Mathf.SmoothStep(0f, 1f, _bar); _again.style.display = replay ? DisplayStyle.Flex : DisplayStyle.None; if (replay) _again.text = _loc.Get("street.replay");
-            _top.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None; _panel.style.display = playing || replay || Scene ? DisplayStyle.None : DisplayStyle.Flex;
+            _top.style.display = playing ? DisplayStyle.Flex : DisplayStyle.None; Move(!(playing || replay || Scene), dt);
             int s = (m.ClockTicks + StreetMatch.Hz - 1) / StreetMatch.Hz; if (s != _secs) { _secs = s; _clock.text = $"{s / 60}:{s % 60:00}"; } _clock.style.color = m.Golden || s <= m.T.LastSeconds ? new Color(1f, 0.55f, 0.35f) : Paper;
             if (m.Score[0] != _goalsUs) { _goalsUs = m.Score[0]; _sUs.text = _goalsUs.ToString(); } if (m.Score[1] != _goalsThem) { _goalsThem = m.Score[1]; _sThem.text = _goalsThem.ToString(); }   // a new text only when it changes
             // In a match that grows, how long till our next man.
@@ -168,10 +168,10 @@ namespace Hadaf.Street
         public void Page(string head, string sub, string foot, int lit, params (string label, string value)[] rows) => List(true, head, sub, foot, lit, rows);
         void List(bool side, string head, string sub, string foot, int lit, (string label, string value)[] rows)
         {
-            Frame(head, 120, sub, foot, rows.Length, side); float all = side ? 600 : 580, wide = 290; foreach (var r in rows) if (r.value != null && r.value.Length > 18) wide = 400; if (side) { _keys.text = _loc.Format("street.menu.keys", Named(new[] { "pass", "skill" })); _version.text = Bidi.Isolate("v" + Application.version); }
+            if (!Turned(side)) return; Frame(head, 120, sub, foot, rows.Length, side); float all = side ? 600 : 580, wide = 290; foreach (var r in rows) if (r.value != null && r.value.Length > 18) wide = 400; if (side) { _keys.text = _loc.Format("street.menu.keys", Named(new[] { "pass", "skill" })); _version.text = Bidi.Isolate("v" + Application.version); }
             for (int i = 0; i < rows.Length; i++)
             {
-                bool v = rows[i].value != null, on = i == lit; _row[i].style.width = side ? 640 : 620; _row[i].style.translate = new Translate(side && on ? _rtl ? -16 : 16 : 0, 0); Cell(i, 0, rows[i].label, v ? all - wide : all, on ? Dark : Paper, Color.clear); Cell(i, 1, !v ? null : rows[i].value.StartsWith("=") ? rows[i].value.Substring(1) : "\u2039  " + rows[i].value + "  \u203a", wide, on ? Dark : StreetView.Us, Color.clear); Cell(i, 2, null, 0, Paper, Color.clear);
+                bool v = rows[i].value != null, on = i == lit; _row[i].style.width = side ? 640 : 620; _out[i] = side && on ? 16f : 0f; Cell(i, 0, rows[i].label, v ? all - wide : all, on ? Dark : Paper, Color.clear); Cell(i, 1, !v ? null : rows[i].value.StartsWith("=") ? rows[i].value.Substring(1) : "\u2039  " + rows[i].value + "  \u203a", wide, on ? Dark : StreetView.Us, Color.clear); Cell(i, 2, null, 0, Paper, Color.clear);
             }
             Lit(lit);
         }
@@ -180,7 +180,7 @@ namespace Hadaf.Street
         /// A value after = is only shown, after + too, as something new.
         public void Home(string head, string sub, string foot, int lit, int small, params (string label, string value)[] rows)
         {
-            string key = string.Join("|", rows) + head + sub + foot + lit; if (_home && key == _homeKey) return; _homeKey = key; _toHome = true; Page(head, sub, foot, lit, rows); _toHome = false; _home = true; _head.style.fontSize = 168; _list.style.flexDirection = _rtl ? FlexDirection.RowReverse : FlexDirection.Row; _list.style.flexWrap = Wrap.Wrap; _list.style.width = 664;
+            if (!Turned(true)) return; string key = string.Join("|", rows) + head + sub + foot + lit; if (_home && key == _homeKey) return; _homeKey = key; _toHome = true; Page(head, sub, foot, lit, rows); _toHome = false; _home = true; _head.style.fontSize = 168; _list.style.flexDirection = _rtl ? FlexDirection.RowReverse : FlexDirection.Row; _list.style.flexWrap = Wrap.Wrap; _list.style.width = 664;
             for (int i = 0; i < rows.Length; i++)
             {
                 bool big = i < small, on = i == lit; string v = rows[i].value; _row[i].style.width = big ? 640 : 205; _row[i].style.height = big ? 66 : 52; _row[i].style.marginBottom = 2; _row[i].style.marginTop = i >= small ? 18 : 0; _row[i].style.marginRight = _rtl || big ? 0 : 8; _row[i].style.marginLeft = _rtl && !big ? 8 : 0;
@@ -227,7 +227,7 @@ namespace Hadaf.Street
         /// The buttons: what it does, the key, the pad's button. `col`: 0 the key, 1 the pad.
         public void Controls(StreetControls c, int lit, int col)
         {
-            int ways = StreetControls.Ways.Length, n = ways + StreetControls.Actions.Length; Frame(_loc.Get("street.controls"), 64, c.Pad == null ? "" : Bidi.Isolate(c.PadProduct),
+            if (!Turned(false)) return; int ways = StreetControls.Ways.Length, n = ways + StreetControls.Actions.Length; Frame(_loc.Get("street.controls"), 64, c.Pad == null ? "" : Bidi.Isolate(c.PadProduct),
                 _loc.Get(c.Asking == null ? "street.controls.hint" : !c.AskingPad ? "street.controls.press.key" : c.Asking == "up" || c.Asking == "right" ? "street.controls.press." + c.Asking : "street.controls.press.pad"), n + 2);
             // the names over their columns
             if (_heads == null) { _heads = new VisualElement(); _heads.style.justifyContent = Justify.Center; for (int i = 0; i < 3; i++) { var l = new Label(); l.style.width = i == 0 ? 330 : 250; l.style.fontSize = 24; l.style.color = StreetView.Us; l.style.marginLeft = l.style.marginRight = 6; l.style.unityTextAlign = TextAnchor.MiddleCenter; _heads.Add(l); _words.Add(l); } _list.Insert(_list.IndexOf(_row[0]), _heads); }
@@ -235,13 +235,41 @@ namespace Hadaf.Street
             _foot.style.color = c.Asking != null ? StreetView.Us : Dim; _foot.style.fontSize = c.Asking != null ? 36 : 24;
             for (int i = 0; i < n + 2; i++)
             {
-                _row[i].style.width = 900; bool on = i == lit;
+                _row[i].style.width = 900; _out[i] = 0f; bool on = i == lit;
                 if (i >= n) { Cell(i, 0, _loc.Get(i == n ? "street.menu.defaults" : "street.menu.back"), 860, on ? Dark : Paper, Color.clear); Cell(i, 1, null, 0, Paper, Color.clear); Cell(i, 2, null, 0, Paper, Color.clear); continue; }
                 string a = i < ways ? StreetControls.Ways[i] : StreetControls.Actions[i - ways], pad = c.Pad == null ? "-" : i < ways ? _loc.Get("street.controls.stick") : Bidi.Isolate(c.PadName(a)); bool ask = on && c.Asking != null;
                 Cell(i, 0, _loc.Get("street.act." + a), 330, on ? StreetView.Us : Paper, Color.clear); Cell(i, 1, ask && !c.AskingPad ? "..." : Bidi.Isolate(c.KeyName(a)), 250, on && col == 0 ? Dark : Paper, on && col == 0 ? On : Off); Cell(i, 2, ask && c.AskingPad ? "..." : pad, 250, on && col == 1 ? Dark : c.Pad == null ? Dim : Paper, on && col == 1 ? On : Off);
             }
             Lit(lit >= n ? lit : -1);
         }
+
+        // ------------------------------------------------------------------ from one page to the next
+        // The old lines leave, the new ones come in one after the other; the sheet stays where it is, or runs in from its edge when there was none.
+        // Only the picture waits: what is pressed counts at once.
+        const float Leave = 0.09f, Enter = 0.24f, Step = 0.02f, Run = 0.30f, Shut = 0.18f;
+        int _place = -1, _want = -1; float _way = 1f, _left, _in = 9f, _sheet; bool _leaving, _swap, _open; readonly float[] _out = new float[Rows], _at = new float[Rows];
+        /// Which page is wanted; `deeper`: further in, else back. To be told before the page is drawn.
+        public void Turn(int place, bool deeper) { if (place == _want) return; _want = place; _way = deeper ? 1f : -1f; }
+        bool Turned(bool side)
+        {
+            if (_place != _want && _open && _sheet > 0f && _left < 1f) { _leaving = true; _swap = side != _side; return false; }
+            if (_place != _want) { _place = _want; _left = 0f; _in = 0f; _homeKey = null; if (_swap) _sheet = 0f; }
+            _leaving = _swap = false; return true;
+        }
+        static float Ease(float k) { k = 1f - Mathf.Clamp01(k); return 1f - k * k * k; }
+        void Move(bool open, float dt)
+        {
+            _open = open; if (open && _place != _want && !_leaving && _sheet <= 0f) { _panel.style.display = DisplayStyle.None; return; }   // nothing drawn for it yet
+            bool still = _sheet == (open ? 1f : 0f) && !_leaving && _left == 0f && _in > 1f; if (!open && _sheet > 0f) still = false;
+            _sheet = Mathf.MoveTowards(_sheet, open ? 1f : 0f, dt / (open ? Run : Shut)); _left = Mathf.MoveTowards(_left, _leaving ? 1f : 0f, dt / Leave); _in += dt;
+            _panel.style.display = open || _sheet > 0f ? DisplayStyle.Flex : DisplayStyle.None; if (_sheet <= 0f && !open) { _place = -1; _left = 0f; _leaving = _swap = false; }
+            float sign = _rtl ? -1f : 1f;
+            for (int i = 0; i < Rows; i++) { bool moves = Mathf.Abs(_at[i] - _out[i]) > 0.05f; if (moves) _at[i] = Mathf.Lerp(_at[i], _out[i], 1f - Mathf.Exp(-dt * 24f)); else if (_at[i] != _out[i]) { _at[i] = _out[i]; moves = true; } if (moves || !still) Put(_row[i], 2 + i, _at[i], sign); }
+            if (still) return;
+            Put(_head, 0, 0f, sign); Put(_mark, 1, 0f, sign); Put(_sub, 1, 0f, sign); Put(_foot, 8, 0f, sign); if (_heads != null) Put(_heads, 1, 0f, sign);
+            float s = Ease(_sheet); _shade.style.translate = new Translate(_side ? (s - 1f) * 1010f * sign : 0f, 0f); _shade.style.opacity = (_side ? 1f : s) * (_swap ? 1f - _left : 1f); _keys.style.opacity = _version.style.opacity = s * (_swap ? 1f - _left : 1f);
+        }
+        void Put(VisualElement e, int turn, float rest, float sign) { float k = Ease((_in - turn * Step) / Enter); e.style.opacity = k * (1f - _left) * Ease(_sheet); e.style.translate = new Translate(sign * (rest + _way * (38f * (1f - k) - 22f * _left)), 0f); }
 
         VisualElement _heads;
         VisualElement _shade, _dark; Label _keys, _version; bool _side, _rtl; int _laid = -1;
@@ -253,7 +281,7 @@ namespace Hadaf.Street
             _rtl = Locale == "ar"; int now = !side ? 0 : _rtl ? 1 : 2; if (now == _laid) return; _laid = now; _side = side; var edge = !side ? Align.Center : _rtl ? Align.FlexEnd : Align.FlexStart; var text = !side ? TextAnchor.MiddleCenter : _rtl ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
             _panel.style.alignItems = edge; _panel.style.paddingLeft = _panel.style.paddingRight = side ? 110 : 0; _shade.MarkDirtyRepaint(); _mark.MarkDirtyRepaint(); if (_slab >= 0) _row[_slab].MarkDirtyRepaint(); _keys.style.display = _version.style.display = side ? DisplayStyle.Flex : DisplayStyle.None;
             _head.style.unityTextAlign = _sub.style.unityTextAlign = _foot.style.unityTextAlign = text; _sub.style.maxWidth = side ? 640 : 1250; _foot.style.maxWidth = side ? 640 : 1500; _sub.style.fontSize = side ? 28 : 34;
-            _keys.style.unityTextAlign = text; _version.style.unityTextAlign = _rtl ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight; for (int i = 0; i < Rows; i++) { _cell[i, 0].style.unityTextAlign = text; _row[i].style.justifyContent = side ? Justify.FlexStart : Justify.Center; _cell[i, 0].style.paddingLeft = _cell[i, 0].style.paddingRight = side ? 16 : 0; _row[i].style.translate = new Translate(0, 0); }
+            _keys.style.unityTextAlign = text; _version.style.unityTextAlign = _rtl ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight; for (int i = 0; i < Rows; i++) { _cell[i, 0].style.unityTextAlign = text; _row[i].style.justifyContent = side ? Justify.FlexStart : Justify.Center; _cell[i, 0].style.paddingLeft = _cell[i, 0].style.paddingRight = side ? 16 : 0; }
         }
 
         void Frame(string head, int size, string sub, string foot, int rows, bool side = false)
@@ -269,7 +297,7 @@ namespace Hadaf.Street
         /// The row and box under a point of the screen (from the top left), or false.
         public bool Under(Vector2 at, out int row, out int col)
         {
-            row = col = -1; if (_panel.resolvedStyle.display == DisplayStyle.None) return false; var p = RuntimePanelUtils.ScreenToPanel(_panel.panel, at);
+            row = col = -1; if (!_open || _leaving || _panel.resolvedStyle.display == DisplayStyle.None) return false; var p = RuntimePanelUtils.ScreenToPanel(_panel.panel, at);
             for (int i = 0; i < Rows; i++) if (_row[i].resolvedStyle.display != DisplayStyle.None && _row[i].worldBound.Contains(p)) { row = i; for (int c = 1; c < 3; c++) if (_cell[i, c].resolvedStyle.display != DisplayStyle.None && _cell[i, c].worldBound.Contains(p)) col = c - 1; return true; }
             return false;
         }

@@ -195,6 +195,13 @@ Last updated 2026-12-31
   - Ideas came from reading about Persona 5's menus (one ruling colour), players' complaints about EA FC's (too many steps) and Qallaline tiles; nothing was copied.
   - Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; all six pad scripts ALL PASS; the pages looked at in Arabic, the first, settings, buttons and line-up in English too. The frame rate of the menu was not measured. No real person has played it yet.
 
+- **Part 29, from one page to the next without a jump** (2027-01-01), asked for by the user:
+  - `StreetHud.Turn/Turned/Move`: the old lines leave (0.09 s), the new ones come in one after the other; the sheet stays, or runs in from its edge (pause) and out again. What is pressed counts at once, except under the curtain below (0.13 s).
+  - `StreetGame.Glide`: between two pages that look at the same thing the camera goes over; `Dark`: before something else is shown the dark comes down over the roof, and only then is the work done.
+  - Measured with `-turns time` at 1600x900: entering a chapter stopped the game for 0.88-0.93 s and coming back for 0.76-0.78 s. Neighbourhoods (`Rooftop.Town`), skies and their reflections are now kept once built: coming back takes 0.22 s. The first visit to a neighbourhood still takes 0.86 s, in the dark. Median 16.6 ms, 99% 23.6 ms.
+  - `-turns DIR` writes every frame of the way through the pages. Memory used by the kept neighbourhoods was not measured.
+  - Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; all six pad scripts ALL PASS (the one-person script had to wait for the curtain after a click: corrected in the script and run again); the changes of page looked at frame by frame in Arabic. No real person has played it yet.
+
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.
 - Layered football AI (`FootballBrain`): team, role, action and steering layers; goalkeeper; five formations and team instructions; five difficulty levels.
