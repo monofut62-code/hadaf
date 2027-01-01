@@ -229,6 +229,12 @@ Last updated 2026-12-31
   - `-film -walk`, four times round, one run each, part 31 / now, cm the feet slide each time: setting off 25/3, stopping 31/1, turning back 60/2, across 2/0, tight circle 123/0, jog 1/0, sideways 24/2, standing 5/1. No foot within 2 cm of the floor, share of the time: setting off 72/76%, turning back 56/70%, tight circle 72/83%, sideways 47/55%: part of what was sliding is now a foot in the air.
   - Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; all six pad scripts ALL PASS; looked at in strips of one man alone and of a match. Frame time was not measured again. No real person has played it yet.
 
+- **Part 33, the keeper on his line** (2027-01-01), asked for by the user (presentation only, rooftop only):
+  - His waiting and sidestep clips held him a few centimetres over the floor. He is now let down until the lower foot is on it (`Weight.cs` `Ground`), and has the steps, the weight and the held feet of the others (`CharacterAnimator.Stance`, set in `StreetPoses`), also while he goes from his stance into a run. Dives and catches are as they were.
+  - New check `-film -walk 5` (with `-demo -shots DIR`): the keeper waits, shuffles slowly and fast, stops, comes out, goes back; four times round, one run each. No foot within 2 cm of the floor, share of the time, before / now: waiting 100/4%, slow shuffle 93/8%, stopping 99/7%, fast shuffle 87/25%, fast the other way 83/29%, coming out 89/81%, going back 85/80%. Feet sliding, cm each time: 0/2, 8/5, 3/4, 13/3, 33/6, 18/1, 10/1.
+  - Known: turning a fast shuffle round still swaps the clip for its mirror, and an arm turns 67 degrees in one picture, as before; a leg now turns up to 51 in one picture there (17 before in the fast shuffle).
+  - Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; all six pad scripts ALL PASS; looked at in strips of the walk and of low, middle and high dives. Frame time was not measured again. No real person has played it yet.
+
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.
 - Layered football AI (`FootballBrain`): team, role, action and steering layers; goalkeeper; five formations and team instructions; five difficulty levels.

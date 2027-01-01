@@ -30,7 +30,7 @@ namespace Hadaf.Street
 
         public void Pose(StreetMatch m, int i, StreetPlayer p, float tick, float dt, CharacterAnimator a)
         {
-            const float Hz = StreetMatch.Hz; float t = Mathf.Max(0f, tick - p.ActTick) / Hz, hit = (tick - p.ActHit) / Hz; float speed = p.Vel.Length;
+            const float Hz = StreetMatch.Hz; float t = Mathf.Max(0f, tick - p.ActTick) / Hz, hit = (tick - p.ActHit) / Hz; float speed = p.Vel.Length; a.Stance = false;
             if (m.Owner != _owner) { _owner = m.Owner; if (_owner >= 0) _got[_owner] = m.Tick; }
             int id = p.Act == StreetAct.None ? -1 : p.ActTick * 16 + (int)p.Act;
             if (id != _act[i]) { _act[i] = id; if (id >= 0 && p.Act != StreetAct.Stumble && p.Act != StreetAct.Catch) _pick[i] = p.ActTick / 7 + i; }
@@ -71,11 +71,11 @@ namespace Hadaf.Street
             {
                 // On his line he shuffles sideways, low, and never crosses his feet.
                 float side = p.Vel.X * -Mathf.Sin(p.Heading) + p.Vel.Z * Mathf.Cos(p.Heading);       // to his left
-                if (speed < 0.35f) { a.SetAction(_set.KeeperIdle, tick / Hz); return; }
-                if (speed < 4f && Mathf.Abs(side) > 0.6f * speed) { string n = "goalkeeper sidestep"; _loop[i] += dt * Mathf.Clamp(speed / 2.18f, 0.5f, 2f); Show(a, n, _loop[i], side < 0f); return; }
+                if (speed < 0.35f) { a.Stance = true; a.SetAction(_set.KeeperIdle, tick / Hz); return; }
+                if (speed < 4f && Mathf.Abs(side) > 0.6f * speed) { a.Stance = true; string n = "goalkeeper sidestep"; _loop[i] += dt * Mathf.Clamp(speed / 2.18f, 0.5f, 2f); Show(a, n, _loop[i], side < 0f); return; }
                 a.SetAction(null); return;
             }
-            if (p.Keeper) { a.SetAction(speed < 0.5f ? _set.KeeperIdle : null, tick / Hz); return; }
+            if (p.Keeper) { a.Stance = speed < 0.5f; a.SetAction(speed < 0.5f ? _set.KeeperIdle : null, tick / Hz); return; }
             // He kills a ball that comes to him standing.
             if (m.Owner == i && tick - _got[i] < 20f && speed < 2f) { Show(a, "receive soccerball", 0.10f + (tick - _got[i]) / Hz, left); return; }
             a.SetAction(null);

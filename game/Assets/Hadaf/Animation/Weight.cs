@@ -8,6 +8,8 @@ namespace Hadaf.Animation
     {
         /// How this man differs from the next, each -1 to 1: quick or long steps, upright or bent, arms close or wide, elbows open or shut.
         public Vector4 Manner;
+        /// What is shown by SetAction is a way of standing or shuffling, not an act: his feet keep to the floor and his body has its weight as when he runs (a keeper on his line).
+        public bool Stance; float _stance; bool _calm;      // _calm: in a stance, or going from one into his run
 
         Vector3 _before, _acc; Vector2 _sway, _swayV; float _sink, _sinkV, _round, _roundV, _chest;
 
@@ -43,6 +45,15 @@ namespace Hadaf.Animation
             if (Mathf.Abs(_sink) > 0.002f) _footLock.Stand(_hips, -_sink * w, 0f);
         }
 
+        float _drop;
+        /// How far a foot's sole is above the floor: of its ankle and its toes, the lower.
+        float Above(int s) => Mathf.Min(_contactJoints[s].position.y - _contactRest[s], _contactJoints[s + 2].position.y - _contactRest[s + 2]) - transform.position.y;
+        /// The keeper's clips hold him a few centimetres over the floor: in a stance he is let down until the lower foot is on it.
+        void Ground(float dt)
+        {
+            if (!_calm && _drop == 0f) return; _drop = Mathf.MoveTowards(_drop, _calm ? Mathf.Clamp(Mathf.Min(Above(0), Above(1)), -0.03f, 0.12f) * (Stance ? 1f : _actionWeight) : 0f, dt * 0.6f); _hips.position += Vector3.down * _drop;
+        }
+
         // ---- standing
         sealed class Sole { public Vector3 At; public float Yaw, T = 1f, Yaw0; public Vector3 From; }
         readonly Sole[] _sole = { new Sole(), new Sole() }; bool _planted;
@@ -54,14 +65,15 @@ namespace Hadaf.Animation
             if (still && !_planted)
             {
                 // The feet are taken over where the last picture had them; one that is in the air comes down first.
-                for (int s = 0; s < 2; s++) { var k = _sole[s]; k.At = k.From = _last[s]; k.Yaw = k.Yaw0 = _lastYaw[s]; k.T = k.At.y - _contactJoints[s].position.y > 0.02f ? 0f : 1f; }
+                for (int s = 0; s < 2; s++) { var k = _sole[s]; k.At = k.From = _last[s]; k.Yaw = k.Yaw0 = _lastYaw[s]; var gap = _contactJoints[s].position - k.At; gap.y = 0f; if (gap.sqrMagnitude > 0.2f) { k.At = k.From = _contactJoints[s].position; k.Yaw = k.Yaw0 = face; }      // up from the floor: where the clip has them
+                    k.T = k.At.y - _contactJoints[s].position.y > 0.02f ? 0f : 1f; }
                 if (_sole[0].T < 1f && _sole[1].T < 1f) _sole[_sole[0].At.y < _sole[1].At.y ? 1 : 0].T = 0.35f;
             }
             if (!still && _planted) { _planted = false; if (w > 0.99f && Pose.Legs <= 0f) for (int s = 0; s < 2; s++) if (_sole[s].T >= 1f) _footLock.Hold(s, _sole[s].At); }      // he sets off from where he stands
             _planted = still; if (!still) return;
             for (int s = 0; s < 2; s++)
             {
-                var k = _sole[s]; var foot = _contactJoints[s]; Vector3 want = foot.position; float off = new Vector2(want.x - k.At.x, want.z - k.At.z).magnitude, round = Mathf.Abs(Mathf.DeltaAngle(k.Yaw, face));
+                var k = _sole[s]; var foot = _contactJoints[s]; Vector3 want = foot.position; if (Stance) want.y -= Mathf.Clamp(Above(s), -0.03f, 0.08f); float off = new Vector2(want.x - k.At.x, want.z - k.At.z).magnitude, round = Mathf.Abs(Mathf.DeltaAngle(k.Yaw, face));
                 if (k.T >= 1f && _sole[1 - s].T >= 0.75f && (off > 0.085f || round > 28f)) { k.T = 0f; k.From = k.At; k.Yaw0 = k.Yaw; }
                 if (k.T < 1f)
                 {

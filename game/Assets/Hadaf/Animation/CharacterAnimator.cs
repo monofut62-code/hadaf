@@ -299,10 +299,11 @@ namespace Hadaf.Animation
                 _top.SetInputWeight(0, 1f - _actionWeight); _top.SetInputWeight(1, _actionWeight * _swap); _top.SetInputWeight(2, _actionWeight * (1f - _swap));
             }
             _graph.Evaluate(0f);
-            if (Fluid) { Posture(dt, 1f - _actionWeight); Lengthen(1f - _actionWeight); Twist(_twist * (1f - _actionWeight)); Heave(dt, 1f - _actionWeight); Swing(dt, 1f - _actionWeight); Puppet(); Look(dt); Settle(dt); }
+            _calm = Stance || _calm && !_actionOn && _actionWeight > 0f; float own = _calm ? 1f : 1f - _actionWeight; _stance = Mathf.MoveTowards(_stance, Stance ? 1f : 0f, dt / 0.15f);
+            if (Fluid) { Ground(dt); Posture(dt, 1f - _actionWeight); Lengthen(1f - _actionWeight); Twist(_twist * (1f - _actionWeight)); Heave(dt, Mathf.Max(1f - _actionWeight, _stance)); Swing(dt, 1f - _actionWeight); Puppet(); Look(dt); Settle(dt); }
             Reach(0, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand); Reach(1, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
             if (!UseFootLock || _footLock == null) return;
-            if (Fluid) { Plant(dt, 1f - _actionWeight); if (_actionWeight > 0f || Pose.Legs > 0f || _planted) _footLock.Reset(); else _footLock.Step(dt, Rate); Remember(); return; }
+            if (Fluid) { Plant(dt, own); if (own < 1f || Pose.Legs > 0f || _planted) _footLock.Reset(); else _footLock.Step(dt, Rate); Remember(); return; }
             if (_actionWeight > 0f || Pose.Legs > 0f) _footLock.Reset(); else _footLock.Step(dt, Rate);
         }
 
