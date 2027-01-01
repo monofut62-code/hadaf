@@ -188,6 +188,12 @@ Last updated 2026-12-31
   - In the last half minute one of ours says a line, by the score.
   - Measured: the start of the meter does not change who wins (400 matches each way: 221 calm, 214 bold; also at 0.4, 0.6 and 0.8, of 500: 277, 273, 275 against 277). So the stake of a bold word is the crowd.
   - Checks: `StreetWordTests`; `-padtest FILE -story -seconds 4` (the whole way) and `-seconds 33` (the last half minute); the `-ui` tour has the scenes; `-words 0..31`. Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; pad scripts: ALL PASS for the story, its last half minute, the challenge, the cup, one, two and the dodges; scenes looked at. No real person has played it yet.
+- **Part 28, a new front page and new colours** (2027-01-01), asked for by the user:
+  - Lime white on cobalt, ochre for what counts, green for what is new: the colours of old Tunisian (Qallaline) tiles. Every page is a leaning sheet with a band of eight-pointed stars down its edge, all drawn in code (`StreetHud.Sheet`, `Mark`, `Slab`); no asset was imported.
+  - The first page (`StreetHud.Home`): what one plays in large letters, settings, credits and quit small and side by side below (up and down go through all of them, left and right among the small ones).
+  - The result, the cup won and the pages of the story moved from the middle to the side, so that the party, the trophy and the wall are seen; when a name is back the camera goes to it.
+  - Ideas came from reading about Persona 5's menus (one ruling colour), players' complaints about EA FC's (too many steps) and Qallaline tiles; nothing was copied.
+  - Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; all six pad scripts ALL PASS; the pages looked at in Arabic, the first, settings, buttons and line-up in English too. The frame rate of the menu was not measured. No real person has played it yet.
 
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.

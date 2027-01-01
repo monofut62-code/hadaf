@@ -55,6 +55,9 @@ namespace Hadaf.Street
             }
         }
 
+        /// Where along the wall a name stands.
+        public static float Where(int name, bool rightToLeft) { float x = High * W / H * ((name + 0.5f) / StreetRivals.Count - 0.5f); return rightToLeft ? -x : x; }
+
         /// Every frame. False when the picture was lost with the graphics device and must be written again.
         public bool Keep() { if (_doc != null && --_left <= 0) Close(); return _picture.IsCreated(); }
         void Close() { if (_doc != null) UnityEngine.Object.Destroy(_doc.gameObject); if (_page != null) UnityEngine.Object.Destroy(_page); _doc = null; _page = null; }
