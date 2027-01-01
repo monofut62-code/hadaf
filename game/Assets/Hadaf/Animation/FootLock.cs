@@ -30,6 +30,8 @@ namespace Hadaf.Animation
             public float MaxReach = 0.995f;
             /// A foot let go keeps what it was moved by and loses it over BlendOut, instead of being held back at the old place while the body runs on (the street match).
             public bool LetGo = false;
+            /// With LetGo, a foot that has to travel over the floor is carried this far above it (m) instead of being dragged.
+            public float Carry = 0.04f;
         }
 
         sealed class Leg
@@ -38,7 +40,7 @@ namespace Hadaf.Animation
             public float LenUpper, LenLower, RestAnkle, RestToes;
             public bool Locked; public Vector3 Pin; public float Weight; public bool PinOnToes;
             public Vector3 PrevAnkle, PrevToes; public bool HasPrev;
-            public Vector3 LastCorrection, Kept; public float LastMiss;
+            public Vector3 LastCorrection, Kept, Was; public float Up; public float LastMiss;
         }
 
         readonly Leg[] _legs = new Leg[2];
@@ -77,7 +79,7 @@ namespace Hadaf.Animation
 
         public void Reset()
         {
-            foreach (var l in _legs) { l.Locked = false; l.Weight = 0; l.LastCorrection = Vector3.zero; l.HasPrev = false; }
+            foreach (var l in _legs) { l.Locked = false; l.Weight = 0; l.LastCorrection = Vector3.zero; l.HasPrev = false; l.Up = 0f; }
         }
 
         /// Call once per frame after the animation has posed the skeleton. rate = the gait's playback rate
@@ -110,16 +112,23 @@ namespace Hadaf.Animation
                     else
                     {
                         Vector3 lag = leg.Pin - contact; lag.y = 0;
-                        if (lag.magnitude > Config.MaxDrift) { leg.Pin = contact + lag.normalized * Config.MaxDrift; ReleasesDrift++; }
+                        if (lag.magnitude > Config.MaxDrift && Config.LetGo) { leg.Locked = false; ReleasesDrift++; }
+                        else if (lag.magnitude > Config.MaxDrift) { leg.Pin = contact + lag.normalized * Config.MaxDrift; ReleasesDrift++; }
                     }
                 }
                 float blend = leg.Locked ? Config.BlendIn : Config.BlendOut;
                 leg.Weight = blend <= 0f ? (leg.Locked ? 1f : 0f) : Mathf.MoveTowards(leg.Weight, leg.Locked ? 1f : 0f, dt / blend);
                 leg.LastCorrection = Vector3.zero; leg.LastMiss = 0;
-                if (leg.Weight <= 0f) continue;
+                if (leg.Weight <= 0f && !Config.LetGo) continue;
                 // pin only the ground plane (heights follow the animation); move the ankle by the contact's offset
                 Vector3 offset = leg.Pin - contact; offset.y = 0; if (leg.Locked) leg.Kept = offset; else if (Config.LetGo) offset = leg.Kept;
                 var target = animated + offset * leg.Weight;
+                if (Config.LetGo)
+                {
+                    float over = dt > 0f ? Flat(target - leg.Was) / dt : 0f; leg.Was = target; if (over > 20f) over = 0f;
+                    leg.Up = Mathf.MoveTowards(leg.Up, leg.Locked ? 0f : Mathf.Max(0f, Config.Carry * Mathf.InverseLerp(0.6f, 2f, over) - Mathf.Max(0f, h)), dt * (leg.Locked ? 0.9f : 2.4f));
+                    if (leg.Weight <= 0f && leg.Up <= 0f) continue; target.y += leg.Up;
+                }
                 Solve(leg, target);
                 leg.LastCorrection = leg.Foot.position - animated;
                 leg.LastMiss = (leg.Foot.position - target).magnitude;

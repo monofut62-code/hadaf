@@ -223,6 +223,12 @@ Last updated 2026-12-31
   - Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; all six pad scripts ALL PASS; looked at in strips of one man alone and of two matches. No real person has played it yet.
   - Known: in a tight circle the feet still slide about a metre, and sideways more than before. Keepers standing on their line use their own clip and have none of the stepping. The clips themselves are the same: what is missing is filmed movement.
 
+- **Part 32, feet that do not slide** (2027-01-01), asked for by the user (tight circle and sideways; presentation only):
+  - When the body had gone more than 25 cm from a foot held to the floor, the foot was dragged after it. Now (rooftop only, `FootLock`): a foot is held more readily and up to 50 cm, then let go, and a foot that has to travel over the floor is carried up to 4 cm above it.
+  - `-film` now goes forward one sixtieth of a second a picture, whatever the computer does. Before, pictures were several ticks apart when it was slow, so the numbers of part 31 are not exact; these replace them.
+  - `-film -walk`, four times round, one run each, part 31 / now, cm the feet slide each time: setting off 25/3, stopping 31/1, turning back 60/2, across 2/0, tight circle 123/0, jog 1/0, sideways 24/2, standing 5/1. No foot within 2 cm of the floor, share of the time: setting off 72/76%, turning back 56/70%, tight circle 72/83%, sideways 47/55%: part of what was sliding is now a foot in the air.
+  - Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; all six pad scripts ALL PASS; looked at in strips of one man alone and of a match. Frame time was not measured again. No real person has played it yet.
+
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.
 - Layered football AI (`FootballBrain`): team, role, action and steering layers; goalkeeper; five formations and team instructions; five difficulty levels.

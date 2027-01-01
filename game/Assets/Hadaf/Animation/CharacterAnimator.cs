@@ -69,7 +69,7 @@ namespace Hadaf.Animation
             }
             Bones(); BindLimbs(); _headFront = Quaternion.Inverse(_head.rotation) * transform.rotation;      // the bind pose looks straight ahead
             _dirWeight[0] = 1f;
-            _phase = Random.value; _footLock.Config.LetGo = Fluid; if (Fluid) _idleTime = _phase * 7f;                         // presentation only: players do not step in unison
+            _phase = Random.value; if (Fluid) { _footLock.Config.LetGo = true; _footLock.Config.MaxDrift = 0.50f; _footLock.Config.LockSpeed = 5f; } if (Fluid) _idleTime = _phase * 7f;                         // presentation only: players do not step in unison
             _graph.Play();
         }
 

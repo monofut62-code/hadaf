@@ -392,7 +392,7 @@ namespace Hadaf.Street
 
         void Update()
         {
-            _pace.Near(View.Nearest(Cam.transform.position)); _pace.Frame(Time.unscaledDeltaTime); float real = Mathf.Min(Time.unscaledDeltaTime, 0.1f); if (_turns != null) real = Turns(real); _hands.Begin(real); if (_two > 0) foreach (var q in _seats) q.C.Begin(real); if (StreetControls.Tapped(Key.F9)) Hud.ToggleLanguage(); if (StreetControls.Tapped(Key.F10)) Application.Quit();
+            _pace.Near(View.Nearest(Cam.transform.position)); _pace.Frame(Time.unscaledDeltaTime); float real = Mathf.Min(Time.unscaledDeltaTime, 0.1f); if (_turns != null) real = Turns(real); if (_film) real = 1f / StreetMatch.Hz; _hands.Begin(real); if (_two > 0) foreach (var q in _seats) q.C.Begin(real); if (StreetControls.Tapped(Key.F9)) Hud.ToggleLanguage(); if (StreetControls.Tapped(Key.F10)) Application.Quit();
             if (!Shut(real)) {
             Hud.Turn((int)_screen + (_screen == Screen.Talk ? 100 * (_chapter + 2) + (_told ? 10000 : 0) : 0), Deep(_screen) >= Deep(_shown)); _shown = _screen;
             switch (_screen)
