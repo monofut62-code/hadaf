@@ -214,6 +214,15 @@ Last updated 2026-12-31
   - Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; the other five pad scripts ALL PASS. The .NET and EditMode tests were run before the correction in the script, which is the only change after them.
   - Known: hair does not move in the wind or when running; brows look a little heavy on some; the swept-back hair shows blocks of darker locks in front; the dyed grey hair has a beard like a flat dark shape; from the match camera the difference is small, it shows in close-ups, replays and the story.
 
+- **Part 31, weight in the men's movement** (2027-01-01), asked for by the user; the match, the speeds, the AI and the controls are untouched (presentation only):
+  - `Animation/Weight.cs` (new, rooftop only): the trunk hangs on a spring, so it comes after the feet when he sets off and goes on when he stops; the knees give when he brakes or turns; the shoulders turn with the stride and towards what he looks at; a knock twists him and he comes back. Standing, he brings his feet under him one at a time. Before, he could stand for half a second with a leg in the air, its foot held back at the place where it had last landed.
+  - A foot let go no longer drags the leg back while the body runs on (`FootLock.Settings.LetGo`, off in the classic mode). The head keeps level when the body leans, and turns no faster than 420 degrees a second.
+  - Every man carries himself his own way, from his name: length of step, how upright, arms, elbows (`StreetSquad.Manner`).
+  - New check `-film -walk` (with `-demo -shots DIR`): one man goes a fixed way four times, a strip of pictures of each piece, and numbers. Feet sliding on the floor, cm each time, before and after: setting off 41/26, stopping 62/47, turning back 59/45, across 11/1, a tight circle 105/108, jog 4/0, sideways 16/29, standing 3/5. One run each; men start at a random step, so a few centimetres mean nothing.
+  - Speed, `-bench -brief`, one run: 13.2 ms a frame (14.2 in part 30).
+  - Checked 2027-01-01: .NET 341 passed, 29 skipped; Unity EditMode 31 passed, 1 skipped; all six pad scripts ALL PASS; looked at in strips of one man alone and of two matches. No real person has played it yet.
+  - Known: in a tight circle the feet still slide about a metre, and sideways more than before. Keepers standing on their line use their own clip and have none of the stepping. The clips themselves are the same: what is missing is filmed movement.
+
 ## Done (M3, 2026-12-12)
 - Referee: offside (34 scenarios), fouls and cards by severity, advantage with call-back, a referee who can miss what it cannot see, Law 12.2.
 - Layered football AI (`FootballBrain`): team, role, action and steering layers; goalkeeper; five formations and team instructions; five difficulty levels.

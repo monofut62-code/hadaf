@@ -34,7 +34,7 @@ namespace Hadaf.Street
             string again = CommandLine.Current.Get("again", null); if (!string.IsNullOrEmpty(again)) { StreetAgain.Run(again); Application.Quit(); }
             _hands = new StreetControls(); _seats = new[] { new Seat { C = _hands } }; LookSettings.DefaultQuality = "high"; Cam.gameObject.AddComponent<LookSettings>(); QualitySettings.vSyncCount = CommandLine.Current.Has("free") ? 0 : 1;
             // Everything that casts a shadow is within 48 m: two sharp cascades instead of four over 120 m.
-            var a = CommandLine.Current; _demo = a.Has("demo"); _level = Mathf.Clamp((int)a.Get("level", PlayerPrefs.GetInt("street.level", 1)), 0, 2); _shots = a.Get("shots", null); _drill = a.Has("keeper"); if (string.IsNullOrEmpty(_shots)) _shots = null; else Directory.CreateDirectory(_shots);
+            var a = CommandLine.Current; _demo = a.Has("demo"); _level = Mathf.Clamp((int)a.Get("level", PlayerPrefs.GetInt("street.level", 1)), 0, 2); _shots = a.Get("shots", null); _drill = a.Has("keeper"); _walk = a.Has("walk"); if (string.IsNullOrEmpty(_shots)) _shots = null; else Directory.CreateDirectory(_shots);
             if (QualitySettings.renderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp) { urp.shadowDistance = 48f; urp.shadowCascadeCount = 2; urp.msaaSampleCount = 2; }
             _minutes = PlayerPrefs.GetInt("street.minutes", 1); _full = a.Get("graphics", PlayerPrefs.GetInt("street.graphics", 1)) > 0; _light = Mathf.Clamp((int)a.Get("light", PlayerPrefs.GetInt("street.light", 0)), 0, 2); _ui = a.Get("ui", null); if (string.IsNullOrEmpty(_ui)) _ui = null; else Directory.CreateDirectory(_ui); Hud.Press = _hands.Name; _maps = a.Has("maps"); _look = new StreetLook(View.Bake, Cam); _chapter = Mathf.Clamp((int)a.Get("chapter", 0) - 1, -1, StreetRivals.Count - 1); NewMatch(_shots == null && !_demo && !_drill && _chapter < 0 && _guest < 0 && !a.Has("bench")); Light(); Graphics(); _story.Paint(Hud.GetComponent<UnityEngine.UIElements.UIDocument>(), Hud.Bold, View.Glass, _m.T);
             View.Roof.Crowd.Eye = Cam; View.Roof.Crowd.Under = _look.Under;
@@ -518,7 +518,7 @@ namespace Hadaf.Street
             _acc += real * _speed * Tempo; const double tick = 1.0 / StreetMatch.Hz;
             while (_acc >= tick)
             {
-                _acc -= tick; if (_drill && _film) _film.Drill(_m); var one = Pressing(0); var two = _seats.Length > 1 ? Pressing(1) : default; _m.Step(one, two); Remember(one, two); View.Capture();
+                _acc -= tick; if (_drill && _film) _film.Drill(_m); var one = Pressing(0); var two = _seats.Length > 1 ? Pressing(1) : default; _m.Step(one, two); Remember(one, two); if (_walk && _film) _film.Walk(_m); View.Capture();
                 for (; _seen < _m.Events.Count; _seen++) On(_m.Events[_seen]); DayTick();
                 if (_m.Phase == StreetPhase.Goal && (_m.PhaseTicks == 30 || _m.PhaseTicks == 52 || _m.PhaseTicks == 75 || _m.PhaseTicks == 135)) Snap("party" + _m.Party); if (_m.Phase == StreetPhase.Over && (_m.PhaseTicks == 85 || _m.PhaseTicks == 170)) Snap("over");
                 if (_m.Phase == StreetPhase.Goal && _m.PhaseTicks == From && _tape.Count >= Lag && !_film) { Replay(); return; }
@@ -643,7 +643,7 @@ namespace Hadaf.Street
             View.Clear(from, _party > 0.5f ? star : -1); from += (Vector3)(Random.insideUnitCircle * _shake * 0.5f); Cam.transform.SetPositionAndRotation(from, _screen == Screen.Story || _screen == Screen.Result || _screen == Screen.Talk || _screen == Screen.Pause || _screen == Screen.Controls ? Aside(from, at) : Quaternion.LookRotation(at - from)); _punch = Mathf.Max(0f, _punch - dt * 2.5f); Cam.fieldOfView = 42f + 4f * _punch * _punch; if (_faces && _shots != null) Faces();
         }
 
-        readonly bool _out = CommandLine.Current.Has("lookout"); float _party, _opened; int _swept; bool _drill; int _shooter = -1;
+        readonly bool _out = CommandLine.Current.Has("lookout"); float _party, _opened; int _swept; bool _drill, _walk; int _shooter = -1;
 
         // ------------------------------------------------------------------ pictures and numbers for checking
         readonly Dictionary<string, int> _taken = new Dictionary<string, int>();

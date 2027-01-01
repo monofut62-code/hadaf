@@ -7,6 +7,12 @@ namespace Hadaf.Street
     /// painted over by the numbers written here (StreetFace moves the points, HaibaPlayer.shader does the painting).
     public static class StreetSquad
     {
+        /// How a man carries himself, from his name: the same in every match (CharacterAnimator.Manner).
+        public static Vector4 Manner(string name)
+        {
+            uint h = 2166136261; foreach (char c in name) h = (h ^ c) * 16777619; float One() { h ^= h << 13; h ^= h >> 17; h ^= h << 5; return (h & 0xFFFF) / 32767.5f - 1f; } return new Vector4(One(), One(), One(), One());
+        }
+
         public sealed class Man
         {
             /// Which of the ten heads and heads of hair he starts from; his height and breadth against the model's.

@@ -40,11 +40,38 @@ namespace Hadaf.Street
             _due.Add((_n + (run ? 50 : 14), "k_" + s.name)); _who = 5; _until = _n + 120;
         }
 
+        // -walk: one man alone goes a fixed way with the speeds and the grip the match gives him: off, stop, back, across, round, at a jog, sideways. A strip of each, and numbers.
+        static readonly (float s, float way, float speed, string name)[] Way = { (1f, 0f, 0f, null), (1.0f, 0f, 8.6f, "off"), (0.9f, 0f, 0f, "stop"), (0.7f, 180f, 6.2f, null), (0.8f, 0f, 6.2f, "back"), (0.7f, 90f, 6.2f, "across"), (0.8f, 180f, 8.6f, null), (1.5f, 0f, 6.2f, "round"), (1.2f, 0f, 2.6f, "jog"), (1.0f, 0f, 0f, null), (1.0f, 90f, 2.2f, "sideways"), (1.0f, 0f, 0f, "still") };
+        int _leg = -1, _round; float _legEnds; bool _walk; const int Walker = 4; Hadaf.Sim.Vec3 _wp, _wv; float _wh; readonly Dictionary<string, (float slip, int n, float pop, float low, float lean)> _sum = new Dictionary<string, (float, int, float, float, float)>();
+        static readonly HumanBodyBones[] Watched = { HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Head, HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.RightLowerArm, HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg };
+        readonly Quaternion[] _was = new Quaternion[Watched.Length]; readonly Vector3[] _foot = new Vector3[2]; readonly bool[] _toe = new bool[2], _down = new bool[2];
+        public void Walk(StreetMatch m)
+        {
+            _walk = true; const float dt = 1f / StreetMatch.Hz; _legEnds -= dt; if (_legEnds <= 0f) { if (++_leg >= Way.Length && ++_round < 4) _leg = 0; if (_leg >= Way.Length) { foreach (var k in _sum) Debug.Log($"HADAF_WALK {k.Key}: feet on the floor slide {k.Value.slip * 25f:0} cm each time, fastest joint {k.Value.pop:0} deg a frame, hips lowest {k.Value.low:0.00} m, trunk leans up to {k.Value.lean:0} deg"); Application.Quit(); _leg = Way.Length - 1; } _legEnds = Way[_leg].s; if (Way[_leg].name != null && _round == 0) _due.Add((_n, "walk_" + Way[_leg].name)); }
+            var w = Way[_leg]; if (_leg == 0) { _wp = new Hadaf.Sim.Vec3(-5f, 0f, -1f); _wv = default; _wh = 0f; }
+            float way = w.way + (w.name == "round" ? (w.s - _legEnds) * 230f : 0f); var want = new Hadaf.Sim.Vec3(Mathf.Cos(way * Mathf.Deg2Rad), 0f, Mathf.Sin(way * Mathf.Deg2Rad)) * w.speed; var dv = want - _wv; float max = (Hadaf.Sim.Vec3.Dot(want, _wv) < 0f || w.speed == 0f ? m.T.Brake : m.T.Accel) * 0.65f * dt; if (dv.Length > max) dv = dv / dv.Length * max; _wv += dv; _wp += _wv * dt;
+            var ball = new Hadaf.Sim.Vec3(6f, 0.11f, 3f); var look = w.name == "sideways" || w.speed == 0f ? ball - _wp : want; float to = Mathf.Atan2(look.Z, look.X); _wh += Mathf.Clamp(Mathf.DeltaAngle(_wh * Mathf.Rad2Deg, to * Mathf.Rad2Deg) * Mathf.Deg2Rad, -m.T.TurnRate * dt, m.T.TurnRate * dt);
+            for (int i = 0; i < StreetMatch.Count; i++) { var p = m.Players[i]; p.Act = StreetAct.None; p.Vel = default; p.Pos = new Hadaf.Sim.Vec3(-16f + i, 0f, 8.2f); }
+            var me = m.Players[Walker]; me.Pos = _wp; me.Vel = _wv; me.Heading = _wh; m.Loose(-1, ball, default, false);
+        }
+
+        void Judge(StreetView v)
+        {
+            float each = v.Passed * StreetMatch.Hz; if (each < 0.05f) return;
+            if (_leg < 0 || Way[_leg].name == null) { _down[0] = _down[1] = false; }
+            var a = v.Head(Walker).GetComponentInParent<Hadaf.Animation.CharacterAnimator>(); var an = a.GetComponent<Animator>(); string key = _leg < 0 ? null : Way[_leg].name; float pop = 0f;
+            for (int i = 0; i < Watched.Length; i++) { var q = Quaternion.Inverse(a.transform.rotation) * an.GetBoneTransform(Watched[i]).rotation; float d = Quaternion.Angle(q, _was[i]) / Mathf.Max(1f, each); if (d > 40f && key != null) Debug.Log($"HADAF_POP {key} {Watched[i]} {d:0} at {Way[_leg].s - _legEnds:0.00}"); pop = Mathf.Max(pop, d); _was[i] = q; }
+            _sum.TryGetValue(key ?? "", out var s); if (s.low == 0f) s.low = 9f;
+            for (int f = 0; f < 2; f++) { var at = a.ContactPoint(f, out float h, out bool toes); bool down = h < 0.02f; if (down && _down[f] && toes == _toe[f]) { var d = at - _foot[f]; d.y = 0f; s.slip += d.magnitude; s.n++; } _foot[f] = at; _toe[f] = toes; _down[f] = down; }
+            Vector3 hips = an.GetBoneTransform(HumanBodyBones.Hips).position, trunk = an.GetBoneTransform(HumanBodyBones.Neck).position - hips; s.pop = Mathf.Max(s.pop, pop); s.low = Mathf.Min(s.low, hips.y); s.lean = Mathf.Max(s.lean, Vector3.Angle(trunk, Vector3.up)); if (key != null) _sum[key] = s;
+        }
+
         public void Frame(StreetMatch m, StreetView v)
         {
+            if (_walk) { Judge(v); var k = v.Head(Walker).position; k.y = 0.95f; _at = k; _cam.transform.position = k + new Vector3(1.6f, 0.5f, -5.2f); _cam.transform.LookAt(k); _cam.fieldOfView = 27f; }
             if (_front) { var k = StreetView.U(m.Players[5].Pos); k.y = 0.85f; _cam.transform.position = k + new Vector3(-5.6f, 1.0f, -2.4f); _cam.transform.LookAt(k); _cam.fieldOfView = 38f; }
             var b = v.Ball.position; var aim = _who >= 0 && _n < _until ? Vector3.Lerp(StreetView.U(m.Players[_who].Pos), b, 0.35f) : b; aim.y = 0.8f; _at = Vector3.Lerp(_at, aim, 0.25f);
-            if (!_front) { _cam.transform.position = _at + new Vector3(0f, 2.2f, -8.5f); _cam.transform.LookAt(_at); } _cam.Render(); RenderTexture.active = _rt; _ring[_n % Keep].ReadPixels(new Rect(0, 0, W, H), 0, 0); RenderTexture.active = null; _n++;
+            if (!_front && !_walk) { _cam.transform.position = _at + new Vector3(0f, 2.2f, -8.5f); _cam.transform.LookAt(_at); } _cam.Render(); RenderTexture.active = _rt; _ring[_n % Keep].ReadPixels(new Rect(0, 0, W, H), 0, 0); RenderTexture.active = null; _n++;
             for (int i = _due.Count - 1; i >= 0; i--) if (_n > _due[i].at + (Tiles - Before) * Step) { Save(_due[i]); _due.RemoveAt(i); }
         }
 

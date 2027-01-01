@@ -73,7 +73,7 @@ namespace Hadaf.Street
             for (int i = from; i < to; i++)
             {
                 if (_p[i]) { foreach (var r in _skin[i]) { if (r.name != "Body") Destroy(r.sharedMesh); Destroy(r.sharedMaterial); } _p[i].gameObject.SetActive(false); Destroy(_p[i].gameObject); }
-                var who = StreetSquad.Of(i, chapter, _line); string key = StreetSquad.Name(i, chapter, _line).Substring(11); _new = Men_; var photo = Faces?.FirstOrDefault(x => x && x.name == key); var points = Shapes?.FirstOrDefault(x => x && x.name == key); if (photo && points) who = who.With(photo, points.text); var c = Man(i, who); var skull = c.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Head); _level[i] = Quaternion.Inverse(c.transform.rotation) * skull.rotation; _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Fluid = true; _a[i].Init(Fitted(c)); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform; _shown[i] = true;
+                var who = StreetSquad.Of(i, chapter, _line); string key = StreetSquad.Name(i, chapter, _line).Substring(11); _new = Men_; var photo = Faces?.FirstOrDefault(x => x && x.name == key); var points = Shapes?.FirstOrDefault(x => x && x.name == key); if (photo && points) who = who.With(photo, points.text); var c = Man(i, who); var skull = c.GetComponent<Animator>().GetBoneTransform(HumanBodyBones.Head); _level[i] = Quaternion.Inverse(c.transform.rotation) * skull.rotation; _a[i] = c.AddComponent<CharacterAnimator>(); _a[i].Fluid = true; _a[i].Init(Fitted(c)); _a[i].Manner = StreetSquad.Manner(key); _a[i].ActionFade = 0.06f; _a[i].ActionFadeOut = 0.20f; _a[i].ActionSwap = 0.09f; _p[i] = c.transform; _shown[i] = true;
                 var cap = _skin[i].FirstOrDefault(r => r.name.StartsWith("Hair_")); if (cap) StreetFace.Hair(cap, c.transform, who); _face[i] = new StreetFace(_skin[i].First(r => r.name.StartsWith("Head_")), c.transform, i, who, _new && cap);
             }
             Kit(_kit); Limbs = new StreetLimbs(_a);
@@ -201,10 +201,12 @@ namespace Hadaf.Street
             int b = StreetMatch.Count; _prev[b] = _cur[b]; _cur[b] = U(_m.Ball.Pos); if ((_cur[b] - _prev[b]).sqrMagnitude > 4f) { _prev[b] = _cur[b]; if (_trail) _trail.Clear(); }
         }
 
+        /// Seconds of the match between the last two pictures.
+        public float Passed { get; private set; }
         /// alpha: how far between the last two ticks; hands: how many people's men are marked.
         public void Render(float alpha, int hands, Camera cam, float lit)
         {
-            int b = StreetMatch.Count; var ball = Vector3.LerpUnclamped(_prev[b], _cur[b], alpha) + Vector3.up * (_m.Ball.Radius * 0.3f); double now = _m.Tick - 1 + alpha; float dt = _last < 0 ? 0f : Mathf.Max(0f, (float)(now - _last) / StreetMatch.Hz); _last = now;
+            int b = StreetMatch.Count; var ball = Vector3.LerpUnclamped(_prev[b], _cur[b], alpha) + Vector3.up * (_m.Ball.Radius * 0.3f); double now = _m.Tick - 1 + alpha; float dt = _last < 0 ? 0f : Mathf.Max(0f, (float)(now - _last) / StreetMatch.Hz); _last = now; Passed = dt;
             for (int i = 0; i < StreetMatch.Count; i++)
             {
                 var t = _p[i]; var v = Vector3.LerpUnclamped(_vp[i], _vc[i], alpha); t.localPosition = Vector3.LerpUnclamped(_prev[i], _cur[i], alpha);
@@ -362,6 +364,6 @@ namespace Hadaf.Street
         readonly ParticleSystem[] _papers = new ParticleSystem[2];
 
         /// A knock: he gives with it, away from where it came.
-        public void Hit(int who, Vector3 way, float speed) { if (who >= 0) _lean[who] += Vector3.ClampMagnitude(way.normalized * speed * 0.02f, 0.45f); }
+        public void Hit(int who, Vector3 way, float speed) { if (who < 0) return; _lean[who] += Vector3.ClampMagnitude(way.normalized * speed * 0.02f, 0.45f); _a[who].Knock(way, speed); }
     }
 }

@@ -80,7 +80,7 @@ namespace Hadaf.Animation
             {
                 float f = s == 0 ? _swing : -_swing, amp = Mathf.Lerp(20f, 52f, run) * Mathf.Lerp(0.45f, 1f, ahead), side = _wide[s], bias = Mathf.Lerp(0f, -14f, run);
                 // Sideways and backward he keeps them low and apart, like a man on ice.
-                float outward = Mathf.Lerp(Mathf.Lerp(26f, 11f + 5f * run, ahead), 58f, side), elbow = Mathf.Lerp(Mathf.Lerp(58f, Mathf.Lerp(24f, 92f, Mathf.Sqrt(run)) + 16f * f * run, ahead), 38f, side);
+                float outward = Mathf.Lerp(Mathf.Lerp(26f, 11f + 5f * run, ahead) + 6f * Manner.z, 58f, side), elbow = Mathf.Lerp(Mathf.Lerp(58f, Mathf.Lerp(24f, 92f, Mathf.Sqrt(run)) + 16f * f * run + 12f * Manner.w * run, ahead), 38f, side);
                 SetArm(s, trunk, new Vector2(Mathf.Lerp(bias + amp * f, -8f + amp * 0.25f * f, side), outward), elbow, Mathf.Lerp(8f + 8f * f * run, 0f, side), Mathf.Max(on, side * w));
             }
         }
@@ -93,7 +93,7 @@ namespace Hadaf.Animation
         /// a man's rhythm (about 1.9 strides a second running, 2.2 sprinting) and each stride gets longer instead.
         float Pace(float beat, float speed, float ahead, float dt)
         {
-            float man = 1.15f + 0.125f * speed, want = Mathf.Clamp(beat / man, 1f, Mathf.Lerp(1.25f, 1.7f, ahead));
+            float man = (1.15f + 0.125f * speed) * (1f + 0.06f * Manner.x), want = Mathf.Clamp(beat / man, 1f, Mathf.Lerp(1.25f, 1.7f, ahead));
             Stride = Mathf.Lerp(Stride, want, 1f - Mathf.Exp(-dt * 12f)); return Cadence = Mathf.Min(beat / Stride, man * Mathf.Lerp(1.3f, 1.12f, ahead));
         }
 

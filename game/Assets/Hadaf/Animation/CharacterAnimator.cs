@@ -69,7 +69,7 @@ namespace Hadaf.Animation
             }
             Bones(); BindLimbs(); _headFront = Quaternion.Inverse(_head.rotation) * transform.rotation;      // the bind pose looks straight ahead
             _dirWeight[0] = 1f;
-            _phase = Random.value; if (Fluid) _idleTime = _phase * 7f;                         // presentation only: players do not step in unison
+            _phase = Random.value; _footLock.Config.LetGo = Fluid; if (Fluid) _idleTime = _phase * 7f;                         // presentation only: players do not step in unison
             _graph.Play();
         }
 
@@ -197,7 +197,7 @@ namespace Hadaf.Animation
             for (int i = 0; i < _spine.Length; i++) _spine[i].rotation = Quaternion.AngleAxis(-_bent * w * (i == 0 ? 0.6f : 0.4f / (_spine.Length - 1)), side) * _spine[i].rotation;
             float r = Mathf.SmoothStep(0f, 1f, _ready) * w, t = _idleTime + _seed;
             _hips.position += side * (Mathf.Sin(t * 1.9f) * 0.03f * r);
-            _footLock.Stand(_hips, Mathf.Lerp(0.055f, -0.012f + 0.008f * Mathf.Sin(t * 7.6f), _ready) * w, 0.04f * r);
+            _footLock.Stand(_hips, Mathf.Lerp(0.055f, -0.012f + 0.008f * Mathf.Sin(t * 7.6f), _ready) * w, 0.065f * r);
             for (int s = 0; s < 2 && r > 0f; s++)
             {
                 Transform up = _arm[s * 2], fore = _arm[s * 2 + 1]; float o = s == 0 ? 1f : -1f;
@@ -219,11 +219,11 @@ namespace Hadaf.Animation
         void Look(float dt)
         {
             _look = Mathf.MoveTowards(_look, _lookWant, dt * 4f); if (_look <= 0f || !_head) return;
-            var to = Quaternion.Inverse(transform.rotation) * (_lookAt - _head.position); float flat = new Vector2(to.x, to.z).magnitude; if (flat < 0.2f) flat = 0.2f;
+            var level = Quaternion.Euler(0f, transform.eulerAngles.y, 0f); var to = Quaternion.Inverse(level) * (_lookAt - _head.position); float flat = new Vector2(to.x, to.z).magnitude; if (flat < 0.2f) flat = 0.2f;
             // Behind him he does not wring his neck: he looks as far round as he can, on the side he is already on.
             float yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg; if (Mathf.Abs(yaw) > 150f) yaw = Mathf.Abs(yaw) * (_lookYaw < 0f ? -1f : 1f);
-            float ease = 1f - Mathf.Exp(-dt * 10f); _lookYaw = Mathf.Lerp(_lookYaw, Mathf.Clamp(yaw, -72f, 72f), ease); _lookPitch = Mathf.Lerp(_lookPitch, Mathf.Clamp(-Mathf.Atan2(to.y, flat) * Mathf.Rad2Deg, -35f, 32f), ease);
-            var want = transform.rotation * Quaternion.Euler(_lookPitch, _lookYaw, 0f); var now = _head.rotation * _headFront; var all = want * Quaternion.Inverse(now);
+            float ease = 1f - Mathf.Exp(-dt * 10f); _lookYaw = Mathf.MoveTowards(_lookYaw, Mathf.Lerp(_lookYaw, Mathf.Clamp(yaw, -72f, 72f), ease), dt * 420f); _lookPitch = Mathf.Lerp(_lookPitch, Mathf.Clamp(-Mathf.Atan2(to.y, flat) * Mathf.Rad2Deg, -35f, 32f), ease);
+            var want = Quaternion.Slerp(level, transform.rotation, 0.3f) * Quaternion.Euler(_lookPitch, _lookYaw, 0f); var now = _head.rotation * _headFront; var all = want * Quaternion.Inverse(now);
             _neck.rotation = Quaternion.Slerp(Quaternion.identity, all, 0.4f * _look) * _neck.rotation;
             all = want * Quaternion.Inverse(_head.rotation * _headFront); _head.rotation = Quaternion.Slerp(Quaternion.identity, all, 0.9f * _look) * _head.rotation;
         }
@@ -237,7 +237,7 @@ namespace Hadaf.Animation
             if (!_graph.IsValid()) return;
             if (Fluid) _velocity = _eased = Vector3.Lerp(_eased, _velocity, 1f - Mathf.Exp(-dt * 16f));
             float speed = _velocity.magnitude;
-            Speed = speed;
+            Speed = speed; if (Fluid) Feel(dt);
             int nf = _set.Forward.Length;
 
             // direction of travel relative to the facing
@@ -299,9 +299,10 @@ namespace Hadaf.Animation
                 _top.SetInputWeight(0, 1f - _actionWeight); _top.SetInputWeight(1, _actionWeight * _swap); _top.SetInputWeight(2, _actionWeight * (1f - _swap));
             }
             _graph.Evaluate(0f);
-            if (Fluid) { Posture(dt, 1f - _actionWeight); Lengthen(1f - _actionWeight); Twist(_twist * (1f - _actionWeight)); Swing(dt, 1f - _actionWeight); Puppet(); Look(dt); Settle(dt); }
+            if (Fluid) { Posture(dt, 1f - _actionWeight); Lengthen(1f - _actionWeight); Twist(_twist * (1f - _actionWeight)); Heave(dt, 1f - _actionWeight); Swing(dt, 1f - _actionWeight); Puppet(); Look(dt); Settle(dt); }
             Reach(0, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand); Reach(1, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
             if (!UseFootLock || _footLock == null) return;
+            if (Fluid) { Plant(dt, 1f - _actionWeight); if (_actionWeight > 0f || Pose.Legs > 0f || _planted) _footLock.Reset(); else _footLock.Step(dt, Rate); Remember(); return; }
             if (_actionWeight > 0f || Pose.Legs > 0f) _footLock.Reset(); else _footLock.Step(dt, Rate);
         }
 

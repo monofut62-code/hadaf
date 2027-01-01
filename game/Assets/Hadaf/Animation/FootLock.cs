@@ -28,6 +28,8 @@ namespace Hadaf.Animation
             public float BlendIn = 0f, BlendOut = 0.10f;
             /// Never straighten the leg beyond this fraction of thigh + shin.
             public float MaxReach = 0.995f;
+            /// A foot let go keeps what it was moved by and loses it over BlendOut, instead of being held back at the old place while the body runs on (the street match).
+            public bool LetGo = false;
         }
 
         sealed class Leg
@@ -36,7 +38,7 @@ namespace Hadaf.Animation
             public float LenUpper, LenLower, RestAnkle, RestToes;
             public bool Locked; public Vector3 Pin; public float Weight; public bool PinOnToes;
             public Vector3 PrevAnkle, PrevToes; public bool HasPrev;
-            public Vector3 LastCorrection; public float LastMiss;
+            public Vector3 LastCorrection, Kept; public float LastMiss;
         }
 
         readonly Leg[] _legs = new Leg[2];
@@ -116,13 +118,19 @@ namespace Hadaf.Animation
                 leg.LastCorrection = Vector3.zero; leg.LastMiss = 0;
                 if (leg.Weight <= 0f) continue;
                 // pin only the ground plane (heights follow the animation); move the ankle by the contact's offset
-                Vector3 offset = leg.Pin - contact; offset.y = 0;
+                Vector3 offset = leg.Pin - contact; offset.y = 0; if (leg.Locked) leg.Kept = offset; else if (Config.LetGo) offset = leg.Kept;
                 var target = animated + offset * leg.Weight;
                 Solve(leg, target);
                 leg.LastCorrection = leg.Foot.position - animated;
                 leg.LastMiss = (leg.Foot.position - target).magnitude;
             }
         }
+
+        /// The ankle of one foot to a place, the knee bending as it does; the foot keeps its turn.
+        public void Place(int leg, Vector3 ankle) => Solve(_legs[leg], ankle);
+
+        /// A foot that stands at `ankle` stays there as if it had landed there, until the gait lifts it.
+        public void Hold(int leg, Vector3 ankle) { var l = _legs[leg]; l.Locked = true; l.PinOnToes = false; l.Pin = ankle; l.Weight = 1f; l.HasPrev = false; }
 
         static float Flat(Vector3 v) { v.y = 0; return v.magnitude; }
 
